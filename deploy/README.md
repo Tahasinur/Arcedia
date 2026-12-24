@@ -62,8 +62,10 @@ Settings on `arcedia-api` that decide what is public:
 
 ## Website on Cloudflare Pages
 
-Pages can host the website only. The API, the AI service and the databases need a normal server,
-for example the Render setup above, and the website needs the API's public address.
+Optional: a second address for the website. The site itself keeps running on Render, and Pages
+passes every visit on to it ([`cloudflare/relay.js`](cloudflare/relay.js)). Arcedia builds its pages
+on the server, which needs more than the 10 ms of processing per visit that the free Cloudflare plan
+allows; passing visits on needs almost none.
 
 *Workers & Pages → Create application → Pages → Import an existing Git repository*, then:
 
@@ -75,22 +77,22 @@ for example the Render setup above, and the website needs the API's public addre
 | Build output directory | `apps/web/.open-next/pages` |
 | Root directory | empty (the repository root) |
 
-[`wrangler.jsonc`](../wrangler.jsonc) holds the runtime settings. Because that file exists, Pages reads
-plain variables from it, not from the dashboard: `GATEWAY_URL` and `PUBLIC_GATEWAY_URL` (the API's
-address) and `SITE_URL` (the Pages address). Change them there if yours differ, and list the Pages
-address in the API's `CORS_ORIGINS` (in `render.yaml`). Links in emails use the API's `SITE_URL`,
-which stays the Render site.
+[`wrangler.jsonc`](../wrangler.jsonc) holds the plain settings: change `RENDER_SITE` there if your site
+has another address, and list the Pages address in the API's `CORS_ORIGINS` (in `render.yaml`).
 
 One value is a secret, so it goes in the dashboard instead (*Settings → Variables and Secrets*):
-`WEB_PROXY_KEY`, copied from the `arcedia-web-key` group on Render. Without it every visitor counts as
-one for the sign-in limit, and people get "too many requests" for no reason.
+`WEB_PROXY_KEY`, copied from the `arcedia-web-key` group on Render. With it the relay can tell the site
+who the visitor is. Without it every visitor counts as one for the sign-in limit, and people get "too
+many requests" for no reason.
 
-After that, every push to the branch
-builds and publishes the site.
+After that, every push to the branch publishes the relay again. Google sign-in returns to the Render
+address, so people who use it end up there.
 
-Cloudflare supports only static Next.js sites on Pages. Arcedia renders on the server, so
-`apps/web/scripts/pages.mjs` packs the OpenNext build for Pages itself. If a future version breaks
-this, Cloudflare Workers is the supported home for the same build.
+On the paid Cloudflare plan the website can run on Cloudflare itself: build it with
+`npm run build -w @arcedia/contracts && npm run build:pages -w @arcedia/web`, add
+`"compatibility_flags": ["nodejs_compat"]` to `wrangler.jsonc`, and replace `RENDER_SITE` with
+`CLIENT_IP_HEADER` (`cf-connecting-ip`), `GATEWAY_URL` and `PUBLIC_GATEWAY_URL` (the API's address) and
+`SITE_URL` (the Pages address).
 
 ## Local, all in containers
 

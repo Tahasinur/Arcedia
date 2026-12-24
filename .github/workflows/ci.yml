@@ -49,7 +49,7 @@ jobs:
       - name: Lint
         run: npm run lint --workspaces --if-present
       - name: Test
-        run: npm test --workspaces --if-present
+        run: npm test
 
   ai:
     name: AI service (Python)

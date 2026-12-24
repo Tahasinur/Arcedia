@@ -160,3 +160,11 @@ Opus 5.6).
     Result: pushed the port fix and repeated the live checks. Pointed the Cloudflare Pages copy of the
     website at the API on Render and let the API accept it. Checked the Cloudflare build on this
     computer against the live API: listings, search, sign-in, orders and the seller pages.
+
+25. > Key saved, push it
+    > Relay to Render
+
+    Result: the Cloudflare site reached the API, but most page loads failed because building a page
+    takes more processing than the free Cloudflare plan allows. Replaced that build with a small relay:
+    the Cloudflare address now passes visits on to the website on Render. Tested it for faked visitor
+    addresses, requests from other sites, redirects and repeated page loads.

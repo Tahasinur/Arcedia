@@ -14,6 +14,16 @@ describe('visitorHeaders', () => {
     expect(from({})).toBe('');
   });
 
+  it('believes the Cloudflare relay about the visitor only when it has the key', () => {
+    vi.stubEnv('CLIENT_IP_HEADER', 'cf-connecting-ip');
+    const sent = { 'cf-connecting-ip': '192.0.2.1', 'x-client-ip': '203.0.113.7' };
+    expect(from({ ...sent, 'x-web-key': '' })).toBe('192.0.2.1');
+    vi.stubEnv('WEB_PROXY_KEY', 'secret');
+    expect(from(sent)).toBe('192.0.2.1');
+    expect(from({ ...sent, 'x-web-key': 'guess' })).toBe('192.0.2.1');
+    expect(from({ ...sent, 'x-web-key': 'secret' })).toBe('203.0.113.7');
+  });
+
   it('proves itself to the gateway only when a key is set', () => {
     expect(visitorHeaders(new Headers())).not.toHaveProperty('x-web-key');
     vi.stubEnv('WEB_PROXY_KEY', 'secret');

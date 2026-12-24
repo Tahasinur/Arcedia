@@ -4,12 +4,18 @@
  *
  * CLIENT_IP_HEADER names the header the host fills in itself (Cloudflare: `cf-connecting-ip`).
  * Without it the last `x-forwarded-for` entry counts: visitors can make up the ones before it.
+ * The Cloudflare relay (deploy/cloudflare) stands in between, so it names the visitor itself and
+ * proves who it is with the same key.
  */
 export function visitorHeaders(from: Headers): Record<string, string> {
   const named = process.env.CLIENT_IP_HEADER;
-  const ip =
-    (named && from.get(named)) || from.get('x-forwarded-for')?.split(',').at(-1)?.trim() || '';
   const key = process.env.WEB_PROXY_KEY;
+  const relayed = key && from.get('x-web-key') === key && from.get('x-client-ip');
+  const ip =
+    relayed ||
+    (named && from.get(named)) ||
+    from.get('x-forwarded-for')?.split(',').at(-1)?.trim() ||
+    '';
   return {
     'x-client-ip': ip,
     'x-client-user-agent': from.get('user-agent') ?? '',

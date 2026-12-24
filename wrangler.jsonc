@@ -1,16 +1,10 @@
 {
-  // Cloudflare Pages: the website only. See deploy/README.md for the build settings.
+  // Cloudflare Pages: a relay to the website on Render. See deploy/README.md.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "arcedia",
   "pages_build_output_dir": "apps/web/.open-next/pages",
   "compatibility_date": "2026-10-01",
-  "compatibility_flags": ["nodejs_compat"],
   "vars": {
-    // Cloudflare fills this header in itself, so visitors cannot fake their address.
-    "CLIENT_IP_HEADER": "cf-connecting-ip",
-    // The API on Render: called by the site's server, and by the browser for live updates.
-    "GATEWAY_URL": "https://arcedia-api.onrender.com",
-    "PUBLIC_GATEWAY_URL": "https://arcedia-api.onrender.com",
-    "SITE_URL": "https://arcedia-7u3.pages.dev",
+    "RENDER_SITE": "https://arcedia-web.onrender.com",
   },
 }

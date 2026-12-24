@@ -12,8 +12,9 @@
   "scripts": {
     "build:packages": "npm run build -w @arcedia/contracts -w @arcedia/service-kit -w @arcedia/demo-data",
     "build": "npm run build:packages && npm run build --workspaces --if-present",
-    "build:pages": "npm run build -w @arcedia/contracts && npm run build:pages -w @arcedia/web",
-    "test": "npm run test --workspaces --if-present",
+    "build:pages": "node deploy/cloudflare/build.mjs",
+    "test": "npm run test:relay && npm run test --workspaces --if-present",
+    "test:relay": "node --test deploy/cloudflare/relay.test.mjs",
     "lint": "npm run lint --workspaces --if-present",
     "format": "prettier --write \"**/*.{ts,tsx}\" --ignore-path .gitignore",
     "format:check": "prettier --check \"**/*.{ts,tsx}\" --ignore-path .gitignore",
