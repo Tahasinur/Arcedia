@@ -101,7 +101,7 @@ Some tests need Redis. They run automatically on GitHub for every pull request.
 | `services/` | Backend services (NestJS) and the AI service (FastAPI) |
 | `packages/` | Shared types, shared service code, demo data |
 | `scripts/`, `deploy/` | Local start script and deployment |
-| `docs/` | Architecture |
+| `docs/` | Architecture and the team report (PDF) |
 
 ## License
 
