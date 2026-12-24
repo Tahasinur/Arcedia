@@ -49,6 +49,8 @@ export async function startService(module: unknown, options: ServiceOptions) {
   app.set('trust proxy', 1);
   configureService(app, options);
   options.configure?.(app);
-  await app.listen(options.port);
+  // The demo bundle runs every service in one container: only the gateway may be reachable there.
+  const host = process.env.SERVICE_HOST;
+  await (host ? app.listen(options.port, host) : app.listen(options.port));
   return app;
 }

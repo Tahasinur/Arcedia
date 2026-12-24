@@ -141,3 +141,15 @@ Opus 5.6).
     ones are fixed, with new tests for the fixes. The admin is closed to visitors, the sign-in limits can no
     longer be dodged, sellers no longer see a buyer's email, and a suspended store stops selling. The
     limits that remain are listed in docs/ARCHITECTURE.md.
+
+22. > Push it
+
+    Result: pushed the security fixes and the package updates, and checked the republished website.
+
+23. > How to deploy the marketplace?
+    > do it for me
+
+    Result: put the whole marketplace online on Render, with Neon for PostgreSQL and MongoDB Atlas. The
+    database passwords were entered by hand and are not in the repository or in this log. Checked sign-in,
+    listings, search, the assistant and a full SafeTrade purchase on the live site. Also stopped the
+    services inside the API from opening ports that the host could mistake for the public one.

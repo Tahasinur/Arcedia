@@ -50,6 +50,8 @@ async function ensureDatabases() {
 
 function configure() {
   setDefault('NODE_ENV', 'production');
+  // Otherwise the host may take the first open port, a service's, for the public one.
+  setDefault('SERVICE_HOST', '127.0.0.1');
   for (const [service, port] of Object.entries(PORTS)) {
     const S = service.toUpperCase();
     setDefault(`${S}_PORT`, String(port));
