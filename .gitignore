@@ -1,0 +1,27 @@
+node_modules/
+dist/
+.next/
+out/
+*.tsbuildinfo
+coverage/
+.turbo/
+
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+.env
+.env.*
+!.env.example
+*.pem
+
+.DS_Store
+.idea/
+.vscode/
+next-env.d.ts
+
+# Local databases and logs (scripts/local.mjs)
+.local/
