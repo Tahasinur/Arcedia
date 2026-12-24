@@ -26,7 +26,7 @@ export async function Header() {
       <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
         <Link href="/" className="flex shrink-0 items-center gap-2 font-display text-2xl">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/star.webp" alt="" className="h-10 w-10" />
+          <img src="/star.webp" alt="" className="h-10 w-auto" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/wordmark.webp" alt="Arcedia" className="hidden h-9 w-auto md:block" />
         </Link>

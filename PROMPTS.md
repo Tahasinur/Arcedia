@@ -92,3 +92,14 @@ Opus 5.6).
 
     Result: updated the pitch slides from account selling to creators' own work and SafeTrade, and
     wrote a report for the team.
+
+14. > every pdf, slides or anything you generate export it to local folder.
+
+    Result: exported the slides (PDF and PowerPoint) and the team report to a local folder outside
+    this repository. No code changed.
+
+15. (with a new logo file, `arcedia_logo.svg`)
+    > Change the logo to this svg file and apply where needed
+
+    Result: the new logo is on the sign-in pages, the footer, the README, the slides and the report.
+    The header mark and the browser icons are cut from the same file.

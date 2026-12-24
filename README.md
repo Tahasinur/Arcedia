@@ -1,6 +1,6 @@
 # Arcedia
 
-<img src="docs/logo.png" alt="Arcedia logo" width="420">
+<img src="docs/logo.svg" alt="Arcedia logo" width="420">
 
 A marketplace where creators sell their own game work: ready-made assets, mods for approved games,
 and custom commissions. The buyer's payment is held until they approve the work. Built for GED 1005.

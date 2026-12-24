@@ -7,10 +7,11 @@ export async function Footer() {
   return (
     <footer className="mt-16 bg-night text-stone-200">
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-8 text-sm sm:flex-row sm:items-center sm:justify-between">
-        <p>
-          <span className="font-display text-xl text-white">Arcedia</span>
-          <span className="mt-1 block">{t('tagline')}</span>
-        </p>
+        <div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.svg" alt="Arcedia" width={197} height={140} className="h-35 w-auto" />
+          <p className="mt-2">{t('tagline')}</p>
+        </div>
         {/* The header has no room for these on phones. */}
         <div className="flex gap-2 md:hidden">
           <CurrencySwitch current={await currency()} />
