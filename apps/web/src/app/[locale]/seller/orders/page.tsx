@@ -1,5 +1,5 @@
 import { getLocale, getTranslations } from 'next-intl/server';
-import type { Currency, Delivery } from '@arcedia/contracts';
+import type { Currency } from '@arcedia/contracts';
 import { StatusPill } from '@/components/commerce/StatusPill';
 import { Link } from '@/i18n/navigation';
 import { api } from '@/lib/api';
@@ -16,7 +16,6 @@ interface Row {
     buyerName: string;
     currency: Currency;
     createdAt: string;
-    delivery: Delivery;
   };
   lines: OrderLineView[];
 }
@@ -56,12 +55,7 @@ export default async function SellerOrders() {
               </div>
             )}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
-              <span>
-                {t('deliverTo', {
-                  email: r.order.delivery.email,
-                  date: dateTime(r.order.createdAt, locale),
-                })}
-              </span>
+              <span>{t('orderedOn', { date: dateTime(r.order.createdAt, locale) })}</span>
             </div>
             {trade && trade.state !== 'awaiting_payment' && trade.state !== 'cancelled' && (
               <div className="flex flex-wrap items-center gap-3">

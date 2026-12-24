@@ -13,10 +13,11 @@ import { ApiBearerAuth, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { ArrayNotEmpty, IsArray, IsIn, IsOptional } from 'class-validator';
 import { desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { ROLES } from '@arcedia/contracts';
-import { CurrentUser, Roles, type AuthUser } from '@arcedia/service-kit';
+import type pg from 'pg';
+import { CurrentUser, EventBus, Roles, stageEvent, type AuthUser } from '@arcedia/service-kit';
 import { AuditService, type RequestMeta } from '../audit/audit.service.js';
 import { TokensService } from '../auth/tokens.service.js';
-import { DB, type Database } from '../db/database.module.js';
+import { DB, POOL, type Database } from '../db/database.module.js';
 import { stores, users } from '../db/schema.js';
 import { Meta } from '../request-meta.js';
 
@@ -37,7 +38,7 @@ class UpdateUserDto {
 class UpdateStoreStatusDto {
   @ApiPropertyOptional({ enum: ['active', 'suspended'] })
   @IsIn(['active', 'suspended'])
-  status: string;
+  status: 'active' | 'suspended';
 }
 
 @ApiTags('admin')
@@ -47,6 +48,8 @@ class UpdateStoreStatusDto {
 export class AdminController {
   constructor(
     @Inject(DB) private readonly db: Database,
+    @Inject(POOL) private readonly pool: pg.Pool,
+    private readonly bus: EventBus,
     private readonly tokens: TokensService,
     private readonly audit: AuditService,
   ) {}
@@ -87,7 +90,8 @@ export class AdminController {
       .where(eq(users.id, id))
       .returning();
     if (!user) throw new NotFoundException();
-    if (dto.status === 'suspended') await this.tokens.revokeAll(id);
+    // A removed role must not live on in open sessions either.
+    if (dto.status === 'suspended' || dto.roles) await this.tokens.revokeAll(id);
     await this.audit.record('admin_user_updated', id, meta, { ...dto }, admin.sub);
     return this.tokens.publicUser(user);
   }
@@ -117,12 +121,27 @@ export class AdminController {
     @CurrentUser() admin: AuthUser,
     @Meta() meta: RequestMeta,
   ) {
-    const [store] = await this.db
-      .update(stores)
-      .set({ status: dto.status })
-      .where(eq(stores.id, id))
-      .returning();
-    if (!store) throw new NotFoundException();
+    // With the event in the same transaction, the catalog always hears about it.
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rowCount } = await client.query('UPDATE stores SET status = $2 WHERE id = $1', [
+        id,
+        dto.status,
+      ]);
+      if (!rowCount) throw new NotFoundException();
+      await stageEvent(
+        client,
+        this.bus.build('store.status_changed', { storeId: id, status: dto.status }),
+      );
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    const [store] = await this.db.select().from(stores).where(eq(stores.id, id));
     await this.audit.record(
       'admin_store_updated',
       store.ownerId,

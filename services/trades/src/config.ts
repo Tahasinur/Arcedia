@@ -1,4 +1,4 @@
-import { optionalServiceEnv, serviceEnv } from '@arcedia/service-kit';
+import { optionalServiceEnv, secretEnv, serviceEnv } from '@arcedia/service-kit';
 
 const S = 'trades';
 
@@ -12,7 +12,7 @@ export const config = () => {
     port: Number(serviceEnv(S, 'PORT', '4005')),
     databaseUrl: serviceEnv(S, 'DATABASE_URL', 'postgres://arcedia:arcedia@localhost:5433/trades'),
     redisUrl: serviceEnv(S, 'REDIS_URL', 'redis://localhost:6379'),
-    internalKey: serviceEnv(S, 'INTERNAL_API_KEY', 'dev-internal-key'),
+    internalKey: secretEnv(S, 'INTERNAL_API_KEY', 'dev-internal-key'),
     jwksUrl: serviceEnv(S, 'JWKS_URL', 'http://localhost:4001/.well-known/jwks.json'),
     ordersUrl: serviceEnv(S, 'ORDERS_URL', 'http://localhost:4003'),
     /** How long the buyer has to check the work before the creator is paid. */

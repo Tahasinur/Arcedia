@@ -44,6 +44,7 @@ export interface EventPayloads {
   // identity
   'user.registered': { userId: string; email: string; name: string; locale: string };
   'store.opened': { storeId: string; ownerId: string; name: string; slug: string };
+  'store.status_changed': { storeId: string; status: 'active' | 'suspended' };
   'store.updated': { storeId: string; name: string; slug: string; logoUrl?: string | null };
 
   // catalog

@@ -1,19 +1,23 @@
-import { Controller, Get, NotFoundException, Param } from '@nestjs/common';
+import { Controller, Get, Inject, NotFoundException, Param } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { Public } from '@arcedia/service-kit';
-import { SERVICES, type ServiceName } from '../config.js';
+import { CONFIG, SERVICES, type GatewayConfig, type ServiceName } from '../config.js';
 import { ServiceRegistry } from '../resilience/registry.js';
 
 /** Each service's OpenAPI document, rewritten so "Try it out" goes through the gateway. */
 @ApiExcludeController()
 @Controller('api/docs')
 export class DocsController {
-  constructor(private readonly registry: ServiceRegistry) {}
+  constructor(
+    private readonly registry: ServiceRegistry,
+    @Inject(CONFIG) private readonly config: GatewayConfig,
+  ) {}
 
   @Public()
   @Get(':service/openapi.json')
   async document(@Param('service') service: string) {
-    if (!SERVICES.includes(service as ServiceName)) throw new NotFoundException();
+    if (!this.config.docs || !SERVICES.includes(service as ServiceName))
+      throw new NotFoundException();
     const doc = await this.registry.getJson<{ paths: Record<string, unknown> }>(
       service as ServiceName,
       '/openapi.json',

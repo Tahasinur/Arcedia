@@ -7,7 +7,7 @@ once their trade is completed.
 | --- | --- |
 | Port | 4004 |
 | Database | PostgreSQL `payments` |
-| Processor | **Stripe** (test mode, Connect Express) when `STRIPE_SECRET_KEY=sk_test_…` is set, otherwise a **simulated processor** |
+| Processor | **Stripe** (test mode, Connect Express) when `STRIPE_SECRET_KEY=sk_test_…` is set, otherwise a **simulated processor**. In production that needs `SIMULATED_PAYMENTS=true`, and a live key is refused |
 | Publishes | `payment.succeeded`, `payment.failed`, `refund.succeeded`, `payout.released` (outbox), `store.payouts_enabled` |
 | Consumes | `order.cancelled`, `trade.completed`, `trade.refund_due` |
 

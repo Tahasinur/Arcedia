@@ -31,8 +31,13 @@ export class UploadsController {
     }
     const timestamp = Math.round(Date.now() / 1000);
     const folder = `arcedia/stores/${user.storeId}`;
+    // Signed too, so the browser cannot upload other file types or keep a huge picture.
+    const limits = {
+      allowed_formats: 'jpg,png,webp,gif',
+      transformation: 'c_limit,h_2400,w_2400',
+    };
     const signature = cloudinary.utils.api_sign_request(
-      { timestamp, folder },
+      { timestamp, folder, ...limits },
       this.credentials.apiSecret,
     );
     return {
@@ -40,6 +45,7 @@ export class UploadsController {
       apiKey: this.credentials.apiKey,
       timestamp,
       folder,
+      ...limits,
       signature,
     };
   }

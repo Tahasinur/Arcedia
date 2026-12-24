@@ -19,6 +19,12 @@ envVarGroups:
       # No Redis: events, login throttling and rate limits stay inside the API process.
       - key: REDIS_URL
         value: disabled
+  # Proves to the API that a visitor's address comes from the website. The AI service has no use
+  # for it. A website hosted elsewhere (Cloudflare) needs the same value as a secret.
+  - name: arcedia-web-key
+    envVars:
+      - key: WEB_PROXY_KEY
+        generateValue: true
 
 services:
   - type: web
@@ -31,12 +37,22 @@ services:
     healthCheckPath: /api/health/live
     envVars:
       - fromGroup: arcedia-shared
+      - fromGroup: arcedia-web-key
       - key: DATABASE_URL
         sync: false
       - key: MONGODB_URI
         sync: false
       - key: ENCRYPTION_KEY # encrypts two-factor secrets at rest
         generateValue: true
+      # One-click demo accounts for visitors: a buyer and a seller, never the admin.
+      - key: DEMO_LOGIN
+        value: 'true'
+      - key: DEMO_ADMIN
+        value: 'false'
+      - key: ADMIN_PASSWORD # private; read it in the dashboard to sign in as the admin
+        generateValue: true
+      - key: SIMULATED_PAYMENTS # no real money; not needed once Stripe test keys are set
+        value: 'true'
       - key: AI_URL
         fromService:
           name: arcedia-ai
@@ -80,6 +96,9 @@ services:
     dockerContext: .
     healthCheckPath: /api/healthz
     envVars:
+      - fromGroup: arcedia-web-key
+      - key: CLIENT_IP_HEADER # filled in by Render's own front door, so visitors cannot fake it
+        value: cf-connecting-ip
       - key: GATEWAY_URL
         fromService:
           name: arcedia-api

@@ -13,6 +13,7 @@ export interface CartOwner {
 }
 
 const MAX_QUANTITY = 20;
+export const OWN_LISTING = 'You cannot buy your own listing';
 
 const whyNot = (line?: QuoteLine) =>
   line?.reason === 'one_per_order'
@@ -93,7 +94,13 @@ export class CartService {
     return { currency, ...priceLines(quote, currency, rate) };
   }
 
-  async add(cartId: string, productId: string, sku: string, quantity: number) {
+  async add(
+    cartId: string,
+    productId: string,
+    sku: string,
+    quantity: number,
+    ownStoreId?: string | null,
+  ) {
     const [existing] = await this.db
       .select()
       .from(cartItems)
@@ -102,6 +109,7 @@ export class CartService {
     const [line] = await this.catalog.quote([{ productId, sku, quantity: wanted }]);
     if (!line?.title) throw new BadRequestException('This listing is not available');
     if (!line.available) throw new BadRequestException(whyNot(line));
+    if (ownStoreId && line.storeId === ownStoreId) throw new BadRequestException(OWN_LISTING);
     await this.db
       .insert(cartItems)
       .values({ cartId, productId, sku, quantity: wanted })

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
+import { clientHeadersOf } from '@/lib/bff';
 import { GATEWAY_URL, SITE_URL } from '@/lib/gateway';
 
 /** Starts Google sign-in; the state cookie protects the callback against CSRF. */
@@ -9,7 +10,7 @@ export async function GET(request: NextRequest) {
   const redirectUri = `${SITE_URL}/api/auth/google/callback`;
   const res = await fetch(
     `${GATEWAY_URL}/api/auth/google/url?${new URLSearchParams({ redirectUri, state })}`,
-    { cache: 'no-store' },
+    { cache: 'no-store', headers: clientHeadersOf(request) },
   );
   if (!res.ok) return NextResponse.redirect(`${SITE_URL}/${locale}/login?error=google_unavailable`);
   const { url } = (await res.json()) as { url: string };

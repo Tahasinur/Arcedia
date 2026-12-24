@@ -75,13 +75,29 @@ export class OrdersService {
     const isAdmin = user.roles.includes('admin');
     const isSeller = !!user.storeId && order.sellerOrders.some((s) => s.storeId === user.storeId);
     if (!isBuyer && !isAdmin && !isSeller) throw new ForbiddenException();
-    if (!isBuyer && !isAdmin) {
-      return {
-        ...order,
-        sellerOrders: order.sellerOrders.filter((s) => s.storeId === user.storeId),
-      };
-    }
-    return order;
+    return isBuyer || isAdmin ? order : this.sellerView(order, user.storeId!);
+  }
+
+  /**
+   * One order can hold work from several creators. Each sees their own part only: no contact
+   * details, no other creators' work or prices, and the brief only if they were commissioned.
+   */
+  private sellerView(order: Awaited<ReturnType<OrdersService['load']>>, storeId: string) {
+    const { buyerEmail: _, delivery, history, ...rest } = order;
+    const mine = order.sellerOrders.filter((s) => s.storeId === storeId);
+    const sum = (key: 'subtotal' | 'tax' | 'total') => mine.reduce((n, s) => n + s[key], 0);
+    const commissioned = mine.some((s) => s.lines.some((l) => l.listingType === 'commission'));
+    return {
+      ...rest,
+      subtotal: sum('subtotal'),
+      taxTotal: sum('tax'),
+      total: sum('total'),
+      delivery: commissioned && delivery.brief ? { brief: delivery.brief } : {},
+      sellerOrders: mine,
+      history: history.filter(
+        (h) => !h.sellerOrderId || mine.some((s) => s.id === h.sellerOrderId),
+      ),
+    };
   }
 
   async mine(buyerId: string) {
@@ -124,7 +140,6 @@ export class OrdersService {
           buyerName: orders.buyerName,
           currency: orders.currency,
           createdAt: orders.createdAt,
-          delivery: orders.delivery,
         },
       })
       .from(sellerOrders)

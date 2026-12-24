@@ -39,10 +39,12 @@ function GoogleButton() {
   );
 }
 
-function DemoAccess({ onDone }: { onDone: () => void }) {
+export type DemoRole = 'buyer' | 'seller' | 'admin';
+
+function DemoAccess({ roles, onDone }: { roles: DemoRole[]; onDone: () => void }) {
   const t = useTranslations('auth');
   const [busy, setBusy] = useState('');
-  const login = async (role: 'buyer' | 'seller' | 'admin') => {
+  const login = async (role: DemoRole) => {
     setBusy(role);
     try {
       await call('/api/auth/demo', { body: { role } });
@@ -54,8 +56,8 @@ function DemoAccess({ onDone }: { onDone: () => void }) {
   return (
     <div className="rounded-2xl border border-dashed border-accent-500/60 bg-accent-50 p-4">
       <p className="text-sm font-semibold">{t('demoTitle')}</p>
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        {(['buyer', 'seller', 'admin'] as const).map((role) => (
+      <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2">
+        {roles.map((role) => (
           <button
             key={role}
             type="button"
@@ -78,7 +80,7 @@ function DemoAccess({ onDone }: { onDone: () => void }) {
   );
 }
 
-export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
+export function AuthForm({ mode, demo }: { mode: 'login' | 'register'; demo: DemoRole[] }) {
   const t = useTranslations('auth');
   const router = useRouter();
   const params = useSearchParams();
@@ -145,7 +147,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
       <h1 className="font-display text-3xl">
         {mode === 'login' ? t('loginTitle') : t('registerTitle')}
       </h1>
-      <DemoAccess onDone={done} />
+      {demo.length > 0 && <DemoAccess roles={demo} onDone={done} />}
       <GoogleButton />
       <p className="text-center text-xs text-stone-500">{t('or')}</p>
       <form onSubmit={submit} className="space-y-4">

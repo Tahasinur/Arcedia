@@ -12,6 +12,8 @@ import { Spinner } from '../ui/Spinner';
 interface Signature {
   url: string;
   apiKey: string;
+  allowed_formats: string;
+  transformation: string;
   folder: string;
   overwrite: string;
   public_id: string;
@@ -49,8 +51,16 @@ async function squareJpeg(file: File): Promise<Blob> {
 function upload(sig: Signature, blob: Blob, onProgress: (p: number) => void) {
   const form = new FormData();
   form.append('file', blob, 'avatar.jpg');
-  for (const key of ['folder', 'overwrite', 'public_id', 'timestamp', 'signature'] as const)
-    form.append(key, sig[key]);
+  const signed = [
+    'allowed_formats',
+    'folder',
+    'overwrite',
+    'public_id',
+    'timestamp',
+    'transformation',
+    'signature',
+  ] as const;
+  for (const key of signed) form.append(key, sig[key]);
   form.append('api_key', sig.apiKey);
   return new Promise<string>((resolve, reject) => {
     const xhr = new XMLHttpRequest();

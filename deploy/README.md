@@ -30,7 +30,8 @@ arcedia-web ──────► arcedia-api  (one Node process, ~220 MB)
 - **`/api/_svc/<service>/…`** is how the AI container reaches internal endpoints (catalog
   export, JWKS) without a private network: the gateway forwards it only with the
   `x-internal-key` header (constant-time comparison), over HTTPS.
-- **Secrets**: Render generates `INTERNAL_API_KEY` and `ENCRYPTION_KEY`. Without
+- **Secrets**: Render generates `INTERNAL_API_KEY`, `ENCRYPTION_KEY`, `WEB_PROXY_KEY` and
+  `ADMIN_PASSWORD`. The API does not start in production without the first two. Without
   `JWT_PRIVATE_KEY` the signing key changes on every restart, so set it if people should stay
   signed in across deploys.
 - **Cold starts**: a free instance sleeps after 15 minutes without visitors and takes about a
@@ -46,9 +47,18 @@ arcedia-web ──────► arcedia-api  (one Node process, ~220 MB)
    the Neon string into `DATABASE_URL` and the Atlas string into both `MONGODB_URI` boxes.
 
 Never commit these strings. The demo accounts are created on the first start; the sign-in page has
-a button for each. Everyone who opens the site can use them, the admin account included, so the
-demo must only hold demo data. `DEMO_LOGIN=false` on `arcedia-api` turns off the one-click sign-in
-only; the demo password keeps working.
+a button for the buyer and the seller. Everyone who opens the site can use those two, so they must
+only hold demo data. The admin is private: sign in as `admin@arcedia.dev` with the `ADMIN_PASSWORD`
+that Render shows under the environment of `arcedia-api`.
+
+Settings on `arcedia-api` that decide what is public:
+
+| Setting | In `render.yaml` | Effect |
+|---|---|---|
+| `DEMO_LOGIN` | `true` | Demo buttons, and the published demo password. `false` closes both |
+| `DEMO_ADMIN` | `false` | `true` opens the admin to everyone too. Never do this with real data |
+| `SIMULATED_PAYMENTS` | `true` | Pretend payments. Remove it once Stripe test keys are set |
+| `API_DOCS` | not set | `true` publishes the API documentation |
 
 ## Website on Cloudflare Pages
 
@@ -68,7 +78,13 @@ for example the Render setup above, and the website needs the API's public addre
 [`wrangler.jsonc`](../wrangler.jsonc) holds the runtime settings. Because that file exists, Pages reads
 plain variables from it, not from the dashboard. Add them under `"vars"` once the API is online:
 `GATEWAY_URL` and `PUBLIC_GATEWAY_URL` (the API's address) and `SITE_URL` (the Pages address). On the
-API, set `SITE_URL` and `CORS_ORIGINS` to the Pages address too. After that, every push to the branch
+API, set `SITE_URL` and `CORS_ORIGINS` to the Pages address too.
+
+One value is a secret, so it goes in the dashboard instead (*Settings → Variables and Secrets*):
+`WEB_PROXY_KEY`, copied from the `arcedia-web-key` group on Render. Without it every visitor counts as
+one for the sign-in limit, and people get "too many requests" for no reason.
+
+After that, every push to the branch
 builds and publishes the site.
 
 Cloudflare supports only static Next.js sites on Pages. Arcedia renders on the server, so

@@ -1,4 +1,4 @@
-import { Logger, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { AuthModule, EventBusModule, HealthModule, loggingModule } from '@arcedia/service-kit';
 import { OrdersClient } from './clients/orders.client.js';
 import { config, CONFIG, type PaymentsConfig } from './config.js';
@@ -38,10 +38,10 @@ const settings = config();
       useFactory: (c: PaymentsConfig) => {
         if (c.stripeSecretKey?.startsWith('sk_test_'))
           return new StripeProvider(c.stripeSecretKey, c.stripePublishableKey ?? null);
-        if (c.stripeSecretKey)
-          new Logger('Payments').warn(
-            'Only Stripe test keys are accepted; using the simulated processor',
-          );
+        // Never quietly pretend to charge: buyers would get real work for free.
+        if (c.stripeSecretKey) throw new Error('STRIPE_SECRET_KEY must be a test key (sk_test_…)');
+        if (!c.simulated)
+          throw new Error('Set STRIPE_SECRET_KEY, or SIMULATED_PAYMENTS=true for a demo');
         return new MockProvider();
       },
     },

@@ -10,6 +10,18 @@ def env(key: str, default: str = "") -> str:
     return os.environ.get(f"AI_{key}") or os.environ.get(key) or default
 
 
+def in_production() -> bool:
+    return env("ENVIRONMENT") == "production"
+
+
+def internal_key() -> str:
+    """Shared with the Node services. The fallback is public, so production must set its own."""
+    key = env("INTERNAL_API_KEY")
+    if in_production() and key in ("", "dev-internal-key"):
+        raise RuntimeError("Set INTERNAL_API_KEY to the same private value as the API")
+    return key or "dev-internal-key"
+
+
 def service_url(service: str, port: int) -> str:
     """`<SERVICE>_URL` if set; with API_PUBLIC_URL (hosted without a private network) the
     gateway's key-protected route; otherwise the local port."""
@@ -48,6 +60,8 @@ class Settings:
     # Protects the free Gemini quota: assistant messages per user (or IP) per window.
     chat_limit: int
     chat_window_seconds: int
+    # Searches use the same quota (each one is embedded), per user or IP in the same window.
+    search_limit: int
     # Without Redis (no catalog events) the index is re-synced on this interval.
     resync_interval_seconds: int
 
@@ -62,7 +76,7 @@ def settings() -> Settings:
             "AI_REDIS_URL", os.environ.get("REDIS_URL", "redis://localhost:6379")
         ),
         jwks_url=env("JWKS_URL") or service_url("identity", 4001) + "/.well-known/jwks.json",
-        internal_key=env("INTERNAL_API_KEY", "dev-internal-key"),
+        internal_key=internal_key(),
         catalog_url=service_url("catalog", 4002),
         orders_url=service_url("orders", 4003),
         trades_url=service_url("trades", 4005),
@@ -75,5 +89,6 @@ def settings() -> Settings:
         index_on_boot=env("INDEX_ON_BOOT", "true") == "true",
         chat_limit=int(env("CHAT_LIMIT", "30")),
         chat_window_seconds=int(env("CHAT_WINDOW_SECONDS", "600")),
+        search_limit=int(env("SEARCH_LIMIT", "120")),
         resync_interval_seconds=int(env("RESYNC_INTERVAL_SECONDS", "300")),
     )

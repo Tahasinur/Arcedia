@@ -253,6 +253,7 @@ try {
         env: {
           ...process.env,
           GATEWAY_URL: 'http://127.0.0.1:4000',
+          WEB_PROXY_KEY: 'dev-web-key',
           SITE_URL: 'http://localhost:3000',
           NEXT_PUBLIC_REALTIME_URL: 'http://localhost:4000',
         },

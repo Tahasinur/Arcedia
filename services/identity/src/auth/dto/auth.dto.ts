@@ -40,7 +40,7 @@ export class LoginDto {
   @IsEmail()
   email: string;
 
-  @ApiProperty({ example: 'Arcedia2026!' })
+  @ApiProperty({ example: 'Secreta123' })
   @IsString()
   @MaxLength(200)
   password: string;

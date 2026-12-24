@@ -65,6 +65,23 @@ describe('Identity service (e2e)', () => {
       for (let i = 0; i < 5; i++) await login('locked@example.com', 'Wrong1234').expect(401);
       await login('locked@example.com', 'Secreta123').expect(429);
     });
+
+    it('does not let a stranger lock the owner out', async () => {
+      await register('owner@example.com').expect(201);
+      const from = (ip: string, password: string) =>
+        login('owner@example.com', password).set('x-client-ip', ip);
+      for (let i = 0; i < 5; i++) await from('203.0.113.1', 'Wrong1234').expect(401);
+      await from('203.0.113.1', 'Secreta123').expect(429);
+      await from('203.0.113.2', 'Secreta123').expect(200);
+    });
+
+    it('still locks everyone out after many failures from many addresses', async () => {
+      const { LoginThrottleService } = await import('../src/auth/login-throttle.service.js');
+      const throttle = app.get(LoginThrottleService);
+      await register('botnet@example.com').expect(201);
+      for (let i = 0; i < 50; i++) await throttle.registerFailure('botnet@example.com', `ip${i}`);
+      await login('botnet@example.com', 'Secreta123').set('x-client-ip', 'new').expect(429);
+    });
   });
 
   describe('sessions', () => {
@@ -145,6 +162,46 @@ describe('Identity service (e2e)', () => {
         .send({ mfaToken: step1.body.mfaToken, code: recovery })
         .expect(401);
     });
+
+    it('stops code guessing even when the password is entered again each time', async () => {
+      const { body } = await register('guess@example.com').expect(201);
+      const auth = { Authorization: `Bearer ${body.accessToken}` };
+      const { secret } = (await http().post('/auth/2fa/setup').set(auth).expect(201)).body;
+      await http()
+        .post('/auth/2fa/enable')
+        .set(auth)
+        .send({ code: await generate({ secret }) })
+        .expect(200);
+      const tryCode = async (code: string) => {
+        const { mfaToken } = (await login('guess@example.com', 'Secreta123').expect(200)).body;
+        return http().post('/auth/login/2fa').send({ mfaToken, code });
+      };
+      for (let i = 0; i < 5; i++) expect((await tryCode('not-it')).status).toBe(401);
+      expect((await tryCode(await generate({ secret }))).status).toBe(429);
+    });
+  });
+
+  describe('Google sign-in', () => {
+    const google = async (email: string, sub: string) => {
+      const { GoogleService } = await import('../src/auth/google.service.js');
+      const { AuthService } = await import('../src/auth/auth.service.js');
+      const profile = { sub, email, name: 'Real Owner', picture: null };
+      vi.spyOn(app.get(GoogleService), 'exchange').mockResolvedValue(profile as never);
+      return app.get(AuthService).loginWithGoogle('code', 'http://x', {});
+    };
+
+    it('throws out whoever signed up first with an address they do not own', async () => {
+      const { body: intruder } = await register('victim@example.com').expect(201);
+      const result = await google('victim@example.com', 'google-1');
+      expect(result).toMatchObject({ user: { id: intruder.user.id } });
+      await login('victim@example.com', 'Secreta123').expect(401);
+      await http().post('/auth/refresh').send({ refreshToken: intruder.refreshToken }).expect(401);
+    });
+
+    it('never links demo accounts or accounts with two-factor on its own', async () => {
+      await expect(google('admin@arcedia.dev', 'google-2')).rejects.toThrow(/password/);
+      await expect(google('mfa@example.com', 'google-3')).rejects.toThrow(/password/);
+    });
   });
 
   describe('stores and roles', () => {
@@ -209,6 +266,30 @@ describe('Identity service (e2e)', () => {
         .expect(401);
       await login('suspend@example.com', 'Secreta123').expect(403);
     });
+
+    it('announces a suspended store, so its listings can be hidden', async () => {
+      const admin = await http().post('/auth/demo').send({ role: 'admin' }).expect(200);
+      const store = (await http().get('/stores/pixel-foundry').expect(200)).body;
+      const change = (status: string) =>
+        http()
+          .patch(`/admin/stores/${store.id}`)
+          .set('Authorization', `Bearer ${admin.body.accessToken}`)
+          .send({ status })
+          .expect(200);
+      expect((await change('suspended')).body.status).toBe('suspended');
+      await http().get('/stores/pixel-foundry').expect(404);
+      await change('active');
+      const { POOL } = await import('../src/db/database.module.js');
+      const { rows } = await app
+        .get(POOL)
+        .query(
+          `SELECT payload->'data' AS data FROM outbox WHERE payload->>'type' = 'store.status_changed' ORDER BY id`,
+        );
+      expect(rows.map((r: { data: object }) => r.data)).toEqual([
+        { storeId: store.id, status: 'suspended' },
+        { storeId: store.id, status: 'active' },
+      ]);
+    });
   });
 
   describe('profile photo', () => {
@@ -224,7 +305,7 @@ describe('Identity service (e2e)', () => {
       });
       const expected = createHash('sha1')
         .update(
-          `folder=arcedia/avatars&overwrite=true&public_id=${body.user.id}&timestamp=${sig.body.timestamp}cloud-secret`,
+          `allowed_formats=jpg,png,webp&folder=arcedia/avatars&overwrite=true&public_id=${body.user.id}&timestamp=${sig.body.timestamp}&transformation=c_limit,h_1024,w_1024cloud-secret`,
         )
         .digest('hex');
       expect(sig.body.signature).toBe(expected);
@@ -267,6 +348,49 @@ describe('Identity service (e2e)', () => {
         .send({ ids: ['4f5a5a4e-0000-5000-8000-000000000000'] })
         .expect(200);
       expect(res.body).toEqual([]);
+    });
+  });
+
+  // Last, because it changes the seeded admin.
+  describe('public demo access', () => {
+    const settings = async () =>
+      app.get<import('../src/config.js').IdentityConfig>((await import('../src/config.js')).CONFIG);
+    const demo = (role: string) => http().post('/auth/demo').send({ role });
+
+    it('keeps the admin closed when only buyers and sellers are open', async () => {
+      const config = await settings();
+      config.demoAdmin = false;
+      expect((await http().get('/auth/providers').expect(200)).body.demo).toEqual([
+        'buyer',
+        'seller',
+      ]);
+      await demo('admin').expect(404);
+      await login('admin@arcedia.dev', 'Arcedia2026!').expect(401);
+      await demo('buyer').expect(200);
+    });
+
+    it('refuses the published password everywhere once the demo is off', async () => {
+      const config = await settings();
+      config.demoLogin = false;
+      expect((await http().get('/auth/providers').expect(200)).body.demo).toEqual([]);
+      await demo('buyer').expect(404);
+      await login('nora@arcedia.dev', 'Arcedia2026!').expect(401);
+    });
+
+    it('gives the admin a private password and ends older sessions', async () => {
+      const config = await settings();
+      config.demoLogin = config.demoAdmin = true;
+      const old = await demo('admin').expect(200);
+      const { SeedService } = await import('../src/seed/seed.service.js');
+      config.adminPassword = 'too-short';
+      await expect(app.get(SeedService).onApplicationBootstrap()).rejects.toThrow(/12/);
+      config.adminPassword = 'a-long-private-one';
+      await app.get(SeedService).onApplicationBootstrap();
+      await http().post('/auth/refresh').send({ refreshToken: old.body.refreshToken }).expect(401);
+      const from = (password: string) =>
+        login('admin@arcedia.dev', password).set('x-client-ip', '203.0.113.7');
+      await from('Arcedia2026!').expect(401);
+      await from('a-long-private-one').expect(200);
     });
   });
 });

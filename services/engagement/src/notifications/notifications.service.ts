@@ -65,12 +65,10 @@ const EMAIL: Record<string, { es: [string, string]; en: [string, string] }> = {
     es: ['Reembolso aprobado', 'Aprobamos un reembolso de tu pedido #{number}.'],
     en: ['Refund approved', 'We approved a refund for order #{number}.'],
   },
+  // No name here: anyone can sign up with someone else's address and a message as the name.
   welcome: {
-    es: [
-      'Bienvenido a Arcedia',
-      'Hola {name}, ya puedes comprar trabajo hecho por creadores de juegos.',
-    ],
-    en: ['Welcome to Arcedia', 'Hi {name}, you can now buy work made by game creators.'],
+    es: ['Bienvenido a Arcedia', 'Ya puedes comprar trabajo hecho por creadores de juegos.'],
+    en: ['Welcome to Arcedia', 'You can now buy work made by game creators.'],
   },
 };
 
@@ -95,12 +93,11 @@ export class NotificationsService {
       const [contact] = await this.clients.contacts([userId]);
       if (contact) {
         const copy = EMAIL[type][contact.locale === 'en' ? 'en' : 'es'];
-        const params2 = { name: contact.name.split(' ')[0], ...params };
         await this.mailer.send(
           contact.email,
-          fill(copy[0], params2),
-          fill(copy[0], params2),
-          fill(copy[1], params2),
+          fill(copy[0], params),
+          fill(copy[0], params),
+          fill(copy[1], params),
           {
             label: contact.locale === 'en' ? 'Open Arcedia' : 'Ir a Arcedia',
             url: `${this.config.siteUrl}/${contact.locale === 'en' ? 'en' : 'es'}${link}`,

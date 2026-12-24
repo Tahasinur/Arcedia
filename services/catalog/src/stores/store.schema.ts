@@ -20,6 +20,9 @@ export class StoreView {
 
   @Prop({ default: '' })
   city: string;
+
+  @Prop({ default: false })
+  suspended: boolean;
 }
 
 export const StoreViewSchema = SchemaFactory.createForClass(StoreView);

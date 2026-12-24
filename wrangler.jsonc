@@ -4,5 +4,9 @@
   "name": "arcedia",
   "pages_build_output_dir": "apps/web/.open-next/pages",
   "compatibility_date": "2026-10-01",
-  "compatibility_flags": ["nodejs_compat"]
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    // Cloudflare fills this header in itself, so visitors cannot fake their address.
+    "CLIENT_IP_HEADER": "cf-connecting-ip",
+  },
 }

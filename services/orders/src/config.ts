@@ -1,4 +1,4 @@
-import { serviceEnv } from '@arcedia/service-kit';
+import { secretEnv, serviceEnv } from '@arcedia/service-kit';
 
 const S = 'orders';
 
@@ -6,7 +6,7 @@ export const config = () => ({
   port: Number(serviceEnv(S, 'PORT', '4003')),
   databaseUrl: serviceEnv(S, 'DATABASE_URL', 'postgres://arcedia:arcedia@localhost:5433/orders'),
   redisUrl: serviceEnv(S, 'REDIS_URL', 'redis://localhost:6379'),
-  internalKey: serviceEnv(S, 'INTERNAL_API_KEY', 'dev-internal-key'),
+  internalKey: secretEnv(S, 'INTERNAL_API_KEY', 'dev-internal-key'),
   jwksUrl: serviceEnv(S, 'JWKS_URL', 'http://localhost:4001/.well-known/jwks.json'),
   catalogUrl: serviceEnv(S, 'CATALOG_URL', 'http://localhost:4002'),
   /** Marketplace commission on each seller's subtotal. */

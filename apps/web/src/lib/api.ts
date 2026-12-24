@@ -3,14 +3,9 @@ import { cookies, headers } from 'next/headers';
 import type { Currency } from '@arcedia/contracts';
 import { ApiError, GATEWAY_URL, readError } from './gateway';
 import { ACCESS_COOKIE, CART_COOKIE, claimsOf, CURRENCY_COOKIE } from './session';
+import { visitorHeaders } from './visitor';
 
 export { ApiError };
-
-async function clientHeaders(): Promise<Record<string, string>> {
-  const h = await headers();
-  const ip = h.get('x-forwarded-for')?.split(',')[0]?.trim() ?? h.get('x-real-ip') ?? '';
-  return { 'x-client-ip': ip, 'x-client-user-agent': h.get('user-agent') ?? '' };
-}
 
 /**
  * Fetch from the gateway during server rendering. Tokens stay in httpOnly cookies and are
@@ -28,7 +23,7 @@ export async function api<T>(
     ...rest,
     headers: {
       'Content-Type': 'application/json',
-      ...(await clientHeaders()),
+      ...visitorHeaders(await headers()),
       ...(token && { Authorization: `Bearer ${token}` }),
       ...(cartId && { 'x-cart-id': cartId }),
       ...rest.headers,

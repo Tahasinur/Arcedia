@@ -7,7 +7,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { convert, type Currency, type EventPayloads, type EventType } from '@arcedia/contracts';
 import { EventBus, stageEvent, type AuthUser } from '@arcedia/service-kit';
@@ -148,7 +148,10 @@ export class PaymentsService {
     return this.view(updated);
   }
 
-  /** Payment captured: record each trade's money as held. */
+  /**
+   * Payment captured: record each trade's money as held. It counts after a failed try or a
+   * cancellation too, because the buyer has been charged; orders then asks for the refund.
+   */
   async succeed(providerRef: string, card?: { brand: string; last4: string }) {
     const [payment] = await this.db
       .select()
@@ -159,7 +162,7 @@ export class PaymentsService {
     await this.tx(async (tx) => {
       const { rowCount } = await tx.query(
         `UPDATE payments SET status = 'succeeded', card_brand = $2, card_last4 = $3, failure_reason = NULL, updated_at = now()
-         WHERE id = $1 AND status = 'requires_payment'`,
+         WHERE id = $1 AND status IN ('requires_payment', 'failed', 'cancelled')`,
         [payment.id, card?.brand ?? null, card?.last4 ?? null],
       );
       if (!rowCount) return;
@@ -215,12 +218,17 @@ export class PaymentsService {
   async onOrderCancelled(orderId: string) {
     const [payment] = await this.db.select().from(payments).where(eq(payments.orderId, orderId));
     if (!payment) return;
-    if (payment.status === 'requires_payment') {
+    if (payment.status === 'requires_payment' || payment.status === 'failed') {
       if (payment.providerRef) await this.provider.cancelIntent(payment.providerRef);
       await this.db
         .update(payments)
         .set({ status: 'cancelled', updatedAt: new Date() })
-        .where(eq(payments.id, payment.id));
+        .where(
+          and(
+            eq(payments.id, payment.id),
+            inArray(payments.status, ['requires_payment', 'failed']),
+          ),
+        );
       return;
     }
     const held = await this.db.select().from(transfers).where(eq(transfers.orderId, orderId));

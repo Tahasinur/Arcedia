@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import client from 'prom-client';
+import { isProduction, optionalServiceEnv } from './config.js';
 
 const registry = new client.Registry();
 let initialised = false;
@@ -20,11 +21,17 @@ export function metricsRegistry(): client.Registry {
   return registry;
 }
 
-/** Records one histogram sample per request, labelled by the matched route. */
+/**
+ * Records one histogram sample per request, labelled by the matched route. In production
+ * `/metrics` needs the internal key.
+ */
 export function metricsMiddleware(service: string) {
   metricsRegistry();
   return (req: Request, res: Response, next: NextFunction) => {
     if (req.path === '/metrics') {
+      const key = optionalServiceEnv(service, 'INTERNAL_API_KEY');
+      if (isProduction() && (!key || req.headers['x-internal-key'] !== key))
+        return void res.status(404).end();
       res.setHeader('Content-Type', registry.contentType);
       void registry.metrics().then((body) => res.end(body));
       return;

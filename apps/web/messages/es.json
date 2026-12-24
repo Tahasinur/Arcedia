@@ -166,7 +166,7 @@
     "demoBuyer": "Comprador",
     "demoSeller": "Vendedor",
     "demoAdmin": "Admin",
-    "demoPassword": "Todas las cuentas demo usan la contraseña {password}",
+    "demoPassword": "Estas cuentas demo usan la contraseña {password}",
     "mfaTitle": "Verificación en dos pasos",
     "mfaText": "Escribe el código de 6 dígitos de tu app de autenticación o un código de recuperación.",
     "mfaCode": "Código",
@@ -209,6 +209,7 @@
       "login_failed": "Intento fallido",
       "login_locked": "Cuenta bloqueada temporalmente",
       "login_google": "Inicio con Google",
+      "google_linked": "Inicio con Google vinculado; se quitó la contraseña anterior",
       "login_demo": "Inicio demo",
       "logout": "Cierre de sesión",
       "refresh_reuse_detected": "Posible robo de sesión: sesión revocada",
@@ -300,6 +301,7 @@
       "imageAddress": "O pega la dirección de una imagen",
       "addImage": "Agregar",
       "removeImage": "Quitar imagen",
+      "imageSize": "La imagen supera los 10 MB.",
       "needImage": "Agrega al menos una imagen o elige una portada simple.",
       "plainCovers": "¿Aún no tienes imagen? Elige una portada simple y cámbiala después.",
       "useCover": "Usar la portada simple {n}"
@@ -344,7 +346,7 @@
     },
     "deliver": "Abrir y entregar",
     "toDeliver": "Por entregar",
-    "deliverTo": "Contacto: {email}. Pedido el {date}",
+    "orderedOn": "Pedido el {date}",
     "brief": "Lo que quiere el comprador",
     "openTrade": "Abrir trato",
     "dueBy": "Entrega antes del {date}",
@@ -419,7 +421,7 @@
     "email": "Correo de entrega",
     "emailHelp": "Tus archivos y avisos quedan ligados a este correo.",
     "brief": "¿Qué debe hacer el creador?",
-    "briefHelp": "Di qué es, el estilo, el tamaño y para qué lo quieres. El creador lo lee antes de empezar.",
+    "briefHelp": "Di qué es, el estilo, el tamaño y para qué lo quieres. Lo leen, antes de empezar, todos los creadores con un encargo en este pedido.",
     "briefPlaceholder": "Un farero con linterna y abrigo amarillo, de 64 px, en cuatro direcciones."
   },
   "pay": {

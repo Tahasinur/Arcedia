@@ -1,7 +1,9 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
-import { sql } from 'drizzle-orm';
-import { DEMO_PASSWORD, STORES, USERS } from '@arcedia/demo-data';
+import { verify } from '@node-rs/argon2';
+import { eq, sql } from 'drizzle-orm';
+import { ADMIN, DEMO_PASSWORD, STORES, USERS } from '@arcedia/demo-data';
 import { hashPassword } from '../auth/auth.service.js';
+import { TokensService } from '../auth/tokens.service.js';
 import { CONFIG, type IdentityConfig } from '../config.js';
 import { DB, type Database } from '../db/database.module.js';
 import { stores, users } from '../db/schema.js';
@@ -18,10 +20,31 @@ export class SeedService implements OnApplicationBootstrap {
   constructor(
     @Inject(DB) private readonly db: Database,
     @Inject(CONFIG) private readonly config: IdentityConfig,
+    private readonly tokens: TokensService,
   ) {}
 
   async onApplicationBootstrap() {
     if (this.config.seed) await this.seed();
+    await this.secureAdmin();
+  }
+
+  /**
+   * Gives the seeded admin the private ADMIN_PASSWORD. Without the public demo access, sessions
+   * opened with the old password end too.
+   */
+  private async secureAdmin() {
+    const password = this.config.adminPassword;
+    if (!password) return;
+    if (password.length < 12 || password === DEMO_PASSWORD)
+      throw new Error('ADMIN_PASSWORD needs at least 12 characters and cannot be the demo one');
+    const [admin] = await this.db.select().from(users).where(eq(users.id, ADMIN.id));
+    if (!admin || (admin.passwordHash && (await verify(admin.passwordHash, password)))) return;
+    await this.db
+      .update(users)
+      .set({ passwordHash: await hashPassword(password), updatedAt: new Date() })
+      .where(eq(users.id, admin.id));
+    await this.tokens.revokeAll(admin.id);
+    this.logger.log('the admin account now uses ADMIN_PASSWORD');
   }
 
   async seed() {

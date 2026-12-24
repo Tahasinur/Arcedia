@@ -1,12 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { GATEWAY_URL, readError } from './gateway';
 import { authCookies, type TokenPair } from './session';
+import { visitorHeaders } from './visitor';
 
 export function clientHeadersOf(request: NextRequest): Record<string, string> {
-  return {
-    'x-client-ip': request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? '',
-    'x-client-user-agent': request.headers.get('user-agent') ?? '',
-  };
+  return visitorHeaders(request.headers);
 }
 
 export async function postGateway(request: NextRequest, path: string, body: unknown) {

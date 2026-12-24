@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hmac
 import logging
 import time
 from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, Field
 from pymongo import AsyncMongoClient
@@ -19,7 +21,7 @@ from redis.asyncio import Redis
 from .assistant import Assistant, Tools, Turn
 from .auth import User, current_user, optional_user, require_role
 from .clients import Services
-from .config import redis_enabled, settings
+from .config import in_production, redis_enabled, settings
 from .copywriter import Copywriter
 from .embeddings import make_embedder
 from .indexer import EventConsumer, Indexer
@@ -130,7 +132,24 @@ app = FastAPI(
     "Vector Search, recommendations and the seller copywriter.",
     version="1.0.0",
     lifespan=lifespan,
+    # Documentation pages are for development only.
+    docs_url=None if in_production() else "/docs",
+    redoc_url=None,
 )
+
+
+@app.middleware("http")
+async def gateway_only(request: Request, call_next):
+    """The service has a public address on the free host, but only the gateway may use it: it
+    limits each client and is the one that says who the client is (`x-client-ip`)."""
+    open_paths = {"/health"}
+    if not in_production():
+        open_paths |= {"/metrics", "/docs", "/openapi.json"}
+    if request.url.path not in open_paths:
+        key = request.headers.get("x-internal-key", "")
+        if not hmac.compare_digest(key.encode(), settings().internal_key.encode()):
+            return JSONResponse({"detail": "Not found"}, status_code=404)
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -192,12 +211,15 @@ async def reindex(_: User = Depends(require_role("admin"))):
 
 @app.get("/ai/search", tags=["search"])
 async def semantic_search(
+    request: Request,
     q: str = Query(min_length=2, max_length=200),
     currency: Currency = "USD",
     limit: int = Query(12, ge=1, le=48),
     category: str | None = None,
     maxPrice: float | None = Query(None, gt=0),  # noqa: N803 (public query name)
+    user: User | None = Depends(optional_user),
 ):
+    await rate_limit(request, user, "search", settings().search_limit)
     started = time.perf_counter()
     items = await state.search.search(q, currency, limit, category, maxPrice)
     return {
@@ -249,10 +271,10 @@ def _local_increment(key: str, window_seconds: int) -> int:
     return count + 1
 
 
-async def rate_limit(request: Request, user: User | None) -> None:
+async def rate_limit(request: Request, user: User | None, kind: str, limit: int) -> None:
     cfg = settings()
     who = user.id if user else request.headers.get("x-client-ip") or request.client.host
-    key = f"ai:chat:{who}"
+    key = f"ai:{kind}:{who}"
     if state.redis is None:
         count = _local_increment(key, cfg.chat_window_seconds)
     else:
@@ -262,15 +284,15 @@ async def rate_limit(request: Request, user: User | None) -> None:
                 await state.redis.expire(key, cfg.chat_window_seconds)
         except Exception:
             return  # fail open, like the gateway limiter
-    if count > cfg.chat_limit:
-        raise HTTPException(429, "Too many assistant messages, try again in a few minutes")
+    if count > limit:
+        raise HTTPException(429, "Too many requests, try again in a few minutes")
 
 
 @app.post("/ai/assistant", tags=["assistant"])
 async def assistant(
     body: ChatRequest, request: Request, user: User | None = Depends(optional_user)
 ):
-    await rate_limit(request, user)
+    await rate_limit(request, user, "chat", settings().chat_limit)
     result = await state.assistant.reply(
         [Turn(t.role, t.text) for t in body.history],
         body.message,
@@ -297,7 +319,7 @@ class CopyRequest(BaseModel):
 async def copywriter(
     body: CopyRequest, request: Request, user: User = Depends(require_role("seller"))
 ):
-    await rate_limit(request, user)
+    await rate_limit(request, user, "chat", settings().chat_limit)
     return await state.copywriter.write(
         body.title, body.features, body.category, body.tone, body.locale
     )

@@ -22,6 +22,26 @@ export class StoresProjection implements OnModuleInit {
         { upsert: true },
       );
     });
+    this.bus.on('store.status_changed', async ({ data }) => {
+      const suspended = data.status === 'suspended';
+      await this.stores.updateOne({ _id: data.storeId }, { $set: { suspended } });
+      const listings = await this.products
+        .find({ storeId: data.storeId, status: 'active' })
+        .select({ title: 1, category: 1 })
+        .lean();
+      await this.products.updateMany(
+        { storeId: data.storeId },
+        { $set: { storeSuspended: suspended } },
+      );
+      // The assistant's index reads each listing again and drops or restores it.
+      for (const p of listings)
+        await this.bus.publish('product.updated', {
+          productId: p._id,
+          storeId: data.storeId,
+          title: p.title,
+          category: p.category,
+        });
+    });
     this.bus.on('store.updated', async ({ data }) => {
       await this.stores.updateOne(
         { _id: data.storeId },

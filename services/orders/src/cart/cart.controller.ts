@@ -67,7 +67,13 @@ export class CartController {
     @Headers('x-cart-id') cartId: string,
     @Body() dto: AddItemDto,
   ) {
-    await this.carts.add(await this.owner(user, cartId), dto.productId, dto.sku, dto.quantity);
+    await this.carts.add(
+      await this.owner(user, cartId),
+      dto.productId,
+      dto.sku,
+      dto.quantity,
+      user?.storeId,
+    );
   }
 
   @Patch('items/:sku')

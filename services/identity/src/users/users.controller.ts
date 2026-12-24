@@ -127,11 +127,14 @@ export class UsersController {
   @HttpCode(200)
   avatarSignature(@CurrentUser() current: AuthUser) {
     if (!this.cloudinary) throw new ServiceUnavailableException('Photo uploads are not configured');
+    // Part of the signature, so the browser cannot upload other types or keep a huge picture.
     const params = {
+      allowed_formats: 'jpg,png,webp',
       folder: 'arcedia/avatars',
       overwrite: 'true',
       public_id: current.sub,
       timestamp: String(Math.round(Date.now() / 1000)),
+      transformation: 'c_limit,h_1024,w_1024',
     };
     // Cloudinary's signature: sha1 of the sorted parameters followed by the API secret.
     const payload = Object.entries(params)

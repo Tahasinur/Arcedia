@@ -11,7 +11,7 @@ import { hash, verify } from '@node-rs/argon2';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { jwtVerify } from 'jose';
 import { JWT_ISSUER } from '@arcedia/contracts';
-import { ADMIN, BUYERS, SELLERS } from '@arcedia/demo-data';
+import { ADMIN, BUYERS, DEMO_PASSWORD, SELLERS, USERS } from '@arcedia/demo-data';
 import { EventBus, stageEvent } from '@arcedia/service-kit';
 import { AuditService, type RequestMeta } from '../audit/audit.service.js';
 import { CONFIG, type IdentityConfig } from '../config.js';
@@ -34,6 +34,8 @@ export const hashPassword = (password: string) =>
 
 // A real hash, so unknown emails take as long as wrong passwords (no user enumeration).
 const DUMMY_HASH = hashPassword('not-a-real-password');
+
+const DEMO_EMAILS = new Set(USERS.map((u) => u.email));
 
 @Injectable()
 export class AuthService {
@@ -93,21 +95,36 @@ export class AuthService {
   }
 
   async login(email: string, password: string, meta: RequestMeta): Promise<LoginResult> {
-    await this.throttle.assertNotLocked(email);
+    await this.throttle.assertNotLocked(email, meta.ip);
     const user = await this.findByEmail(email);
     const valid = await verify(user?.passwordHash ?? (await DUMMY_HASH), password).catch(
       () => false,
     );
-    if (!user || !user.passwordHash || !valid) {
-      const locked = await this.throttle.registerFailure(email);
+    if (!user || !user.passwordHash || !valid || !this.passwordAllowed(user, password)) {
+      const locked = await this.throttle.registerFailure(email, meta.ip);
       await this.audit.record(locked ? 'login_locked' : 'login_failed', user?.id ?? null, meta, {
         email,
       });
       throw new UnauthorizedException('Invalid email or password');
     }
     if (user.status !== 'active') throw new ForbiddenException('Account suspended');
-    await this.throttle.reset(email);
+    await this.throttle.reset(email, meta.ip);
     return this.completeLogin(user, meta, 'login');
+  }
+
+  /** The demo password is public, so it opens an account only while its demo access is on. */
+  private passwordAllowed(user: User, password: string) {
+    return password !== DEMO_PASSWORD || this.demoAllowed(user.email === ADMIN.email);
+  }
+
+  private demoAllowed(admin: boolean) {
+    return this.config.demoLogin && (!admin || this.config.demoAdmin);
+  }
+
+  /** The demo buttons the sign-in page may show. */
+  demoRoles() {
+    if (!this.config.demoLogin) return [];
+    return this.config.demoAdmin ? ['buyer', 'seller', 'admin'] : ['buyer', 'seller'];
   }
 
   private async completeLogin(
@@ -135,10 +152,11 @@ export class AuthService {
     }
     const [user] = await this.db.select().from(users).where(eq(users.id, userId));
     if (!user?.totpSecret) throw new UnauthorizedException();
-    await this.throttle.assertNotLocked(user.email);
+    if (user.status !== 'active') throw new ForbiddenException('Account suspended');
+    await this.throttle.spendCodeAttempt(user.id);
 
     if (await this.totp.check(user.totpSecret, code)) {
-      await this.throttle.reset(user.email);
+      await this.throttle.resetCodeAttempts(user.id);
       await this.audit.record('login', user.id, meta, { mfa: 'totp' });
       return this.tokens.issue(user, meta);
     }
@@ -154,10 +172,10 @@ export class AuthService {
       )
       .returning({ id: recoveryCodes.id });
     if (used.length) {
+      await this.throttle.resetCodeAttempts(user.id);
       await this.audit.record('recovery_code_used', user.id, meta);
       return this.tokens.issue(user, meta);
     }
-    await this.throttle.registerFailure(user.email);
     await this.audit.record('2fa_failed', user.id, meta);
     throw new UnauthorizedException('Invalid verification code');
   }
@@ -172,12 +190,24 @@ export class AuthService {
     if (!user) {
       const existing = await this.findByEmail(profile.email);
       if (existing) {
-        // Google verified the email, so linking to the existing account is safe.
+        // Sign-up does not verify the email, so someone else may have made this account and be
+        // waiting inside it. Google proves who owns the address: the old password and every
+        // open session stop working. An account with two-factor is never linked on its own.
+        if (existing.totpEnabled || existing.googleSub || DEMO_EMAILS.has(existing.email))
+          throw new ConflictException('Sign in to this account with its password');
         [user] = await this.db
           .update(users)
-          .set({ googleSub: profile.sub, avatarUrl: existing.avatarUrl ?? profile.picture })
+          .set({
+            googleSub: profile.sub,
+            avatarUrl: existing.avatarUrl ?? profile.picture,
+            passwordHash: null,
+            totpSecret: null,
+            updatedAt: new Date(),
+          })
           .where(eq(users.id, existing.id))
           .returning();
+        await this.tokens.revokeAll(existing.id);
+        await this.audit.record('google_linked', existing.id, meta);
       } else {
         [user] = await this.db
           .insert(users)
@@ -201,9 +231,9 @@ export class AuthService {
     return this.completeLogin(user, meta, 'login_google');
   }
 
-  /** One-click access to the seeded demo accounts (disabled with DEMO_LOGIN=false). */
+  /** One-click access to the seeded demo accounts (see DEMO_LOGIN and DEMO_ADMIN). */
   async demoLogin(role: 'buyer' | 'seller' | 'admin', meta: RequestMeta): Promise<AuthTokens> {
-    if (!this.config.demoLogin) throw new NotFoundException();
+    if (!this.demoAllowed(role === 'admin')) throw new NotFoundException();
     const email = { buyer: BUYERS[0].email, seller: SELLERS[0].email, admin: ADMIN.email }[role];
     const user = await this.findByEmail(email);
     if (!user) throw new NotFoundException('Demo data not loaded yet');
@@ -228,9 +258,11 @@ export class AuthService {
     const [user] = await this.db.select().from(users).where(eq(users.id, userId));
     if (!user.totpSecret) throw new BadRequestException('Start the setup first');
     if (user.totpEnabled) throw new ConflictException('Two-factor authentication is already on');
+    await this.throttle.spendCodeAttempt(userId);
     if (!(await this.totp.check(user.totpSecret, code))) {
       throw new BadRequestException('Invalid verification code');
     }
+    await this.throttle.resetCodeAttempts(userId);
     const { codes, hashes } = this.totp.recoveryCodes();
     await this.db.transaction(async (tx) => {
       await tx.update(users).set({ totpEnabled: true }).where(eq(users.id, userId));
@@ -245,9 +277,11 @@ export class AuthService {
     const [user] = await this.db.select().from(users).where(eq(users.id, userId));
     if (!user.totpEnabled || !user.totpSecret)
       throw new BadRequestException('Two-factor authentication is off');
+    await this.throttle.spendCodeAttempt(userId);
     if (!(await this.totp.check(user.totpSecret, code))) {
       throw new BadRequestException('Invalid verification code');
     }
+    await this.throttle.resetCodeAttempts(userId);
     await this.db
       .update(users)
       .set({ totpEnabled: false, totpSecret: null })

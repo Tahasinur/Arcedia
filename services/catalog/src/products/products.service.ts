@@ -26,7 +26,7 @@ import { RatesService } from '../currency/rates.service.js';
 import { StoreView } from '../stores/store.schema.js';
 import type { CreateProductDto, QuoteItemDto, UpdateProductDto } from './dto/product.dto.js';
 import type { ProductQueryDto } from './dto/query.dto.js';
-import { Product, type ProductDocument, type ProductStatus } from './product.schema.js';
+import { LIVE, Product, type ProductDocument, type ProductStatus } from './product.schema.js';
 
 const SEARCH_INDEX = 'products_search';
 
@@ -172,7 +172,7 @@ export class ProductsService implements OnModuleInit {
   categories() {
     return this.products
       .aggregate<{ _id: { category: string; subcategory: string }; count: number }>([
-        { $match: { status: 'active' } },
+        { $match: LIVE },
         {
           $group: {
             _id: { category: '$category', subcategory: '$subcategory' },
@@ -205,7 +205,7 @@ export class ProductsService implements OnModuleInit {
     const page = query.page ?? 1;
     const limit = query.limit ?? 24;
 
-    const filter: QueryFilter<Product> = { status: 'active' };
+    const filter: QueryFilter<Product> = { ...LIVE };
     if (query.category) filter.category = query.category;
     if (query.subcategory) filter.subcategory = query.subcategory;
     if (query.store) filter.storeSlug = query.store;
@@ -341,12 +341,12 @@ export class ProductsService implements OnModuleInit {
               autocomplete: { query: text, path: 'title', fuzzy: { maxEdits: 1 } },
             },
           } as PipelineStage,
-          { $match: { status: 'active' } },
+          { $match: LIVE },
         ]
       : [
           {
             $match: {
-              status: 'active',
+              ...LIVE,
               title: { $regex: text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' },
             },
           },
@@ -364,7 +364,7 @@ export class ProductsService implements OnModuleInit {
   }
 
   async bySlug(slug: string, currency: Currency) {
-    const product = await this.products.findOne({ slug, status: 'active' }).lean();
+    const product = await this.products.findOne({ slug, ...LIVE }).lean();
     if (!product) throw new NotFoundException('Product not found');
     const store = await this.stores.findById(product.storeId).lean();
     return {
@@ -377,9 +377,7 @@ export class ProductsService implements OnModuleInit {
   }
 
   async byIds(ids: string[], currency: Currency) {
-    const found = await this.products
-      .find({ _id: { $in: ids.slice(0, 100) }, status: 'active' })
-      .lean();
+    const found = await this.products.find({ _id: { $in: ids.slice(0, 100) }, ...LIVE }).lean();
     return found.map((p) => this.summary(p, currency));
   }
 
@@ -387,7 +385,7 @@ export class ProductsService implements OnModuleInit {
     const product = await this.products.findOne({ slug }).lean();
     if (!product) throw new NotFoundException();
     const items = await this.products
-      .find({ _id: { $ne: product._id }, status: 'active', category: product.category })
+      .find({ _id: { $ne: product._id }, ...LIVE, category: product.category })
       .sort({ salesCount: -1 })
       .limit(8)
       .lean();
@@ -399,7 +397,7 @@ export class ProductsService implements OnModuleInit {
    * those products whatever their status, so the caller can drop the unpublished ones.
    */
   async export(ids?: string[]) {
-    const filter: QueryFilter<Product> = ids?.length ? { _id: { $in: ids } } : { status: 'active' };
+    const filter: QueryFilter<Product> = ids?.length ? { _id: { $in: ids } } : { ...LIVE };
     const rows = await this.products
       .find(filter)
       .select({
@@ -417,10 +415,15 @@ export class ProductsService implements OnModuleInit {
         ratingAvg: 1,
         salesCount: 1,
         status: 1,
+        storeSuspended: 1,
         updatedAt: 1,
       })
       .lean();
-    return rows.map(({ _id, ...rest }) => ({ id: _id, ...rest }));
+    return rows.map(({ _id, storeSuspended, status, ...rest }) => ({
+      id: _id,
+      ...rest,
+      status: storeSuspended ? 'suspended' : status,
+    }));
   }
 
   /** Authoritative prices and availability for checkout (called by orders). */
@@ -431,7 +434,7 @@ export class ProductsService implements OnModuleInit {
     return items.map((item) => {
       const product = products.find((p) => p._id === item.productId);
       const variant = product?.variants.find((v) => v.sku === item.sku);
-      if (!product || !variant || product.status !== 'active') {
+      if (!product || !variant || product.status !== 'active' || product.storeSuspended) {
         return { ...item, available: false, reason: 'not_found' as const };
       }
       // Each commission is its own piece of work, so it is ordered one at a time.
@@ -526,6 +529,7 @@ export class ProductsService implements OnModuleInit {
     this.checkRules(dto.listingType, dto.category, dto.details);
     const store = await this.stores.findById(user.storeId).lean();
     if (!store) throw new ConflictException('Store is not ready yet, try again in a few seconds');
+    if (store.suspended) throw new ForbiddenException('This store is suspended');
     const slug = await this.uniqueSlug(dto.title);
     const variants = this.normaliseVariants(dto.variants, slug);
     const price = this.stored(dto.price);

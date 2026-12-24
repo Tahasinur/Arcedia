@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
+import { developmentFlag } from './config.js';
 import { HealthRegistry } from './health/health.js';
 import { metricsMiddleware } from './metrics.js';
 
@@ -23,7 +24,9 @@ export function configureService(app: INestApplication, options: ServiceOptions)
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
   app.enableShutdownHooks();
+  app.getHttpAdapter().getInstance().disable('x-powered-by');
   app.use(metricsMiddleware(options.name));
+  if (!developmentFlag(options.name, 'API_DOCS')) return;
 
   const document = SwaggerModule.createDocument(
     app,

@@ -133,3 +133,11 @@ Opus 5.6).
     Result: updated the packages with known security problems. None are left in what the running app
     uses; eight moderate warnings remain in build tools. All 200 tests, the trade walk-through and the
     Cloudflare build pass.
+
+21. > Security audit of arcedia: I found 1 critical, 5 high and 7 medium problems, plus some smaller ones.
+    > Fix the public admin login before you put real users or data on the site. (full audit report pasted)
+
+    Result: checked each finding against the code; all were real, and all critical, high and medium
+    ones are fixed, with new tests for the fixes. The admin is closed to visitors, the sign-in limits can no
+    longer be dodged, sellers no longer see a buyer's email, and a suspended store stops selling. The
+    limits that remain are listed in docs/ARCHITECTURE.md.
