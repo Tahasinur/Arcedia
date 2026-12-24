@@ -114,3 +114,8 @@ Opus 5.6).
     Result: fixed the hosting file so Render asks only for the two database addresses, wrote the
     steps in deploy/README.md and rehearsed a first start with empty databases. The demo accounts
     already have a button each on the sign-in page.
+
+18. > As for deploy I meant local deploy
+
+    Result: the site runs on the local computer with the demo accounts. Fixed the start script, which
+    failed when PostgreSQL had been left in a broken state by an earlier run.

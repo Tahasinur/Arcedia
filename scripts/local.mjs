@@ -85,9 +85,32 @@ function run(cmd, args, stdio = 'pipe') {
     throw new Error(`${cmd} failed: ${result.error?.message ?? result.stderr}`);
 }
 
+/** An open port is not enough: a server left by a closed terminal accepts and then crashes. */
+async function postgresAnswers() {
+  const { default: driver } = await import('pg');
+  const client = new driver.Client({
+    connectionString: `${PG_URL}/postgres`,
+    connectionTimeoutMillis: 5000,
+  });
+  client.on('error', () => undefined);
+  try {
+    await client.connect();
+    await client.query('SELECT 1');
+    return true;
+  } catch {
+    return false;
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}
+
 async function startPostgres() {
   const data = join(local, 'postgres');
-  if (await isOpen(5433)) return console.log('PostgreSQL already running on 5433');
+  if (await isOpen(5433)) {
+    if (await postgresAnswers()) return console.log('PostgreSQL already running on 5433');
+    console.log('PostgreSQL was left in a broken state: restarting it');
+    stopPostgres();
+  }
   if (!existsSync(join(data, 'PG_VERSION'))) {
     const password = join(local, 'pgpass.tmp');
     writeFileSync(password, 'arcedia');
