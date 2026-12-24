@@ -12,11 +12,11 @@ from .vectors import SearchFilter, VectorStore
 log = logging.getLogger("ai.search")
 
 
-def to_usd_cents(amount: float, currency: str, usd_to_cop: float) -> int:
-    """Converts minor units (COP centavos or USD cents, as the catalog uses) to USD cents."""
+def to_usd_cents(amount: float, currency: str, usd_to_bdt: float) -> int:
+    """Converts minor units (taka or dollars x100, as the catalog uses) to USD cents."""
     if currency == "USD":
         return int(amount)
-    return int(amount / usd_to_cop)
+    return int(amount / usd_to_bdt)
 
 
 class SearchService:
@@ -38,7 +38,7 @@ class SearchService:
         min_price: float | None = None,
         exclude: list[str] | None = None,
     ) -> SearchFilter:
-        rate = await self.services.usd_to_cop() if (max_price or min_price) else 0
+        rate = await self.services.usd_to_bdt() if (max_price or min_price) else 0
         return SearchFilter(
             category=category,
             max_price_usd=to_usd_cents(max_price, currency, rate) if max_price else None,
@@ -49,7 +49,7 @@ class SearchService:
     async def search(
         self,
         query: str,
-        currency: str = "COP",
+        currency: str = "USD",
         limit: int = 12,
         category: str | None = None,
         max_price: float | None = None,
@@ -65,14 +65,14 @@ class SearchService:
         hits = await self.store.search(vector, limit, where)
         return await self._hydrate(hits, currency)
 
-    async def similar(self, product_id: str, currency: str = "COP", limit: int = 8) -> list[dict]:
+    async def similar(self, product_id: str, currency: str = "USD", limit: int = 8) -> list[dict]:
         doc = await self.store.get(product_id)
         if not doc:
             return []
         hits = await self.store.search(doc["vector"], limit, SearchFilter(exclude=[product_id]))
         return await self._hydrate(hits, currency)
 
-    async def for_user(self, user: User, currency: str = "COP", limit: int = 8) -> dict:
+    async def for_user(self, user: User, currency: str = "USD", limit: int = 8) -> dict:
         """Centroid of what the user saved and bought; best sellers when there is no history."""
         wished = await self.services.wishlist_ids(user.token)
         orders = await self.services.my_orders(user.token)

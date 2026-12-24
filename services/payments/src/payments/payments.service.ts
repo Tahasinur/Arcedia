@@ -356,14 +356,18 @@ export class PaymentsService {
       .where(eq(transfers.storeId, storeId))
       .orderBy(desc(transfers.createdAt))
       .limit(100);
-    const [totals] = await this.db
+    // Buyers pay in dollars or taka, so earnings are totalled per currency.
+    const totals = await this.db
       .select({
-        held: sql<number>`coalesce(sum(${transfers.amount}) FILTER (WHERE ${transfers.status} = 'held' AND ${transfers.currency} = 'COP'), 0)::bigint`,
-        released: sql<number>`coalesce(sum(${transfers.amount}) FILTER (WHERE ${transfers.status} = 'released' AND ${transfers.currency} = 'COP'), 0)::bigint`,
-        commission: sql<number>`coalesce(sum(${transfers.commission}) FILTER (WHERE ${transfers.currency} = 'COP'), 0)::bigint`,
+        currency: transfers.currency,
+        held: sql<number>`coalesce(sum(${transfers.amount}) FILTER (WHERE ${transfers.status} = 'held'), 0)::bigint`,
+        released: sql<number>`coalesce(sum(${transfers.amount}) FILTER (WHERE ${transfers.status} = 'released'), 0)::bigint`,
+        commission: sql<number>`coalesce(sum(${transfers.commission}), 0)::bigint`,
       })
       .from(transfers)
-      .where(eq(transfers.storeId, storeId));
+      .where(eq(transfers.storeId, storeId))
+      .groupBy(transfers.currency)
+      .orderBy(desc(transfers.currency));
     const [account] = await this.db
       .select()
       .from(connectedAccounts)
@@ -371,18 +375,21 @@ export class PaymentsService {
     return {
       provider: this.provider.name,
       payoutsEnabled: account?.payoutsEnabled ?? false,
-      totals: {
-        currency: 'COP',
-        held: Number(totals.held),
-        released: Number(totals.released),
-        commission: Number(totals.commission),
-      },
+      totals: (totals.length
+        ? totals
+        : [{ currency: 'USD', held: 0, released: 0, commission: 0 }]
+      ).map((t) => ({
+        currency: t.currency,
+        held: Number(t.held),
+        released: Number(t.released),
+        commission: Number(t.commission),
+      })),
       transfers: list,
     };
   }
 
   async onboard(user: AuthUser) {
-    const returnUrl = `${this.config.siteUrl}/es/seller/payouts`;
+    const returnUrl = `${this.config.siteUrl}/en/seller/payouts`;
     const result = await this.provider.onboarding(user.storeId!, user.email, returnUrl);
     const enabled = this.provider.name === 'mock';
     await this.db

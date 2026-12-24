@@ -15,9 +15,10 @@ const { publicKey, privateKey } = await generateKeyPair('RS256');
 const jwk = { ...(await exportJWK(publicKey)), kid: 'test', alg: 'RS256', use: 'sig' };
 
 export const catalogStock = new Map<string, number>([
-  ['SHIRT-M', 10],
-  ['LAMP-1', 3],
-  ['RICE-1', 50],
+  ['TILES', 10],
+  ['MUSIC', 3],
+  ['ICONS', 50],
+  ['CUSTOM-HERO', 2],
 ]);
 const PRODUCTS: Record<
   string,
@@ -28,31 +29,41 @@ const PRODUCTS: Record<
     storeName: string;
     category: string;
     priceUsd: number;
+    commission?: boolean;
   }
 > = {
-  'SHIRT-M': {
-    productId: 'p-shirt',
-    title: 'Shirt',
+  TILES: {
+    productId: 'p-tiles',
+    title: 'Tileset',
     storeId: '11111111-1111-4111-8111-111111111111',
-    storeName: 'Urbano',
-    category: 'fashion',
+    storeName: 'Pixel Foundry',
+    category: 'art-2d',
     priceUsd: 2500,
   },
-  'LAMP-1': {
-    productId: 'p-lamp',
-    title: 'Lamp',
+  MUSIC: {
+    productId: 'p-music',
+    title: 'Music pack',
     storeId: '22222222-2222-4222-8222-222222222222',
-    storeName: 'Casa',
-    category: 'home',
+    storeName: 'Chiptune Harbor',
+    category: 'audio',
     priceUsd: 1000,
   },
-  'RICE-1': {
-    productId: 'p-rice',
-    title: 'Rice',
+  ICONS: {
+    productId: 'p-icons',
+    title: 'Icon pack',
     storeId: '22222222-2222-4222-8222-222222222222',
-    storeName: 'Casa',
-    category: 'groceries',
+    storeName: 'Chiptune Harbor',
+    category: 'art-2d',
     priceUsd: 300,
+  },
+  'CUSTOM-HERO': {
+    productId: 'p-hero',
+    title: 'Custom character',
+    storeId: '11111111-1111-4111-8111-111111111111',
+    storeName: 'Pixel Foundry',
+    category: 'characters',
+    priceUsd: 8500,
+    commission: true,
   },
 };
 
@@ -63,7 +74,7 @@ const server = createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json');
     if (req.url === '/jwks.json') return res.end(JSON.stringify({ keys: [jwk] }));
     if (req.url === '/currency/rates')
-      return res.end(JSON.stringify({ rates: { USD: 1, COP: 4000 } }));
+      return res.end(JSON.stringify({ rates: { USD: 1, BDT: 120 } }));
     if (req.url === '/internal/quote') {
       const { items } = JSON.parse(body) as {
         items: { productId: string; sku: string; quantity: number }[];
@@ -74,10 +85,17 @@ const server = createServer((req, res) => {
             const p = PRODUCTS[i.sku];
             if (!p) return { ...i, available: false, reason: 'not_found' };
             const stock = catalogStock.get(i.sku) ?? 0;
+            const reason =
+              p.commission && i.quantity > 1
+                ? 'one_per_order'
+                : stock < i.quantity
+                  ? 'insufficient_stock'
+                  : null;
             return {
               ...i,
-              available: stock >= i.quantity,
-              reason: stock >= i.quantity ? null : 'insufficient_stock',
+              available: reason === null,
+              reason,
+              listingType: p.commission ? 'commission' : 'asset',
               stock,
               title: p.title,
               image: null,
@@ -86,7 +104,6 @@ const server = createServer((req, res) => {
               storeName: p.storeName,
               category: p.category,
               unitPriceUsd: p.priceUsd,
-              weightGrams: 500,
             };
           }),
         ),
@@ -100,10 +117,9 @@ await new Promise((r) => server.once('listening', r));
 const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 process.env.JWKS_URL = `${url}/jwks.json`;
 process.env.ORDERS_CATALOG_URL = url;
-process.env.ORDERS_FULFILLMENT_URL = 'http://127.0.0.1:1';
 
-export const STORE_A = PRODUCTS['SHIRT-M'].storeId;
-export const STORE_B = PRODUCTS['LAMP-1'].storeId;
+export const STORE_A = PRODUCTS['TILES'].storeId;
+export const STORE_B = PRODUCTS['MUSIC'].storeId;
 
 export function token(sub: string, roles: Role[] = ['buyer'], storeId?: string) {
   return new SignJWT({

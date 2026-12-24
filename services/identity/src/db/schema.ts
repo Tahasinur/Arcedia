@@ -21,8 +21,8 @@ export const users = pgTable(
     passwordHash: text('password_hash'),
     googleSub: varchar('google_sub', { length: 64 }),
     avatarUrl: text('avatar_url'),
-    locale: varchar('locale', { length: 2 }).notNull().default('es'),
-    currency: varchar('currency', { length: 3 }).notNull().default('COP'),
+    locale: varchar('locale', { length: 2 }).notNull().default('en'),
+    currency: varchar('currency', { length: 3 }).notNull().default('USD'),
     roles: text('roles')
       .array()
       .notNull()
@@ -88,7 +88,7 @@ export const stores = pgTable(
     description: text('description').notNull().default(''),
     city: varchar('city', { length: 80 }).notNull().default(''),
     logoUrl: text('logo_url'),
-    accentColor: varchar('accent_color', { length: 9 }).notNull().default('#6366f1'),
+    accentColor: varchar('accent_color', { length: 9 }).notNull().default('#8246c1'),
     status: varchar('status', { length: 12 }).notNull().default('active'),
     payoutsEnabled: boolean('payouts_enabled').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

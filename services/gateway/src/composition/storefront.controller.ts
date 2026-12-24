@@ -20,8 +20,8 @@ export class StorefrontController {
   @Get('home')
   @Header('Cache-Control', 'public, max-age=30')
   @ApiOperation({ summary: 'Categories, best sellers, deals, new arrivals and stores in one call' })
-  async home(@Query('currency') currency = 'COP') {
-    const cur = currency === 'USD' ? 'USD' : 'COP';
+  async home(@Query('currency') currency = 'USD') {
+    const cur = currency === 'BDT' ? 'BDT' : 'USD';
     const list = (params: string) =>
       this.registry
         .getJson<Page>('catalog', `/products?currency=${cur}&limit=8&${params}`)
@@ -31,7 +31,7 @@ export class StorefrontController {
       list('sort=bestselling'),
       list('onSale=true&sort=rating'),
       list('sort=newest'),
-      list('sort=rating&inStock=true'),
+      list('type=commission&sort=rating&inStock=true'),
       this.registry.getJson<unknown[]>('identity', '/stores'),
     ]);
     const value = <T>(r: PromiseSettledResult<T>, fallback: T) =>
@@ -42,7 +42,7 @@ export class StorefrontController {
       bestSellers: value(results[1], []),
       deals: value(results[2], []),
       newArrivals: value(results[3], []),
-      topRated: value(results[4], []),
+      commissions: value(results[4], []),
       stores: value(results[5], []),
       degraded: results.some((r) => r.status === 'rejected'),
     };

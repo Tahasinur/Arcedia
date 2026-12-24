@@ -1,5 +1,17 @@
 'use client';
 
+import {
+  AI_USES,
+  APPROVED_GAMES,
+  ENGINE_NAMES,
+  ENGINES,
+  LICENSES,
+  LISTING_TYPES,
+  MAX_DELIVERY_DAYS,
+  MAX_REVISIONS,
+  MODS_CATEGORY,
+  type ListingType,
+} from '@arcedia/contracts';
 import { ImagePlus, Trash2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -15,6 +27,15 @@ interface Row {
   stock: number;
 }
 
+/** Drawn by scripts/listing-art.mjs, for creators who have no picture yet. */
+const PLAIN_COVERS = [1, 2, 3, 4].map((n) => `/listings/cover-${n}.webp`);
+
+const list = (value: unknown) =>
+  String(value ?? '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+
 export function ProductForm({
   categories,
   product,
@@ -23,6 +44,7 @@ export function ProductForm({
   product?: ProductDetail & { status?: string };
 }) {
   const t = useTranslations('seller');
+  const tp = useTranslations('product');
   const locale = useLocale() as 'es' | 'en';
   const router = useRouter();
   const [images, setImages] = useState<string[]>(product?.images ?? []);
@@ -34,6 +56,8 @@ export function ProductForm({
       { options: {}, stock: 10 },
     ],
   );
+  const [type, setType] = useState<ListingType>(product?.listingType ?? 'asset');
+  const [category, setCategory] = useState(product?.category ?? categories[0]?.slug ?? '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -41,10 +65,7 @@ export function ProductForm({
     formRef.current?.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null;
 
   const applyOption = () => {
-    const values = optionValues
-      .split(',')
-      .map((v) => v.trim())
-      .filter(Boolean);
+    const values = list(optionValues);
     if (!optionName.trim() || values.length === 0)
       return setRows([{ options: {}, stock: rows[0]?.stock ?? 10 }]);
     setRows(
@@ -83,23 +104,29 @@ export function ProductForm({
     }
   };
 
-  const submit = async (e: React.FormEvent<HTMLFormElement>, status: 'draft' | 'active') => {
+  const submit = async (e: { preventDefault: () => void }, status: 'draft' | 'active') => {
     e.preventDefault();
-    const target = e.currentTarget as HTMLFormElement | HTMLButtonElement;
-    const form = new FormData(
-      'form' in target && target.form ? target.form : (target as HTMLFormElement),
-    );
+    if (!formRef.current?.reportValidity()) return;
+    if (images.length === 0) return setError(t('fields.needImage'));
+    const form = new FormData(formRef.current);
+    const number = (name: string) => (form.get(name) ? Number(form.get(name)) : null);
     const currency = String(form.get('currency'));
     const toMinor = (v: FormDataEntryValue | null) => Math.round(Number(v) * 100);
-    const values = optionValues
-      .split(',')
-      .map((v) => v.trim())
-      .filter(Boolean);
+    const values = list(optionValues);
     const body = {
       title: form.get('title'),
       description: form.get('description'),
-      brand: form.get('brand') || undefined,
-      category: form.get('category'),
+      category,
+      ...(product ? {} : { listingType: type, ownWork: form.get('ownWork') === 'on' }),
+      details: {
+        license: form.get('license'),
+        engines: form.getAll('engines'),
+        formats: list(form.get('formats')),
+        aiUse: form.get('aiUse'),
+        game: category === MODS_CATEGORY ? form.get('game') : null,
+        deliveryDays: type === 'commission' ? number('deliveryDays') : null,
+        revisions: type === 'commission' ? number('revisions') : null,
+      },
       images,
       price: { amount: toMinor(form.get('price')), currency },
       ...(form.get('compareAt')
@@ -107,7 +134,6 @@ export function ProductForm({
         : {}),
       options: optionName.trim() && values.length ? [{ name: optionName.trim(), values }] : [],
       variants: rows,
-      weightGrams: Number(form.get('weightGrams')) || undefined,
       status,
     };
     setBusy(true);
@@ -125,13 +151,33 @@ export function ProductForm({
 
   return (
     <form ref={formRef} className="space-y-6" onSubmit={(e) => submit(e, 'active')}>
+      <fieldset disabled={Boolean(product)} className="grid gap-3 sm:grid-cols-2">
+        <legend className="mb-2 font-semibold">{t('fields.type')}</legend>
+        {LISTING_TYPES.map((k) => (
+          <label
+            key={k}
+            className={`card flex cursor-pointer items-start gap-3 p-4 has-disabled:cursor-default ${type === k ? 'border-accent-500 ring-2 ring-accent-500' : ''}`}
+          >
+            <input
+              type="radio"
+              name="listingType"
+              checked={type === k}
+              onChange={() => setType(k)}
+              className="mt-1 h-4 w-4 accent-accent-600"
+            />
+            <span>
+              <span className="block font-semibold">{t(`fields.types.${k}`)}</span>
+              <span className="text-sm text-stone-600">{t(`fields.typeHelp.${k}`)}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
       <section className="card grid gap-4 p-6 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <CopywriterPanel
             getContext={() => ({
               title: field('title')?.value ?? '',
-              brand: field('brand')?.value ?? '',
-              category: field('category')?.value ?? '',
+              category,
             })}
             onDraft={(draft) => {
               const title = field('title');
@@ -175,19 +221,13 @@ export function ProductForm({
           />
         </div>
         <div>
-          <label className="label" htmlFor="brand">
-            {t('fields.brand')}
-          </label>
-          <input id="brand" name="brand" defaultValue={product?.brand ?? ''} className="field" />
-        </div>
-        <div>
           <label className="label" htmlFor="category">
             {t('fields.category')}
           </label>
           <select
             id="category"
-            name="category"
-            defaultValue={product?.category ?? categories[0]?.slug}
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
             className="field"
           >
             {categories.map((c) => (
@@ -197,6 +237,135 @@ export function ProductForm({
             ))}
           </select>
         </div>
+        {category === MODS_CATEGORY && (
+          <div>
+            <label className="label" htmlFor="game">
+              {t('fields.game')}
+            </label>
+            <select
+              id="game"
+              name="game"
+              required
+              defaultValue={product?.details.game ?? ''}
+              aria-describedby="game-help"
+              className="field"
+            >
+              <option value="" disabled>
+                {t('fields.chooseGame')}
+              </option>
+              {APPROVED_GAMES.map((g) => (
+                <option key={g.slug} value={g.slug}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+            <p id="game-help" className="mt-1.5 text-sm text-stone-500">
+              {t('fields.gameHelp')}
+            </p>
+          </div>
+        )}
+      </section>
+
+      <section className="card grid gap-5 p-6 sm:grid-cols-2">
+        <div>
+          <label className="label" htmlFor="license">
+            {t('fields.license')}
+          </label>
+          <select
+            id="license"
+            name="license"
+            defaultValue={product?.details.license ?? 'commercial'}
+            className="field"
+          >
+            {LICENSES.map((l) => (
+              <option key={l} value={l}>
+                {tp(`licenses.${l}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="aiUse">
+            {t('fields.aiUse')}
+          </label>
+          <select
+            id="aiUse"
+            name="aiUse"
+            defaultValue={product?.details.aiUse ?? 'none'}
+            className="field"
+          >
+            {AI_USES.map((a) => (
+              <option key={a} value={a}>
+                {tp(`aiUses.${a}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor="formats">
+            {t('fields.formats')}
+          </label>
+          <input
+            id="formats"
+            name="formats"
+            required
+            placeholder="PNG, WAV, FBX"
+            pattern="\s*[A-Za-z0-9]{1,14}\s*(,\s*[A-Za-z0-9]{1,14}\s*){0,7}"
+            defaultValue={product?.details.formats.join(', ')}
+            className="field"
+          />
+        </div>
+        <fieldset className="sm:col-span-2">
+          <legend className="label">{t('fields.engines')}</legend>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            {ENGINES.map((e) => (
+              <label key={e} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  name="engines"
+                  value={e}
+                  defaultChecked={product?.details.engines.includes(e) ?? e === 'any'}
+                  className="h-4 w-4 accent-accent-600"
+                />
+                {ENGINE_NAMES[e]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {type === 'commission' && (
+          <>
+            <div>
+              <label className="label" htmlFor="deliveryDays">
+                {t('fields.deliveryDays')}
+              </label>
+              <input
+                id="deliveryDays"
+                name="deliveryDays"
+                type="number"
+                required
+                min={1}
+                max={MAX_DELIVERY_DAYS}
+                defaultValue={product?.details.deliveryDays ?? 7}
+                className="field"
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="revisions">
+                {t('fields.revisions')}
+              </label>
+              <input
+                id="revisions"
+                name="revisions"
+                type="number"
+                required
+                min={0}
+                max={MAX_REVISIONS}
+                defaultValue={product?.details.revisions ?? 2}
+                className="field"
+              />
+            </div>
+          </>
+        )}
       </section>
 
       <section className="card space-y-3 p-6">
@@ -205,26 +374,27 @@ export function ProductForm({
           {images.map((src) => (
             <div
               key={src}
-              className="relative h-24 w-24 overflow-hidden rounded-2xl bg-stone-100 ring-1 ring-stone-200"
+              className="relative h-24 w-32 overflow-hidden rounded bg-stone-100 ring-1 ring-stone-200"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt="" className="h-full w-full object-contain" />
+              <img src={src} alt="" className="h-full w-full object-cover" />
               <button
                 type="button"
                 onClick={() => setImages((l) => l.filter((x) => x !== src))}
                 className="absolute top-1 right-1 rounded-full bg-white/90 p-1"
-                aria-label="remove"
+                aria-label={t('fields.removeImage')}
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>
           ))}
-          <label className="grid h-24 w-24 cursor-pointer place-items-center rounded-2xl border-2 border-dashed border-stone-300 text-stone-400 hover:border-ink hover:text-ink">
+          <label className="grid h-24 w-32 cursor-pointer place-items-center rounded border-2 border-dashed border-stone-300 text-stone-400 hover:border-ink hover:text-ink">
             <ImagePlus className="h-6 w-6" />
             <input
               type="file"
+              aria-label={t('fields.upload')}
               accept="image/*"
-              className="hidden"
+              className="sr-only"
               onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
             />
           </label>
@@ -234,22 +404,42 @@ export function ProductForm({
             value={imageUrl}
             onChange={(e) => setImageUrl(e.target.value)}
             placeholder="https://…"
+            aria-label={t('fields.imageAddress')}
             className="field"
           />
           <button
             type="button"
             className="btn-outline"
             onClick={() => {
-              if (/^https?:\/\//.test(imageUrl)) setImages((l) => [...l, imageUrl]);
+              if (/^https:\/\/[^\s"'<>]+$/.test(imageUrl)) setImages((l) => [...l, imageUrl]);
               setImageUrl('');
             }}
           >
-            +
+            {t('fields.addImage')}
           </button>
         </div>
+        {images.length === 0 && (
+          <div>
+            <p className="mb-2 text-sm text-stone-600">{t('fields.plainCovers')}</p>
+            <div className="flex flex-wrap gap-3">
+              {PLAIN_COVERS.map((src, i) => (
+                <button
+                  key={src}
+                  type="button"
+                  onClick={() => setImages([src])}
+                  aria-label={t('fields.useCover', { n: i + 1 })}
+                  className="h-15 w-20 cursor-pointer overflow-hidden rounded ring-1 ring-stone-300 hover:ring-3 hover:ring-accent-500"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
-      <section className="card grid gap-4 p-6 sm:grid-cols-4">
+      <section className="card grid gap-4 p-6 sm:grid-cols-3">
         <div>
           <label className="label" htmlFor="currency">
             {t('fields.currency')}
@@ -257,11 +447,11 @@ export function ProductForm({
           <select
             id="currency"
             name="currency"
-            defaultValue={product?.currency ?? 'COP'}
+            defaultValue={product?.currency ?? 'USD'}
             className="field"
           >
-            <option value="COP">COP</option>
-            <option value="USD">USD</option>
+            <option value="USD">USD ($)</option>
+            <option value="BDT">BDT (৳)</option>
           </select>
         </div>
         <div>
@@ -290,19 +480,6 @@ export function ProductForm({
             step="0.01"
             min="0"
             defaultValue={product?.compareAt ? product.compareAt / 100 : undefined}
-            className="field"
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor="weightGrams">
-            {t('fields.weight')}
-          </label>
-          <input
-            id="weightGrams"
-            name="weightGrams"
-            type="number"
-            min="1"
-            defaultValue={product?.specs.weightGrams ?? 500}
             className="field"
           />
         </div>
@@ -362,22 +539,33 @@ export function ProductForm({
         </ul>
       </section>
 
+      {!product && (
+        <label className="flex items-start gap-3 font-medium">
+          <input
+            type="checkbox"
+            name="ownWork"
+            required
+            className="mt-1 h-4 w-4 accent-accent-600"
+          />
+          {t('fields.ownWork')}
+        </label>
+      )}
       {error && (
         <p className="text-sm text-rose-600" role="alert">
           {error}
         </p>
       )}
       <div className="flex flex-wrap gap-3">
-        <button disabled={busy || images.length === 0} className="btn-accent">
+        <button disabled={busy} className="btn-accent">
           {busy && <Spinner />}
           {product ? t('fields.save') : t('fields.publish')}
         </button>
         {(!product || product.status === 'draft') && (
           <button
             type="button"
-            disabled={busy || images.length === 0}
+            disabled={busy}
             className="btn-outline"
-            onClick={(e) => submit(e as unknown as React.FormEvent<HTMLFormElement>, 'draft')}
+            onClick={(e) => submit(e, 'draft')}
           >
             {t('fields.saveDraft')}
           </button>

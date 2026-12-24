@@ -36,7 +36,7 @@ export class RegisterDto {
 }
 
 export class LoginDto {
-  @ApiProperty({ example: 'laura@arcedia.dev' })
+  @ApiProperty({ example: 'maya@arcedia.dev' })
   @IsEmail()
   email: string;
 

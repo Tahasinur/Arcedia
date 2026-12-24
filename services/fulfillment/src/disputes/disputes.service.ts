@@ -280,7 +280,7 @@ export class DisputesService implements OnModuleInit, OnModuleDestroy {
               sellerOrderId: dispute.sellerOrderId,
               resolution,
               refundAmount,
-              currency: dispute.currency as 'COP' | 'USD',
+              currency: dispute.currency as 'BDT' | 'USD',
             },
             dispute.orderId,
           ),

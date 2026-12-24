@@ -2,33 +2,40 @@
 
 <img src="docs/logo.png" alt="Arcedia logo" width="420">
 
-A marketplace where gamers sell game accounts and items, with the buyer's payment held until the
-trade is done. Built for GED 1005.
+A marketplace where creators sell their own game work: ready-made assets, mods for approved games,
+and custom commissions. The buyer's payment is held until the order is delivered. Built for GED 1005.
+
+It does not sell game accounts, in-game items or save files, because many publishers forbid it.
 
 ## Headline feature: SafeTrade
 
-Buying a game account normally means one side has to trust the other first. With SafeTrade:
+Buying custom work online means one side has to trust the other first. With SafeTrade:
 
 1. The buyer pays, and Arcedia holds the money.
-2. The seller hands over the login through an encrypted vault.
-3. The buyer checks the account, secures it and confirms.
-4. After a short protection period, the seller is paid.
+2. The creator uploads a preview and the final files, which stay locked.
+3. The buyer approves the work or asks for one of the agreed changes.
+4. Approval unlocks the files and pays the creator in the same step.
 
 If something goes wrong, the buyer opens a dispute and the money stays frozen until it is settled.
 
-> **Status:** SafeTrade is designed and not built yet. Today the code is a working general
-> marketplace that holds payments until delivery, still with general demo products. See the
-> [build pipeline](PLAN.md) for progress and the [architecture](docs/ARCHITECTURE.md) for the design.
+> **Status:** SafeTrade is designed and not built yet. Today Arcedia holds the payment until
+> delivery, and delivery is simulated: no files are sent. See the [build pipeline](PLAN.md) for
+> progress and the [architecture](docs/ARCHITECTURE.md) for the design.
 
 ## What works today
 
-- Accounts for buyers, sellers and admins, with optional two-factor sign-in
-- Product search with category and price filters, reviews and wishlist
-- Cart, checkout and simulated card payments
-- Order tracking, returns and disputes
-- Seller center with product, stock and order management
-- Real-time chat between buyers and sellers, and live notifications
-- An AI shopping assistant, which works without an API key in a simpler mode
+- Creators publish ready-made assets and commissions, with license, engine, file types and AI use
+- Mods are accepted only for games on an approved list, checked by the server
+- Search by category, price, rating, type, engine, game and license
+- Prices in US dollars or Bangladeshi taka, in English or Spanish
+- Checkout with a delivery email, and a written brief for commissions; simulated card payments
+- Order tracking and problem reports, settled by the creator or an admin
+- Creator center with listings, orders, sales and payouts
+- Accounts for buyers, creators and admins, with optional two-factor sign-in
+- Real-time chat, live notifications, reviews and wishlist
+- An AI shopping assistant and listing writer, which work without an API key in a simpler mode
+
+The demo creators, listings, covers and games are invented for this project.
 
 ## Run it on Windows without Docker
 
@@ -58,6 +65,9 @@ py -3.13 -m venv .venv
 Open http://localhost:3000/en and use the Buyer, Seller or Admin demo buttons on the sign-in page. To
 pay, use the test card `4242 4242 4242 4242` with any future date and any CVC. The script creates its
 own databases in `.local/` and does not touch other databases on your computer.
+
+Uploading pictures needs a free Cloudinary account (its address goes in the `CLOUDINARY_URL` setting). Without one, paste an image
+address or pick one of the plain covers in the listing form.
 
 ## Run it with Docker
 

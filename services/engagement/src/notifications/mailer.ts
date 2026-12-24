@@ -24,7 +24,7 @@ export class Mailer {
         <p style="font-size:22px;font-weight:bold;margin:0 0 16px">Arcedia</p>
         <h1 style="font-size:20px;margin:0 0 12px">${heading}</h1>
         <p style="line-height:1.5;color:#44403c">${body}</p>
-        ${cta ? `<p style="margin-top:24px"><a href="${cta.url}" style="background:#f97316;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">${cta.label}</a></p>` : ''}
+        ${cta ? `<p style="margin-top:24px"><a href="${cta.url}" style="background:#ffcc1f;color:#0a1628;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">${cta.label}</a></p>` : ''}
       </div></body></html>`;
     if (!this.transport) {
       this.logger.log(`email (not sent, no SMTP) to ${to}: ${subject}`);

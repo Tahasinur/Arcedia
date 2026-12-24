@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { DM_Sans, DM_Serif_Display } from 'next/font/google';
+import { Pixelify_Sans, Rubik } from 'next/font/google';
 import { notFound } from 'next/navigation';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -12,8 +12,8 @@ import { routing } from '@/i18n/routing';
 import { currency } from '@/lib/api';
 import '../globals.css';
 
-const sans = DM_Sans({ variable: '--font-dm-sans', subsets: ['latin'] });
-const serif = DM_Serif_Display({ variable: '--font-dm-serif', subsets: ['latin'], weight: '400' });
+const body = Rubik({ variable: '--font-body', subsets: ['latin', 'latin-ext'] });
+const pixel = Pixelify_Sans({ variable: '--font-pixel', subsets: ['latin', 'latin-ext'] });
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: LayoutProps<'/[locale]'>): Pr
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'meta' });
   return {
-    title: { default: t('title'), template: '%s · Arcedia' },
+    title: { default: t('title'), template: '%s | Arcedia' },
     description: t('description'),
   };
 }
@@ -33,7 +33,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<'/[
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   return (
-    <html lang={locale} className={`${sans.variable} ${serif.variable}`}>
+    <html lang={locale} className={`${body.variable} ${pixel.variable}`}>
       <body className="flex min-h-screen flex-col">
         <NextIntlClientProvider>
           <NavigationProgress />

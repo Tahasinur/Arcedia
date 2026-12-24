@@ -9,7 +9,7 @@ export function startFulfillment() {
     port: config().port,
     title: 'Fulfillment service',
     description:
-      'Address book, shipping rates by Colombian region, shipments with a simulated carrier and ' +
+      'Digital deliveries (simulated for now) with public tracking, and ' +
       'public tracking, and returns/disputes with seller response and admin mediation.',
   });
 }

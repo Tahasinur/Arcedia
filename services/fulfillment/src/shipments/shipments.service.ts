@@ -11,7 +11,6 @@ import {
 import { and, asc, desc, eq, isNotNull, lte } from 'drizzle-orm';
 import { randomInt } from 'node:crypto';
 import type pg from 'pg';
-import { STORES } from '@arcedia/demo-data';
 import { EventBus, stageEvent, type AuthUser } from '@arcedia/service-kit';
 import { OrdersClient } from '../clients/orders.client.js';
 import { CONFIG, type FulfillmentConfig } from '../config.js';
@@ -23,7 +22,8 @@ import {
   type Shipment,
   type ShipmentStatus,
 } from '../db/schema.js';
-import { quoteParcel, zoneFor } from '../rates/rates.js';
+
+const CHANNEL = 'Arcedia digital delivery';
 
 const NEXT: Partial<Record<ShipmentStatus, ShipmentStatus>> = {
   label_created: 'in_transit',
@@ -55,12 +55,11 @@ export class ShipmentsService implements OnModuleInit, OnModuleDestroy {
     clearInterval(this.timer);
   }
 
-  /** The seller prints a label: the shipment starts and the simulated carrier takes over. */
-  async create(
-    user: AuthUser,
-    sellerOrderId: string,
-    service: 'standard' | 'express' = 'standard',
-  ) {
+  /**
+   * The seller starts the delivery and the simulation moves it forward. No files change hands
+   * yet: that arrives with the trades service (docs/ARCHITECTURE.md).
+   */
+  async create(user: AuthUser, sellerOrderId: string) {
     const [so] = await this.db
       .select()
       .from(sellerOrders)
@@ -72,32 +71,29 @@ export class ShipmentsService implements OnModuleInit, OnModuleDestroy {
       .select()
       .from(shipments)
       .where(eq(shipments.sellerOrderId, sellerOrderId));
-    if (existing) throw new ConflictException('This order already has a shipment');
+    if (existing) throw new ConflictException('This order is already being delivered');
 
     const order = await this.orders.get(so.orderId);
-    const origin = STORES.find((s) => s.id === so.storeId)?.city ?? 'Bogotá';
-    const quote = quoteParcel(zoneFor({ city: origin }, order.shippingAddress), 500, 0);
-    const days = service === 'express' ? Math.max(1, Math.ceil(quote.etaDays / 2)) : quote.etaDays;
-    const tracking = `MC${Date.now().toString().slice(-6)}${randomInt(1000, 9999)}`;
+    const seller = order.sellers.find((s) => s.sellerOrderId === sellerOrderId);
+    const origin = seller?.storeName ?? 'Creator';
+    const tracking = `AR${Date.now().toString().slice(-6)}${randomInt(1000, 9999)}`;
 
     const client = await this.pool.connect();
     let shipment: Shipment;
     try {
       await client.query('BEGIN');
       const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO shipments (seller_order_id, order_id, store_id, buyer_id, carrier, service, tracking_number, origin, destination, estimated_delivery, next_step_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now() + ($10 || ' days')::interval, now() + ($11 || ' seconds')::interval) RETURNING id`,
+        `INSERT INTO shipments (seller_order_id, order_id, store_id, buyer_id, carrier, tracking_number, origin, destination, estimated_delivery, next_step_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8, now() + 3 * ($9 || ' seconds')::interval, now() + ($9 || ' seconds')::interval) RETURNING id`,
         [
           sellerOrderId,
           so.orderId,
           so.storeId,
           so.buyerId,
-          quote.carrier,
-          service,
+          CHANNEL,
           tracking,
           origin,
-          JSON.stringify(order.shippingAddress),
-          String(days),
+          JSON.stringify({ email: order.buyerEmail }),
           String(this.config.trackingStepSeconds),
         ],
       );
@@ -130,7 +126,7 @@ export class ShipmentsService implements OnModuleInit, OnModuleDestroy {
     return shipment;
   }
 
-  /** Moves one shipment to its next carrier status (the simulator calls this). */
+  /** Moves one shipment to its next step (the simulator calls this). */
   async advance(shipmentId: string) {
     const client = await this.pool.connect();
     try {
@@ -149,9 +145,6 @@ export class ShipmentsService implements OnModuleInit, OnModuleDestroy {
         await client.query('ROLLBACK');
         return null;
       }
-      const destination = s.destination as { city: string };
-      const location =
-        next === 'in_transit' ? `Centro de distribución ${destination.city}` : destination.city;
       await client.query(
         `UPDATE shipments SET status = $2::varchar,
            next_step_at = CASE WHEN $2::varchar = 'delivered' THEN NULL ELSE now() + ($3 || ' seconds')::interval END,
@@ -161,7 +154,7 @@ export class ShipmentsService implements OnModuleInit, OnModuleDestroy {
       );
       await client.query(
         'INSERT INTO tracking_events (shipment_id, status, location) VALUES ($1, $2, $3)',
-        [shipmentId, next, location],
+        [shipmentId, next, CHANNEL],
       );
       await stageEvent(
         client,
@@ -208,14 +201,12 @@ export class ShipmentsService implements OnModuleInit, OnModuleDestroy {
       .from(trackingEvents)
       .where(eq(trackingEvents.shipmentId, shipment.id))
       .orderBy(asc(trackingEvents.id));
-    // Public page: the destination is reduced to the city.
+    // Public page: nothing about the buyer.
     return {
       trackingNumber: shipment.trackingNumber,
       carrier: shipment.carrier,
-      service: shipment.service,
       status: shipment.status,
       origin: shipment.origin,
-      destinationCity: shipment.destination.city,
       estimatedDelivery: shipment.estimatedDelivery,
       deliveredAt: shipment.deliveredAt,
       events: events.map((e) => ({ status: e.status, location: e.location, at: e.at })),

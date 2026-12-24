@@ -28,10 +28,10 @@ export default async function AccountPage() {
     api<Session[]>('/users/me/sessions'),
     api<AuditEvent[]>('/users/me/security-log'),
   ]);
-  const section = 'card p-6 space-y-4 animate-fade-up';
+  const section = 'card p-6 space-y-4';
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-10">
-      <div className="animate-fade-up">
+      <div>
         <h1 className="font-display text-4xl">{t('title')}</h1>
         <p className="text-stone-500">{user.email}</p>
       </div>
@@ -44,7 +44,7 @@ export default async function AccountPage() {
       </section>
       <Link
         href="/account/payment-methods"
-        className="card group flex animate-fade-up items-center gap-4 p-6 transition hover:-translate-y-0.5 hover:shadow-md"
+        className="card group flex items-center gap-4 p-6 hover:border-accent-500"
       >
         <span className="grid h-12 w-12 place-items-center rounded-2xl bg-accent-50 text-accent-600 transition group-hover:scale-110">
           <Wallet className="h-6 w-6" />

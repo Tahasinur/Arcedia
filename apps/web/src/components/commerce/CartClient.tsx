@@ -74,10 +74,10 @@ export function CartClient({ currency, signedIn }: { currency: Currency; signedI
             <ul className="divide-y divide-stone-100">
               {store.lines.map((line) => (
                 <li key={line.sku} className="flex gap-4 py-3">
-                  <div className="h-20 w-20 shrink-0 rounded-2xl bg-stone-100">
+                  <div className="pixel-corners h-18 w-24 shrink-0 bg-stone-100">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {line.image && (
-                      <img src={line.image} alt="" className="h-full w-full object-contain p-2" />
+                      <img src={line.image} alt="" className="h-full w-full object-cover" />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -86,34 +86,38 @@ export function CartClient({ currency, signedIn }: { currency: Currency; signedI
                       <p className="text-xs text-stone-500">
                         {Object.entries(line.options)
                           .map(([k, v]) => `${k}: ${v}`)
-                          .join(' · ')}
+                          .join(', ')}
                       </p>
                     )}
                     {!line.available && (
-                      <p className="text-xs text-rose-600">Stock: {line.stock}</p>
+                      <p className="text-xs text-rose-600">{t('left', { count: line.stock })}</p>
                     )}
                     <div className="mt-2 flex items-center gap-3">
-                      <div className="flex items-center rounded-full border border-stone-300 bg-white">
-                        <button
-                          type="button"
-                          aria-label="-"
-                          className="p-2"
-                          onClick={() => update(line.sku, line.quantity - 1)}
-                        >
-                          <Minus className="h-3.5 w-3.5" />
-                        </button>
-                        <span className="w-6 text-center text-sm font-semibold">
-                          {line.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label="+"
-                          className="p-2"
-                          onClick={() => update(line.sku, line.quantity + 1)}
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                      {line.listingType === 'commission' ? (
+                        <span className="text-xs text-stone-500">{t('commission')}</span>
+                      ) : (
+                        <div className="flex items-center rounded-lg border border-stone-300 bg-white">
+                          <button
+                            type="button"
+                            aria-label="-"
+                            className="p-2"
+                            onClick={() => update(line.sku, line.quantity - 1)}
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="w-6 text-center text-sm font-semibold">
+                            {line.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label="+"
+                            className="p-2"
+                            onClick={() => update(line.sku, line.quantity + 1)}
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
                       <button
                         type="button"
                         onClick={() => update(line.sku, 0)}
@@ -135,7 +139,7 @@ export function CartClient({ currency, signedIn }: { currency: Currency; signedI
           <span>{t('subtotal')}</span>
           <span>{fmt(cart.subtotal)}</span>
         </div>
-        <p className="text-xs text-stone-500">{t('ivaIncluded', { amount: fmt(cart.tax) })}</p>
+        <p className="text-sm text-stone-500">{t('protected')}</p>
         {error && <p className="text-sm text-rose-600">{error}</p>}
         <Link
           href={signedIn ? '/checkout' : '/login?next=/checkout'}

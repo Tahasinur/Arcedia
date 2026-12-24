@@ -1,6 +1,6 @@
+import type { Delivery } from '@arcedia/contracts';
 import {
   bigserial,
-  boolean,
   index,
   integer,
   jsonb,
@@ -12,37 +12,6 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 
-export interface Destination {
-  fullName: string;
-  phone: string;
-  line1: string;
-  line2?: string;
-  city: string;
-  department: string;
-  postalCode?: string;
-  country: string;
-}
-
-export const addresses = pgTable(
-  'addresses',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    userId: uuid('user_id').notNull(),
-    label: varchar('label', { length: 40 }).notNull().default('Casa'),
-    fullName: varchar('full_name', { length: 120 }).notNull(),
-    phone: varchar('phone', { length: 20 }).notNull(),
-    line1: varchar('line1', { length: 160 }).notNull(),
-    line2: varchar('line2', { length: 160 }),
-    city: varchar('city', { length: 80 }).notNull(),
-    department: varchar('department', { length: 80 }).notNull(),
-    postalCode: varchar('postal_code', { length: 12 }),
-    country: varchar('country', { length: 2 }).notNull().default('CO'),
-    isDefault: boolean('is_default').notNull().default(false),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index('addresses_user').on(t.userId)],
-);
-
 /** Local read model of seller orders (from orders events) used to authorise actions. */
 export const sellerOrders = pgTable('seller_orders', {
   id: uuid('id').primaryKey(),
@@ -53,6 +22,7 @@ export const sellerOrders = pgTable('seller_orders', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Four simulated steps of a digital delivery; the names come from the event contract. */
 export const SHIPMENT_STATUSES = [
   'label_created',
   'in_transit',
@@ -70,14 +40,13 @@ export const shipments = pgTable(
     storeId: uuid('store_id').notNull(),
     buyerId: uuid('buyer_id').notNull(),
     carrier: varchar('carrier', { length: 40 }).notNull(),
-    service: varchar('service', { length: 12 }).notNull().default('standard'),
     trackingNumber: varchar('tracking_number', { length: 20 }).notNull(),
     status: varchar('status', { length: 20 })
       .$type<ShipmentStatus>()
       .notNull()
       .default('label_created'),
     origin: varchar('origin', { length: 80 }).notNull(),
-    destination: jsonb('destination').$type<Destination>().notNull(),
+    destination: jsonb('destination').$type<Delivery>().notNull(),
     estimatedDelivery: timestamp('estimated_delivery', { withTimezone: true }).notNull(),
     nextStepAt: timestamp('next_step_at', { withTimezone: true }),
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
@@ -102,10 +71,10 @@ export const trackingEvents = pgTable('tracking_events', {
 
 export const DISPUTE_REASONS = [
   'not_received',
-  'damaged',
+  'late',
   'not_as_described',
-  'wrong_item',
-  'return',
+  'files_broken',
+  'copied_work',
 ] as const;
 export const DISPUTE_STATUSES = ['open', 'seller_rejected', 'escalated', 'resolved'] as const;
 export type DisputeStatus = (typeof DISPUTE_STATUSES)[number];

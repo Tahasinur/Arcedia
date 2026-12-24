@@ -1,3 +1,4 @@
+import type { Delivery } from '@arcedia/contracts';
 import {
   bigserial,
   index,
@@ -62,20 +63,9 @@ export const SELLER_ORDER_STATUSES = [
 ] as const;
 export type SellerOrderStatus = (typeof SELLER_ORDER_STATUSES)[number];
 
-export interface ShippingAddress {
-  fullName: string;
-  phone: string;
-  line1: string;
-  line2?: string;
-  city: string;
-  department: string;
-  postalCode?: string;
-  country: string;
-}
-
 /**
  * One checkout = one order (one payment). It is split into one seller order per store,
- * because each seller ships, gets paid and can be disputed separately.
+ * because each seller delivers, gets paid and can be disputed separately.
  */
 export const orders = pgTable(
   'orders',
@@ -86,17 +76,17 @@ export const orders = pgTable(
     buyerEmail: varchar('buyer_email', { length: 254 }).notNull(),
     buyerName: varchar('buyer_name', { length: 120 }).notNull(),
     currency: varchar('currency', { length: 3 }).notNull(),
-    /** COP per USD used for this order. */
+    /** BDT per USD used for this order. */
     fxRate: numeric('fx_rate', { precision: 12, scale: 4 }).notNull(),
     subtotal: integer('subtotal').notNull(),
-    shippingTotal: integer('shipping_total').notNull(),
     taxTotal: integer('tax_total').notNull(),
     total: integer('total').notNull(),
     status: varchar('status', { length: 20 })
       .$type<OrderStatus>()
       .notNull()
       .default('pending_payment'),
-    shippingAddress: jsonb('shipping_address').$type<ShippingAddress>().notNull(),
+    /** Delivery email and commission brief. The column keeps its original name. */
+    delivery: jsonb('shipping_address').$type<Delivery>().notNull(),
     cancelReason: text('cancel_reason'),
     paymentDeadline: timestamp('payment_deadline', { withTimezone: true }).notNull(),
     paidAt: timestamp('paid_at', { withTimezone: true }),
@@ -120,7 +110,6 @@ export const sellerOrders = pgTable(
       .notNull()
       .default('pending_payment'),
     subtotal: integer('subtotal').notNull(),
-    shipping: integer('shipping').notNull(),
     tax: integer('tax').notNull(),
     total: integer('total').notNull(),
     /** Marketplace fee retained from the seller's payout. */

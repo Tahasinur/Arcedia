@@ -12,15 +12,6 @@ import {
   token,
 } from './setup-env.js';
 
-const ADDRESS = {
-  fullName: 'Laura Gómez',
-  phone: '3001234567',
-  line1: 'Calle 72 # 10-34',
-  city: 'Bogotá',
-  department: 'Cundinamarca',
-  country: 'CO',
-};
-
 describe('Fulfillment service (e2e)', () => {
   let app: INestApplication;
   let db: pg.Client;
@@ -75,58 +66,10 @@ describe('Fulfillment service (e2e)', () => {
     await app?.close();
   });
 
-  describe('addresses', () => {
-    it('keeps exactly one default address', async () => {
-      const first = await http().post('/addresses').set(as(buyer)).send(ADDRESS).expect(201);
-      expect(first.body.isDefault).toBe(true);
-      const second = await http()
-        .post('/addresses')
-        .set(as(buyer))
-        .send({ ...ADDRESS, label: 'Oficina', isDefault: true })
-        .expect(201);
-      const list = await http().get('/addresses').set(as(buyer)).expect(200);
-      expect(
-        list.body
-          .filter((a: { isDefault: boolean }) => a.isDefault)
-          .map((a: { id: string }) => a.id),
-      ).toEqual([second.body.id]);
-    });
-
-    it("never touches someone else's address", async () => {
-      const other = await token('0f3a5c1e-9999-4a1b-8c1d-000000000009');
-      const [address] = (await http().get('/addresses').set(as(buyer))).body;
-      await http()
-        .patch(`/addresses/${address.id}`)
-        .set(as(other))
-        .send({ label: 'x' })
-        .expect(403);
-    });
-  });
-
-  describe('rates', () => {
-    it('quotes parcels for orders with the internal key', async () => {
-      const body = {
-        destination: { city: 'Cali', department: 'Valle del Cauca' },
-        parcels: [{ storeId: 'x', weightGrams: 800, subtotalUsd: 1000 }],
-      };
-      await http().post('/internal/rates').send(body).expect(403);
-      const res = await http()
-        .post('/internal/rates')
-        .set('x-internal-key', 'dev-internal-key')
-        .send(body)
-        .expect(200);
-      expect(res.body[0]).toMatchObject({
-        zone: 'national',
-        costUsd: 600,
-        carrier: 'Arcedia Envíos',
-      });
-    });
-  });
-
   describe('shipments', () => {
     let tracking: string;
 
-    it('only ships paid orders of the seller’s own store', async () => {
+    it('only delivers paid orders of the seller’s own store', async () => {
       await setStatus(SELLER_ORDER_A, 'pending_payment');
       await http()
         .post('/seller/shipments')
@@ -141,7 +84,7 @@ describe('Fulfillment service (e2e)', () => {
         .expect(404);
     });
 
-    it('creates a label and moves it through the simulated carrier to delivered', async () => {
+    it('starts a delivery and moves it through the simulated steps', async () => {
       await setStatus(SELLER_ORDER_A, 'processing');
       const res = await http()
         .post('/seller/shipments')
@@ -149,7 +92,7 @@ describe('Fulfillment service (e2e)', () => {
         .send({ sellerOrderId: SELLER_ORDER_A })
         .expect(201);
       tracking = res.body.trackingNumber;
-      expect(tracking).toMatch(/^MC\d{10}$/);
+      expect(tracking).toMatch(/^AR\d{10}$/);
       await http()
         .post('/seller/shipments')
         .set(as(seller))
@@ -165,7 +108,10 @@ describe('Fulfillment service (e2e)', () => {
         'out_for_delivery',
         'delivered',
       ]);
+      // The tracking page is public, so it must not reveal the buyer.
       expect(track.body).not.toHaveProperty('destination');
+      expect(JSON.stringify(track.body)).not.toContain('b@example.com');
+      expect(track.body.origin).toBe('Pixel Foundry');
       expect((await events('shipment.status_changed')).map((e) => e.status)).toEqual([
         'label_created',
         'in_transit',
@@ -174,7 +120,7 @@ describe('Fulfillment service (e2e)', () => {
       ]);
     });
 
-    it('shows shipments to the buyer of the order', async () => {
+    it('shows deliveries to the buyer of the order', async () => {
       const res = await http().get(`/shipments/orders/${ORDER_ID}`).set(as(buyer)).expect(200);
       expect(res.body[0].trackingNumber).toBe(tracking);
       const stranger = await token('0f3a5c1e-8888-4a1b-8c1d-000000000008');
@@ -187,7 +133,7 @@ describe('Fulfillment service (e2e)', () => {
   describe('disputes', () => {
     let disputeId: string;
 
-    it('requires the order to have shipped', async () => {
+    it('requires the delivery to have started', async () => {
       await setStatus(SELLER_ORDER_B, 'paid');
       await http()
         .post('/disputes')
@@ -195,7 +141,7 @@ describe('Fulfillment service (e2e)', () => {
         .send({
           sellerOrderId: SELLER_ORDER_B,
           reason: 'not_received',
-          description: 'Nunca llegó el paquete',
+          description: 'I never received the files',
         })
         .expect(400);
     });
@@ -207,23 +153,27 @@ describe('Fulfillment service (e2e)', () => {
         .set(as(buyer))
         .send({
           sellerOrderId: SELLER_ORDER_A,
-          reason: 'damaged',
-          description: 'Llegó roto en una esquina',
-          amount: 99_000_000,
+          reason: 'files_broken',
+          description: 'Two files do not open',
+          amount: 99_000,
         })
         .expect(201);
       disputeId = res.body.id;
       expect(res.body).toMatchObject({
         status: 'open',
-        requestedAmount: 20_000_000,
-        maxAmount: 20_000_000,
+        requestedAmount: 5000,
+        maxAmount: 5000,
         viewerRole: 'buyer',
       });
       expect(await events('dispute.opened')).toHaveLength(1);
       await http()
         .post('/disputes')
         .set(as(buyer))
-        .send({ sellerOrderId: SELLER_ORDER_A, reason: 'damaged', description: 'Otro intento más' })
+        .send({
+          sellerOrderId: SELLER_ORDER_A,
+          reason: 'late',
+          description: 'Trying a second time',
+        })
         .expect(409);
     });
 
@@ -231,7 +181,7 @@ describe('Fulfillment service (e2e)', () => {
       await http()
         .post(`/disputes/${disputeId}/messages`)
         .set(as(seller))
-        .send({ text: '¿Nos envías una foto?' })
+        .send({ text: 'Which files are they?' })
         .expect(200);
       const stranger = await token('0f3a5c1e-8888-4a1b-8c1d-000000000008');
       await http().get(`/disputes/${disputeId}`).set(as(stranger)).expect(403);
@@ -246,7 +196,7 @@ describe('Fulfillment service (e2e)', () => {
       await http()
         .post(`/disputes/${disputeId}/respond`)
         .set(as(seller))
-        .send({ action: 'reject', text: 'Salió en perfecto estado' })
+        .send({ action: 'reject', text: 'They open correctly here' })
         .expect(200);
       await http()
         .post(`/admin/disputes/${disputeId}/resolve`)
@@ -257,12 +207,12 @@ describe('Fulfillment service (e2e)', () => {
       const resolved = await http()
         .post(`/admin/disputes/${disputeId}/resolve`)
         .set(as(admin))
-        .send({ resolution: 'partial_refund', amount: 5_000_000 })
+        .send({ resolution: 'partial_refund', amount: 1200 })
         .expect(200);
       expect(resolved.body).toMatchObject({
         status: 'resolved',
         resolution: 'partial_refund',
-        refundAmount: 5_000_000,
+        refundAmount: 1200,
       });
       expect(await events('dispute.resolved')).toEqual([
         {
@@ -270,14 +220,14 @@ describe('Fulfillment service (e2e)', () => {
           orderId: ORDER_ID,
           sellerOrderId: SELLER_ORDER_A,
           resolution: 'partial_refund',
-          refundAmount: 5_000_000,
-          currency: 'COP',
+          refundAmount: 1200,
+          currency: 'USD',
         },
       ]);
       await http()
         .post(`/disputes/${disputeId}/messages`)
         .set(as(buyer))
-        .send({ text: 'gracias' })
+        .send({ text: 'thanks' })
         .expect(400);
     });
 
@@ -287,9 +237,9 @@ describe('Fulfillment service (e2e)', () => {
         .set(as(buyer))
         .send({
           sellerOrderId: SELLER_ORDER_A,
-          reason: 'return',
-          description: 'Quiero devolverlo, no me quedó',
-          amount: 3_000_000,
+          reason: 'late',
+          description: 'It arrived after my deadline',
+          amount: 800,
         })
         .expect(201);
       const accepted = await http()
@@ -300,7 +250,7 @@ describe('Fulfillment service (e2e)', () => {
       expect(accepted.body).toMatchObject({
         status: 'resolved',
         resolution: 'partial_refund',
-        refundAmount: 3_000_000,
+        refundAmount: 800,
       });
     });
 
@@ -310,8 +260,8 @@ describe('Fulfillment service (e2e)', () => {
         .set(as(buyer))
         .send({
           sellerOrderId: SELLER_ORDER_A,
-          reason: 'wrong_item',
-          description: 'Me llegó otro producto',
+          reason: 'copied_work',
+          description: 'This is from another game',
         })
         .expect(201);
       await db.query(

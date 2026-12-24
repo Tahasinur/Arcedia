@@ -77,13 +77,13 @@ export function SearchBox({ initial = '' }: { initial?: string }) {
         aria-expanded={open && items.length > 0}
         aria-controls="search-suggestions"
         role="combobox"
-        className="w-full rounded-full border border-stone-300 bg-white py-2.5 pr-4 pl-10 text-sm outline-none focus:border-ink focus:ring-2 focus:ring-ink/10"
+        className="w-full rounded-lg bg-white py-2.5 pr-4 pl-10 text-sm text-ink outline-none placeholder:text-stone-500 focus:ring-3 focus:ring-gold"
       />
       {open && items.length > 0 && (
         <ul
           id="search-suggestions"
           role="listbox"
-          className="absolute z-40 mt-2 w-full overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-stone-200"
+          className="absolute z-40 mt-2 w-full overflow-hidden rounded-2xl bg-white text-ink shadow-xl ring-1 ring-stone-200"
         >
           {items.map((item, i) => (
             <li key={item.slug} role="option" aria-selected={i === active}>
@@ -101,7 +101,7 @@ export function SearchBox({ initial = '' }: { initial?: string }) {
                   <img
                     src={item.image}
                     alt=""
-                    className="h-9 w-9 rounded-lg bg-stone-100 object-contain"
+                    className="h-9 w-12 rounded bg-stone-100 object-cover"
                   />
                 )}
                 <span className="line-clamp-1">{item.title}</span>

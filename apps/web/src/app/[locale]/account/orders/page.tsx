@@ -30,7 +30,7 @@ export default async function MyOrders() {
                 key={k}
                 src={i.image ?? ''}
                 alt=""
-                className="h-14 w-14 rounded-2xl bg-stone-100 object-contain p-1 ring-2 ring-white"
+                className="h-14 w-18 rounded bg-stone-100 object-cover ring-2 ring-white"
               />
             ))}
           </div>

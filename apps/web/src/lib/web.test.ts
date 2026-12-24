@@ -45,7 +45,8 @@ describe('safeNext', () => {
 
 describe('formatting', () => {
   it('formats both currencies', () => {
-    expect(money(4_100_000, 'COP', 'es')).toMatch(/41\.000/);
+    expect(money(122_000, 'BDT', 'en')).toBe('৳1,220');
+    expect(money(122_000, 'BDT', 'es')).toContain('1,220');
     expect(money(1999, 'USD', 'en')).toBe('$19.99');
   });
 

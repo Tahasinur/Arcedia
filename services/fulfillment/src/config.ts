@@ -13,7 +13,7 @@ export const config = () => ({
   internalKey: serviceEnv(S, 'INTERNAL_API_KEY', 'dev-internal-key'),
   jwksUrl: serviceEnv(S, 'JWKS_URL', 'http://localhost:4001/.well-known/jwks.json'),
   ordersUrl: serviceEnv(S, 'ORDERS_URL', 'http://localhost:4003'),
-  /** Simulated carrier: seconds between tracking updates (short, so the demo moves). */
+  /** Simulated delivery: seconds between steps (short, so the demo moves). */
   trackingStepSeconds: Number(serviceEnv(S, 'TRACKING_STEP_SECONDS', '90')),
   /** Sellers must answer a dispute within this many hours or it goes to an admin. */
   sellerResponseHours: Number(serviceEnv(S, 'SELLER_RESPONSE_HOURS', '72')),

@@ -1,4 +1,5 @@
 import { getLocale, getTranslations } from 'next-intl/server';
+import type { Currency, Delivery } from '@arcedia/contracts';
 import { StatusPill } from '@/components/commerce/StatusPill';
 import { SellerOrderActions } from '@/components/seller/SellerOrderActions';
 import { Link } from '@/i18n/navigation';
@@ -15,9 +16,9 @@ interface Row {
     id: string;
     number: number;
     buyerName: string;
-    currency: 'COP' | 'USD';
+    currency: Currency;
     createdAt: string;
-    city: string;
+    delivery: Delivery;
   };
   lines: OrderLineView[];
 }
@@ -40,7 +41,7 @@ export default async function SellerOrders() {
           <div key={r.id} className="card space-y-2 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-semibold">
-                #{r.order.number} · {r.order.buyerName}
+                #{r.order.number} {r.order.buyerName}
               </p>
               <div className="flex items-center gap-2">
                 <span className="font-semibold">{money(r.total, r.order.currency, locale)}</span>
@@ -48,17 +49,23 @@ export default async function SellerOrders() {
               </div>
             </div>
             <p className="text-sm text-stone-600">
-              {r.lines.map((l) => `${l.quantity} × ${l.title}`).join(' · ')}
+              {r.lines.map((l) => `${l.quantity} × ${l.title}`).join(', ')}
             </p>
+            {r.order.delivery.brief && (
+              <div className="rounded-xl bg-stone-50 p-3 text-sm">
+                <p className="font-semibold">{t('brief')}</p>
+                <p className="whitespace-pre-line text-stone-600">{r.order.delivery.brief}</p>
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
               <span>
-                {dateTime(r.order.createdAt, locale)} · {t('buyerCity', { city: r.order.city })}
+                {t('deliverTo', {
+                  email: r.order.delivery.email,
+                  date: dateTime(r.order.createdAt, locale),
+                })}
               </span>
               {shipment && (
-                <Link
-                  href={`/track/${shipment.trackingNumber}`}
-                  className="font-mono text-accent-600"
-                >
+                <Link href={`/track/${shipment.trackingNumber}`} className="text-accent-600">
                   {shipment.trackingNumber}
                 </Link>
               )}

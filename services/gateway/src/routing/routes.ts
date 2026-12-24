@@ -34,8 +34,6 @@ export const ROUTES: { prefix: string; service: ServiceName; websocket?: boolean
   { prefix: '/seller/payouts', service: 'payments' },
   { prefix: '/admin/payments', service: 'payments' },
   // fulfillment
-  { prefix: '/addresses', service: 'fulfillment' },
-  { prefix: '/shipping', service: 'fulfillment' },
   { prefix: '/shipments', service: 'fulfillment' },
   { prefix: '/returns', service: 'fulfillment' },
   { prefix: '/disputes', service: 'fulfillment' },

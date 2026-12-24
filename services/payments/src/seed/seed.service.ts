@@ -1,7 +1,6 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
-import { priceFromUsd } from '@arcedia/contracts';
 import { BUYERS, demoId, demoOrders, STORES } from '@arcedia/demo-data';
 import { CONFIG, type PaymentsConfig } from '../config.js';
 import { DB, POOL, type Database } from '../db/database.module.js';
@@ -10,8 +9,6 @@ import { MethodsService } from '../methods/methods.service.js';
 import { PaymentProvider } from '../providers/payment-provider.js';
 import { StripeProvider } from '../providers/stripe.provider.js';
 
-const DEMO_RATE = 4000;
-const SHIPPING_COP = 1_200_000;
 const COMMISSION = 0.08;
 
 /** Payments, escrow transfers and payout accounts matching the demo order history. */
@@ -75,16 +72,12 @@ export class SeedService implements OnApplicationBootstrap {
       for (const [index, o] of demoOrders().entries()) {
         const byStore = new Map<string, number>();
         for (const l of o.lines)
-          byStore.set(
-            l.storeId,
-            (byStore.get(l.storeId) ?? 0) +
-              priceFromUsd(l.unitPriceUsd, 'COP', DEMO_RATE) * l.quantity,
-          );
-        const total = [...byStore.values()].reduce((a, b) => a + b + SHIPPING_COP, 0);
+          byStore.set(l.storeId, (byStore.get(l.storeId) ?? 0) + l.unitPriceUsd * l.quantity);
+        const total = [...byStore.values()].reduce((a, b) => a + b, 0);
         const paymentId = demoId('payment', o.id);
         await client.query(
           `INSERT INTO payments (id, order_id, buyer_id, provider, provider_ref, amount, currency, status, card_brand, card_last4, created_at, updated_at)
-           VALUES ($1,$2,$3,'mock',$4,$5,'COP','succeeded',$6,$7,$8,$8)`,
+           VALUES ($1,$2,$3,'mock',$4,$5,'USD','succeeded',$6,$7,$8,$8)`,
           [
             paymentId,
             o.id,
@@ -97,13 +90,12 @@ export class SeedService implements OnApplicationBootstrap {
           ],
         );
         let i = 0;
-        for (const [storeId, subtotal] of byStore) {
-          const gross = subtotal + SHIPPING_COP;
-          const commission = Math.round(subtotal * COMMISSION);
+        for (const [storeId, gross] of byStore) {
+          const commission = Math.round(gross * COMMISSION);
           const released = o.status === 'delivered';
           await client.query(
             `INSERT INTO transfers (payment_id, order_id, seller_order_id, store_id, store_name, gross, commission, amount, currency, status, provider_ref, created_at, released_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'COP',$9,$10,$11,$12)`,
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'USD',$9,$10,$11,$12)`,
             [
               paymentId,
               o.id,

@@ -12,13 +12,13 @@ export default async function SellerDashboard() {
     api<CurrentUser>('/users/me'),
     api<SellerProduct[]>('/seller/products'),
     api<{
-      days: { day: string; revenueCop: number; orders: number }[];
+      days: { day: string; revenue: number; orders: number }[];
       revenue30d: number;
       orders30d: number;
-      toShip: number;
+      toDeliver: number;
     }>('/seller/sales').catch(() => null),
   ]);
-  const peak = Math.max(1, ...(sales?.days.map((d) => d.revenueCop) ?? [1]));
+  const peak = Math.max(1, ...(sales?.days.map((d) => d.revenue) ?? [1]));
   const stats = [
     [t('stats.products'), products.length],
     [t('stats.active'), products.filter((p) => p.status === 'active').length],
@@ -52,24 +52,24 @@ export default async function SellerDashboard() {
           <div className="mb-4 flex flex-wrap gap-6">
             <p>
               <span className="block text-sm text-stone-500">{t('sales30')}</span>
-              <span className="text-2xl font-bold">{money(sales.revenue30d, 'COP', locale)}</span>
+              <span className="text-2xl font-bold">{money(sales.revenue30d, 'USD', locale)}</span>
             </p>
             <p>
               <span className="block text-sm text-stone-500">{t('orders30')}</span>
               <span className="text-2xl font-bold">{sales.orders30d}</span>
             </p>
             <p>
-              <span className="block text-sm text-stone-500">{t('toShip')}</span>
-              <span className="text-2xl font-bold text-accent-600">{sales.toShip}</span>
+              <span className="block text-sm text-stone-500">{t('toDeliver')}</span>
+              <span className="text-2xl font-bold text-accent-600">{sales.toDeliver}</span>
             </p>
           </div>
           <div className="flex h-32 items-end gap-1" role="img" aria-label={t('sales30')}>
             {sales.days.map((d) => (
               <div
                 key={d.day}
-                title={`${d.day}: ${money(d.revenueCop, 'COP', locale)}`}
-                className="flex-1 rounded-t bg-accent-500/80 hover:bg-accent-600"
-                style={{ height: `${Math.max(4, (d.revenueCop / peak) * 100)}%` }}
+                title={`${d.day}: ${money(d.revenue, 'USD', locale)}`}
+                className="flex-1 rounded-t bg-accent-500 hover:bg-accent-600"
+                style={{ height: `${Math.max(4, (d.revenue / peak) * 100)}%` }}
               />
             ))}
           </div>

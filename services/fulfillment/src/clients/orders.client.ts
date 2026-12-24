@@ -1,16 +1,16 @@
 import { Inject, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { Currency } from '@arcedia/contracts';
 import { CONFIG, type FulfillmentConfig } from '../config.js';
-import type { Destination } from '../db/schema.js';
 
 export interface InternalOrder {
   id: string;
   buyerId: string;
   currency: Currency;
-  shippingAddress: Destination;
+  buyerEmail: string;
   sellers: {
     sellerOrderId: string;
     storeId: string;
+    storeName: string;
     total: number;
     refunded: number;
     status: string;

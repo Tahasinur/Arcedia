@@ -4,7 +4,7 @@ export interface SellerProduct {
   title: string;
   image: string | null;
   price: number;
-  currency: 'COP' | 'USD';
+  currency: 'BDT' | 'USD';
   status: 'draft' | 'active' | 'archived' | 'blocked';
   totalStock: number;
   salesCount: number;

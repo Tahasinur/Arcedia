@@ -1,66 +1,86 @@
 # Arcedia architecture
 
-Arcedia is a marketplace where gamers sell game accounts and items. Its headline feature is
-**SafeTrade**: the buyer's payment is held until the account has been handed over, checked and
-secured, so neither side has to trust the other first.
+Arcedia is a marketplace where creators sell their own game work: ready-made assets, mods for games
+that allow paid mods, and custom commissions. Its headline feature is **SafeTrade**: the buyer's
+payment is held until the work has been delivered and approved, so neither side has to trust the
+other first.
 
 Status labels used below: **exists** (in the code today), **change** (existing code to modify),
 **new** (to be built).
 
-## 1. The problem SafeTrade solves
+## 1. What can be sold
 
-| Scam | Who loses | Protection |
+The first idea was a marketplace for game accounts. We dropped it because game publishers forbid
+selling accounts and can close them. In-game items have the same problem, and selling modified save
+files is restricted by law in some countries. Arcedia only lists work that the seller owns.
+
+| Allowed | Not allowed |
+|---|---|
+| Original art, models, music, interfaces, tools and levels | Game accounts, in-game currency and items |
+| Mods for games on the approved list | Mods for any other game |
+| Custom work made to order | Save files, cheats, cracks, license keys |
+| | Anything copied or extracted from a game or another creator |
+
+How this is enforced:
+
+- Every listing needs the seller's statement that the work is their own.
+- A mod must name a game on the **approved list**: games whose publisher permits paid mods. The
+  server refuses anything else. The demo list contains invented games.
+- Sellers say whether AI tools were used, and buyers see it.
+- Admins can block a listing (**exists**). Reports by users come in Phase 5.
+
+## 2. The problem SafeTrade solves
+
+| Problem | Who loses | Protection |
 |---|---|---|
-| Seller takes the money and never delivers | Buyer | Payment is held; automatic refund if the handover deadline passes |
-| Account is not as described | Buyer | Inspection period before any money moves; dispute freezes the payment |
-| Seller recovers the account later through the original email or game support | Buyer | Required security checklist, plus a protection period before payout |
-| Buyer takes the account, then claims a refund | Seller | A refund after handover requires the account to be returned first |
-| Buyer goes silent | Seller | Inspection timer accepts the trade automatically |
-| Login details leak or are swapped in chat | Both | Encrypted vault; every reveal is logged; chat warns about credentials |
-| Either side pushes the deal off the platform | Both | Chat warning, report button |
+| Creator takes the money and never delivers | Buyer | Payment is held; automatic refund after the deadline |
+| The work is not what was described | Buyer | Review period before the creator is paid; a dispute freezes the payment |
+| Buyer takes the finished files and refuses to pay | Creator | The money is already held, and final files stay locked until approval |
+| Buyer keeps asking for more changes | Creator | The number of revisions is fixed in the listing |
+| Buyer goes silent | Creator | A timer, shown from the start, approves the work |
+| The work was copied from someone else | Both | Ownership statement, reports and an admin decision |
 
-No design removes the recovery risk completely: a game company can always restore an account to
-its original owner. The protection period, seller verification and reputation reduce it.
+No design stops a file from being copied after delivery. The license, reviews and disputes reduce
+the damage; they do not remove it.
 
-## 2. Trade lifecycle
+## 3. Trade lifecycle
 
-One account = one trade = one held payment. Every trade has exactly one state.
+One order line = one trade = one held payment. Every trade has exactly one state.
 
 ```mermaid
 stateDiagram-v2
     [*] --> awaiting_payment
     awaiting_payment --> cancelled: not paid in 30 min
-    awaiting_payment --> funded: payment captured and held
-    funded --> refunded: seller misses handover deadline
-    funded --> inspecting: seller submits login to the vault
-    inspecting --> protected: buyer confirms, or timer ends
-    inspecting --> disputed: buyer reports a problem
-    protected --> completed: protection period ends, seller is paid
-    protected --> disputed: account was recovered or locked
-    disputed --> return_pending: refund decided
-    disputed --> protected: seller wins
-    return_pending --> refunded: seller confirms return, or admin decides
-    return_pending --> protected: buyer does not return the account
+    awaiting_payment --> reviewing: asset paid, files unlock
+    awaiting_payment --> in_progress: commission paid
+    in_progress --> refunded: delivery deadline missed
+    in_progress --> reviewing: creator sends preview and locked files
+    reviewing --> in_progress: buyer uses a revision
+    reviewing --> completed: buyer approves, or timer ends
+    reviewing --> disputed: buyer reports a problem
+    in_progress --> disputed: either side asks for help
+    disputed --> completed: decided for the creator
+    disputed --> refunded: decided for the buyer
     completed --> [*]
     refunded --> [*]
     cancelled --> [*]
 ```
 
-If a dispute opens because the login never worked, or the account was recovered by the seller,
-there is nothing to return: the admin moves it straight to `refunded`.
-
 | Timer | Default | Demo setting |
 |---|---|---|
-| Seller must hand over | 24 hours | 5 minutes |
-| Buyer inspects | 72 hours | 5 minutes |
-| Protection period before payout | 7 days | 2 minutes |
-| Seller answers a dispute | 72 hours | 5 minutes |
+| Creator delivers a commission | Days promised in the listing | 5 minutes |
+| Buyer reviews an asset | 48 hours | 2 minutes |
+| Buyer reviews a commission | 72 hours | 5 minutes |
+| Creator answers a dispute | 72 hours | 5 minutes |
 
-**How both parties are satisfied:** the seller confirms the handover, the buyer confirms receipt
-and the security checklist. Money moves only after both, or after a timer that was shown to both
-from the start, or after an admin decision.
+**How both parties are satisfied:** for a commission, the creator uploads a preview and the final
+files together. The buyer sees only the preview. Approval does two things as one step: it unlocks
+the final files and releases the payment. Neither side can get theirs without the other.
 
-## 3. System overview
+A ready-made asset unlocks when it is paid for, because the buyer has to open the files to check
+them. The payment stays held during the review period.
+
+## 4. System overview
 
 ```mermaid
 flowchart LR
@@ -76,6 +96,7 @@ flowchart LR
     G --> AI[ai]
     ID & OR & PA & TR --> PG[(PostgreSQL)]
     CA & EN & AI --> MG[(MongoDB)]
+    TR --> FS[(Private file storage)]
     OR -. events .- TR
     TR -. events .- PA
     TR -. events .- EN
@@ -83,52 +104,51 @@ flowchart LR
 
 | Service | Responsibility | Work needed |
 |---|---|---|
-| `identity` | Accounts, roles, 2FA, stores, audit log | **change**: seller verification level; 2FA required to sell |
-| `catalog` | Listings, search, stock | **change**: gaming attributes, rating filter |
-| `orders` | Cart, checkout, order history | **change**: one seller order per account; delivery details instead of a postal address |
+| `identity` | Accounts, roles, 2FA, stores, audit log | **change**: creator verification level |
+| `catalog` | Listings, search, stock | Phase 1: listing types, licenses, approved games, filters |
+| `orders` | Cart, checkout, order history | Phase 1: delivery email and brief. Phase 2: one trade per line |
 | `payments` | Card payments, held transfers, refunds, payouts | **change**: pay out on `trade.completed`, not on delivery; lock transfers |
-| `trades` | Trade state, vault, timers, disputes | **new**, evolved from `fulfillment` (its disputes and deadline code are reused) |
-| `engagement` | Chat, notifications, reviews, reputation | **change**: trade chat, credential warning, trade notifications |
+| `trades` | Trade state, files, timers, disputes | **new**, evolved from `fulfillment` (its disputes and deadline code are reused) |
+| `engagement` | Chat, notifications, reviews, reputation | **change**: trade chat and notifications, reports |
 | `gateway` | Single entry point, rate limits | **change**: routes for `/trades` |
-| `ai` | Shopping assistant, search | **change**: gaming prompts; optional |
+| `ai` | Shopping assistant, search | Phase 1: prompts and vocabulary |
 
-We evolve `fulfillment` into `trades` instead of adding an eighth backend service. Shipping has no
-purpose for digital goods, while its disputes, deadlines and authorisation checks are what a
-trade needs.
+We evolve `fulfillment` into `trades` instead of adding an eighth backend service. Until then it
+simulates a digital delivery in four steps, with no postal address and no delivery cost.
 
-## 4. What must change in the existing payment flow
+## 5. What must change in the existing payment flow
 
 The base code already records each seller's share as a `held` transfer. Three behaviours are
-unsafe for account trading:
+unsafe for SafeTrade:
 
 1. **Payout happens on delivery.** `payments.saga.ts` releases the money as soon as a seller order
-   becomes `delivered`, without asking the buyer. Disputes stay open for 30 days after delivery, so
-   a later refund would come out of the platform's pocket. Payout must wait for `trade.completed`.
+   becomes `delivered`, without asking the buyer. Payout must wait for `trade.completed`.
 2. **Payout and refund can collide.** `release()` reads a held transfer, calls the payment
    provider, then marks it released. A refund at the same moment could pay both sides. Add a
    `releasing` status claimed by one conditional database update, and make refunds respect it.
-3. **One seller order can contain several accounts.** Checkout groups lines by store, so two
-   accounts from one seller would share one held payment. Group by account instead.
+3. **One seller order can contain several listings.** Checkout groups lines by store, so two
+   commissions from one creator would share one held payment. Split them by line instead.
 
 ### Rules that must always hold
 
 - For each trade: paid out + refunded + held + fee = amount paid.
-- A transfer goes to the seller or back to the buyer, never both.
+- A transfer goes to the creator or back to the buyer, never both.
 - Nothing is paid out while a dispute is open.
+- Final files of a commission are never downloadable before approval.
 - Only `payments` moves money. `trades` decides, and sends an event.
 - Handling the same event twice has the same result as handling it once.
 
-## 5. Trades service design
+## 6. Trades service design
 
 ### Tables (PostgreSQL, `trades` database)
 
 | Table | Main fields |
 |---|---|
-| `trades` | id, order_id, seller_order_id (unique), listing_id, buyer_id, store_id, amount, currency, state, handover_due, inspect_until, protect_until, version |
+| `trades` | id, order_id, order_line_id (unique), listing_id, type, buyer_id, store_id, amount, currency, state, brief, revisions_left, deliver_by, review_until, version |
 | `trade_events` | trade_id, from_state, to_state, actor, reason, at. Append-only; this is the buyer's order tracking |
-| `vault_items` | trade_id, direction (handover or return), ciphertext, nonce, key_version, submitted_at, deleted_at |
-| `vault_access_log` | vault_item_id, user_id, action, ip, at |
-| `trade_checklist` | trade_id, item, confirmed_by, confirmed_at |
+| `deliveries` | trade_id, round, message, submitted_at |
+| `trade_files` | delivery_id, kind (preview or final), storage_key, name, size, sha256, unlocked_at |
+| `download_log` | file_id, user_id, ip, at |
 | `disputes`, `dispute_messages` | **exists**; add evidence images and a link to the trade |
 | `outbox` | **exists**; events are saved in the same transaction as the state change |
 
@@ -140,72 +160,70 @@ expired timers. Deadlines are stored in the database, so a restart does not lose
 
 | Endpoint | Who | Effect |
 |---|---|---|
-| `GET /trades`, `GET /trades/:id` | Buyer, seller, admin | List and timeline |
-| `POST /trades/:id/handover` | Seller | Encrypts the login, starts inspection |
-| `POST /trades/:id/reveal` | Buyer | Shows the login after re-entering the password; logged |
-| `POST /trades/:id/confirm` | Buyer | Needs the full checklist; starts protection |
-| `POST /trades/:id/dispute` | Buyer | Freezes the payment |
-| `POST /trades/:id/return` | Buyer | Hands the account back after a refund decision |
-| `POST /trades/:id/return/confirm` | Seller | Confirms return, triggers the refund |
+| `GET /trades`, `GET /trades/:id` | Buyer, creator, admin | List and timeline |
+| `POST /trades/:id/deliver` | Creator | Uploads preview and final files, starts the review |
+| `POST /trades/:id/request-changes` | Buyer | Uses one revision |
+| `POST /trades/:id/approve` | Buyer | Unlocks the final files and pays the creator |
+| `GET /trades/:id/files/:fileId` | Buyer, creator, admin | Short-lived download link, checked against the state |
+| `POST /trades/:id/dispute` | Buyer, creator | Freezes the payment |
 | `POST /admin/trades/:id/resolve` | Admin | Decides a dispute |
 
 ### Events
 
-`trade.funded`, `trade.handover_submitted`, `trade.confirmed`, `trade.disputed`,
-`trade.completed` (payments pays the seller), `trade.refund_due` (payments refunds the buyer).
+`trade.funded`, `trade.delivered`, `trade.changes_requested`, `trade.disputed`,
+`trade.completed` (payments pays the creator), `trade.refund_due` (payments refunds the buyer).
 
-### Credential vault
+### Files
 
-- AES-256-GCM encryption with a random nonce per item; the trade id is authenticated with it.
-- The key comes from the environment, never from the database or the repository.
-- Only the buyer of that trade can reveal the login, and only after payment and handover.
-- Login details never appear in events, logs, chat, notifications or error messages.
-- Encrypted data is deleted 30 days after the trade closes.
-- Admins see the access log, not the login details.
+- Files live in private storage, never in a public folder. Every download checks the trade state
+  and is logged.
+- Allowed file types and a size limit; the checksum is recorded so both sides can prove what was
+  delivered.
+- Uploaded files are never run or opened by the server. Mods and tools can contain harmful code, so
+  a virus scan is needed before any real launch.
 
-### Buyer security checklist
-
-Login works; matches the listing; email changed to mine; password changed; two-factor
-authentication moved to my device; other sessions signed out; linked accounts and phone removed.
-
-## 6. Listings
+## 7. Listings
 
 | Type | Quantity | Example |
 |---|---|---|
-| Unique account | Always 1 | Ranked account with rare skins |
-| Stackable item | 1 or more | Gift codes, in-game items |
+| Ready-made asset | Number of licenses; the seller sets how many are for sale | Tileset, music pack, mod |
+| Commission | 1 per order; the seller sets how many open slots they have | Custom character, boss theme |
 
-Stackable items matter for the course: the guidelines require updating cart quantities, which a
-one-of-a-kind account cannot show.
+**Categories:** mods, maps and levels, characters, 2D art, 3D models, music and sound, interface
+kits, scripts and tools.
 
-Account attributes: game, platform, region, level, rank, notable items, account age, original
-email included (yes or no), linked services, previous bans, proof screenshots. A listing without
-the original email shows a clear warning.
+**Details on every listing:** license (personal or commercial), engines it works with, file formats,
+AI use, ownership statement. Mods add the approved game. Commissions add delivery days and
+the number of revisions.
 
-Filters: game (category), price, seller rating, platform, region, rank.
+**Filters:** category, price, rating, type, engine, game, license.
 
-## 7. Course requirements
+**Prices:** US dollars or Bangladeshi taka. A price set in taka is kept exactly as the creator typed it.
+
+**Checkout:** a delivery email, and a brief that is required when the cart contains a commission.
+
+## 8. Course requirements
 
 | Requirement | Where it is met |
 |---|---|
 | User accounts and roles | `identity` (exists) |
-| Browse, search, filter by category, price, rating | `catalog`; rating filter is new |
-| Cart with quantities and total | `orders`; stackable items |
-| Checkout with shipping details and payment | Delivery details: contact email, platform, region |
-| Order tracking | Trade timeline from `trade_events` |
-| Product and stock management | Seller center (exists) |
-| Real-time messaging | `engagement` (exists), linked to trades |
+| Browse, search, filter by category, price, rating | `catalog` (Phase 1) |
+| Cart with quantities and total | `orders`; quantity = number of licenses |
+| Checkout with shipping details and payment | Delivery email and brief, card payment |
+| Order tracking | Delivery steps today; trade timeline from Phase 2 |
+| Product and stock management | Seller center; stock = licenses or open slots |
+| Real-time messaging | `engagement` (exists), linked to trades later |
 | Performance under 2 s | Load test with recorded results |
-| Security and HTTPS | Argon2id passwords (exists), vault, HTTPS at the host |
+| Security and HTTPS | Argon2id passwords (exists), private files, HTTPS at the host |
 | Reliability and backups | Backup and tested restore scripts |
 | Scalability | Separate services, stateless API, indexed queries |
 | Headline feature | SafeTrade |
 
-## 8. Risks to settle
+## 9. Risks to settle
 
-- **Game rules.** Many publishers forbid selling accounts and may ban traded ones. For the course,
-  use fictional games or clearly labelled demo listings.
-- **Real money.** Holding other people's money can require a licence, and payment providers
-  restrict some gaming sales. The project stays on simulated or test payments. Legal advice comes
-  before any real launch.
-- **Stolen accounts.** Sellers must declare ownership; reports and an admin takedown are needed.
+- **Mod rules differ per game and change.** Before a real launch, someone has to read each
+  publisher's current rules and record the source next to the game on the approved list.
+- **Copied work.** A statement does not prove ownership. Reports, takedowns and seller history are
+  needed.
+- **Real money.** Holding other people's money can require a license. The project stays on simulated
+  or test payments. Legal advice comes before any real launch.

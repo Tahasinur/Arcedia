@@ -147,7 +147,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
       </h1>
       <DemoAccess onDone={done} />
       <GoogleButton />
-      <p className="text-center text-xs text-stone-400 uppercase">{t('or')}</p>
+      <p className="text-center text-xs text-stone-500">{t('or')}</p>
       <form onSubmit={submit} className="space-y-4">
         {mode === 'register' && (
           <div>

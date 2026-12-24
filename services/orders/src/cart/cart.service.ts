@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { Currency } from '@arcedia/contracts';
-import { CatalogClient } from '../clients/catalog.client.js';
+import { CatalogClient, type QuoteLine } from '../clients/catalog.client.js';
 import { priceLines } from '../checkout/pricing.js';
 import { DB, type Database } from '../db/database.module.js';
 import { cartItems, carts } from '../db/schema.js';
@@ -13,6 +13,11 @@ export interface CartOwner {
 }
 
 const MAX_QUANTITY = 20;
+
+const whyNot = (line?: QuoteLine) =>
+  line?.reason === 'one_per_order'
+    ? 'A commission can be ordered once per checkout'
+    : `Only ${line?.stock ?? 0} available`;
 
 @Injectable()
 export class CartService {
@@ -75,8 +80,16 @@ export class CartService {
   async view(cartId: string, currency: Currency) {
     const items = await this.items(cartId);
     if (items.length === 0)
-      return { currency, stores: [], unavailable: [], subtotal: 0, tax: 0, count: 0 };
-    const [quote, rate] = await Promise.all([this.catalog.quote(items), this.catalog.usdToCop()]);
+      return {
+        currency,
+        stores: [],
+        unavailable: [],
+        needsBrief: false,
+        subtotal: 0,
+        tax: 0,
+        count: 0,
+      };
+    const [quote, rate] = await Promise.all([this.catalog.quote(items), this.catalog.usdToBdt()]);
     return { currency, ...priceLines(quote, currency, rate) };
   }
 
@@ -87,8 +100,8 @@ export class CartService {
       .where(and(eq(cartItems.cartId, cartId), eq(cartItems.sku, sku)));
     const wanted = Math.min(MAX_QUANTITY, (existing?.quantity ?? 0) + quantity);
     const [line] = await this.catalog.quote([{ productId, sku, quantity: wanted }]);
-    if (!line?.title) throw new BadRequestException('Product not available');
-    if (!line.available) throw new BadRequestException(`Only ${line.stock ?? 0} units available`);
+    if (!line?.title) throw new BadRequestException('This listing is not available');
+    if (!line.available) throw new BadRequestException(whyNot(line));
     await this.db
       .insert(cartItems)
       .values({ cartId, productId, sku, quantity: wanted })
@@ -104,7 +117,7 @@ export class CartService {
       .where(and(eq(cartItems.cartId, cartId), eq(cartItems.sku, sku)));
     if (!item) throw new BadRequestException('Item not in cart');
     const [line] = await this.catalog.quote([{ productId: item.productId, sku, quantity }]);
-    if (!line?.available) throw new BadRequestException(`Only ${line?.stock ?? 0} units available`);
+    if (!line?.available) throw new BadRequestException(whyNot(line));
     await this.db
       .update(cartItems)
       .set({ quantity: Math.min(quantity, MAX_QUANTITY) })

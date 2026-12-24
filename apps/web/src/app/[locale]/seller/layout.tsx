@@ -21,7 +21,7 @@ export default async function SellerLayout({ children }: LayoutProps<'/[locale]/
         <p className="mb-3 font-display text-2xl">{t('title')}</p>
         <SellerNav links={[...links]} />
       </aside>
-      <div className="min-w-0 animate-fade-up">{children}</div>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }

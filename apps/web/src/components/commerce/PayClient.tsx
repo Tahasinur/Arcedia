@@ -199,7 +199,7 @@ export function PayClient({
   const done = payment?.status === 'succeeded' && !phase;
 
   return (
-    <div className="mx-auto grid max-w-4xl animate-fade-up gap-6 lg:grid-cols-[1fr_20rem]">
+    <div className="mx-auto grid max-w-4xl gap-6 lg:grid-cols-[1fr_20rem]">
       <PaymentOverlay
         phase={phase}
         onSuccessPrimary={() => router.push(`/account/orders/${orderId}`)}
@@ -208,7 +208,7 @@ export function PayClient({
       />
       <div className="card space-y-5 p-6 sm:p-8">
         <div className="flex items-center justify-between">
-          <h1 className="font-display text-2xl">{t('title', { number })}</h1>
+          <h1 className="text-2xl font-bold">{t('title', { number })}</h1>
           <CreditCard className="h-6 w-6 text-stone-400" />
         </div>
         {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
@@ -340,7 +340,7 @@ export function PayClient({
 
       <aside className="card h-fit space-y-4 p-6 lg:sticky lg:top-24">
         <p className="text-sm text-stone-500">{t('amount')}</p>
-        <p className="font-display text-4xl">{amount}</p>
+        <p className="text-4xl font-bold">{amount}</p>
         <ul className="space-y-3 border-t border-stone-100 pt-4 text-sm text-stone-600">
           <li className="flex gap-2">
             <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600" /> {t('protected')}

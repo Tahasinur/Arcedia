@@ -38,7 +38,7 @@ HTTP_DURATION = Histogram(
 )
 ASSISTANT = Counter("ai_assistant_replies_total", "Assistant replies", ["provider"])
 
-Currency = Literal["COP", "USD"]
+Currency = Literal["BDT", "USD"]
 
 
 class State:
@@ -193,7 +193,7 @@ async def reindex(_: User = Depends(require_role("admin"))):
 @app.get("/ai/search", tags=["search"])
 async def semantic_search(
     q: str = Query(min_length=2, max_length=200),
-    currency: Currency = "COP",
+    currency: Currency = "USD",
     limit: int = Query(12, ge=1, le=48),
     category: str | None = None,
     maxPrice: float | None = Query(None, gt=0),  # noqa: N803 (public query name)
@@ -209,12 +209,12 @@ async def semantic_search(
 
 
 @app.get("/ai/similar/{product_id}", tags=["search"])
-async def similar(product_id: str, currency: Currency = "COP", limit: int = Query(8, ge=1, le=24)):
+async def similar(product_id: str, currency: Currency = "USD", limit: int = Query(8, ge=1, le=24)):
     return {"items": await state.search.similar(product_id, currency, limit)}
 
 
 @app.get("/ai/recommendations", tags=["search"])
-async def recommendations(currency: Currency = "COP", user: User = Depends(current_user)):
+async def recommendations(currency: Currency = "USD", user: User = Depends(current_user)):
     return await state.search.for_user(user, currency)
 
 
@@ -229,8 +229,8 @@ class ChatTurn(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
     history: list[ChatTurn] = Field(default_factory=list, max_length=20)
-    currency: Currency = "COP"
-    locale: Literal["es", "en"] = "es"
+    currency: Currency = "USD"
+    locale: Literal["es", "en"] = "en"
 
 
 _local_counts: dict[str, tuple[int, float]] = {}
@@ -289,9 +289,8 @@ class CopyRequest(BaseModel):
     title: str = Field(min_length=3, max_length=160)
     features: str = Field("", max_length=2000)
     category: str | None = None
-    brand: str | None = Field(None, max_length=60)
     tone: Literal["professional", "friendly", "premium"] = "professional"
-    locale: Literal["es", "en"] = "es"
+    locale: Literal["es", "en"] = "en"
 
 
 @app.post("/ai/copywriter", tags=["seller"])
@@ -300,5 +299,5 @@ async def copywriter(
 ):
     await rate_limit(request, user)
     return await state.copywriter.write(
-        body.title, body.features, body.category, body.brand, body.tone, body.locale
+        body.title, body.features, body.category, body.tone, body.locale
     )

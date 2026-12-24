@@ -7,13 +7,12 @@ import { catalogStock, resetDatabase, STORE_A, STORE_B, token } from './setup-en
 
 const BUYER = '0f3a5c1e-1111-4a1b-8c1d-000000000001';
 const OTHER = '0f3a5c1e-2222-4a1b-8c1d-000000000002';
-const ADDRESS = {
-  fullName: 'Laura Gómez',
-  phone: '3001234567',
-  line1: 'Calle 72 # 10-34',
-  city: 'Bogotá',
-  department: 'Cundinamarca',
-  country: 'CO',
+const DELIVERY = { email: 'maya@example.com' };
+const PRODUCT_IDS: Record<string, string> = {
+  TILES: 'p-tiles',
+  MUSIC: 'p-music',
+  ICONS: 'p-icons',
+  'CUSTOM-HERO': 'p-hero',
 };
 
 describe('Orders service (e2e)', () => {
@@ -32,22 +31,19 @@ describe('Orders service (e2e)', () => {
     ).rows.map((r) => r.type);
 
   const addItem = (sku: string, quantity: number, headers: Record<string, string>) =>
-    http()
-      .post('/cart/items')
-      .set(headers)
-      .send({
-        productId: sku === 'SHIRT-M' ? 'p-shirt' : sku === 'LAMP-1' ? 'p-lamp' : 'p-rice',
-        sku,
-        quantity,
-      });
+    http().post('/cart/items').set(headers).send({
+      productId: PRODUCT_IDS[sku],
+      sku,
+      quantity,
+    });
 
   const placeOrder = async (auth: string) => {
-    await addItem('SHIRT-M', 2, { Authorization: `Bearer ${auth}` }).expect(204);
-    await addItem('LAMP-1', 1, { Authorization: `Bearer ${auth}` }).expect(204);
+    await addItem('TILES', 2, { Authorization: `Bearer ${auth}` }).expect(204);
+    await addItem('MUSIC', 1, { Authorization: `Bearer ${auth}` }).expect(204);
     const res = await http()
       .post('/checkout')
       .set('Authorization', `Bearer ${auth}`)
-      .send({ currency: 'COP', address: ADDRESS })
+      .send({ currency: 'USD', delivery: DELIVERY })
       .expect(201);
     return res.body;
   };
@@ -75,15 +71,15 @@ describe('Orders service (e2e)', () => {
   describe('cart', () => {
     it('keeps a guest cart by anonymous id and prices it in the chosen currency', async () => {
       const guest = { 'x-cart-id': randomUUID() };
-      await addItem('SHIRT-M', 2, guest).expect(204);
-      const cop = await http().get('/cart?currency=COP').set(guest).expect(200);
-      expect(cop.body).toMatchObject({ count: 2, subtotal: 2 * 10_000_000 });
+      await addItem('TILES', 2, guest).expect(204);
+      const bdt = await http().get('/cart?currency=BDT').set(guest).expect(200);
+      expect(bdt.body).toMatchObject({ count: 2, subtotal: 2 * 300_000 });
       const usd = await http().get('/cart?currency=USD').set(guest).expect(200);
       expect(usd.body.subtotal).toBe(5000);
     });
 
     it('rejects quantities above the available stock', async () => {
-      await addItem('LAMP-1', 5, { 'x-cart-id': randomUUID() }).expect(400);
+      await addItem('MUSIC', 5, { 'x-cart-id': randomUUID() }).expect(400);
     });
 
     it('requires a cart id for guests', async () => {
@@ -94,8 +90,8 @@ describe('Orders service (e2e)', () => {
     it('merges the guest cart into the account cart at sign-in', async () => {
       const guestId = randomUUID();
       const user = await token('0f3a5c1e-3333-4a1b-8c1d-000000000003');
-      await addItem('RICE-1', 3, { 'x-cart-id': guestId }).expect(204);
-      await addItem('RICE-1', 1, { Authorization: `Bearer ${user}` }).expect(204);
+      await addItem('ICONS', 3, { 'x-cart-id': guestId }).expect(204);
+      await addItem('ICONS', 1, { Authorization: `Bearer ${user}` }).expect(204);
       const merged = await http()
         .get('/cart')
         .set({ 'x-cart-id': guestId, Authorization: `Bearer ${user}` })
@@ -108,28 +104,28 @@ describe('Orders service (e2e)', () => {
 
     it('updates and removes lines', async () => {
       const guest = { 'x-cart-id': randomUUID() };
-      await addItem('RICE-1', 1, guest).expect(204);
-      await http().patch('/cart/items/RICE-1').set(guest).send({ quantity: 5 }).expect(204);
+      await addItem('ICONS', 1, guest).expect(204);
+      await http().patch('/cart/items/ICONS').set(guest).send({ quantity: 5 }).expect(204);
       expect((await http().get('/cart/count').set(guest)).body.count).toBe(5);
-      await http().delete('/cart/items/RICE-1').set(guest).expect(204);
+      await http().delete('/cart/items/ICONS').set(guest).expect(204);
       expect((await http().get('/cart/count').set(guest)).body.count).toBe(0);
     });
   });
 
   describe('checkout', () => {
     it('requires authentication', async () => {
-      await http().post('/checkout').send({ currency: 'COP', address: ADDRESS }).expect(401);
+      await http().post('/checkout').send({ currency: 'USD', delivery: DELIVERY }).expect(401);
     });
 
-    it('splits the order per store with shipping, IVA and commission', async () => {
+    it('splits the order per creator, with the marketplace fee', async () => {
       const order = await placeOrder(buyer);
       expect(order.status).toBe('pending_payment');
       expect(order.number).toBeGreaterThanOrEqual(5000);
       expect(order.sellerOrders).toHaveLength(2);
-      const shirt = order.sellerOrders.find((s: { storeId: string }) => s.storeId === STORE_A);
-      expect(shirt).toMatchObject({ subtotal: 20_000_000, commission: 1_600_000 });
-      expect(order.total).toBe(order.subtotal + order.shippingTotal);
-      expect(order.taxTotal).toBeGreaterThan(0);
+      const tiles = order.sellerOrders.find((s: { storeId: string }) => s.storeId === STORE_A);
+      expect(tiles).toMatchObject({ subtotal: 5000, total: 5000, commission: 400 });
+      expect(order).toMatchObject({ currency: 'USD', subtotal: 6000, taxTotal: 0, total: 6000 });
+      expect(order.delivery).toEqual(DELIVERY);
       expect(await outboxTypes(order.id)).toEqual(['order.placed']);
       expect(
         (await http().get('/cart/count').set('Authorization', `Bearer ${buyer}`)).body.count,
@@ -137,28 +133,49 @@ describe('Orders service (e2e)', () => {
     });
 
     it('refuses to sell what is no longer in stock', async () => {
-      await addItem('LAMP-1', 3, { Authorization: `Bearer ${buyer}` }).expect(204);
-      catalogStock.set('LAMP-1', 1);
+      await addItem('MUSIC', 3, { Authorization: `Bearer ${buyer}` }).expect(204);
+      catalogStock.set('MUSIC', 1);
       const res = await http()
         .post('/checkout')
         .set('Authorization', `Bearer ${buyer}`)
-        .send({ currency: 'COP', address: ADDRESS })
+        .send({ currency: 'USD', delivery: DELIVERY })
         .expect(409);
       expect(res.body.unavailable[0]).toMatchObject({
-        sku: 'LAMP-1',
+        sku: 'MUSIC',
         reason: 'insufficient_stock',
       });
-      catalogStock.set('LAMP-1', 3);
-      await http().delete('/cart/items/LAMP-1').set('Authorization', `Bearer ${buyer}`).expect(204);
+      catalogStock.set('MUSIC', 3);
+      await http().delete('/cart/items/MUSIC').set('Authorization', `Bearer ${buyer}`).expect(204);
     });
 
-    it('validates the address', async () => {
-      await addItem('RICE-1', 1, { Authorization: `Bearer ${buyer}` }).expect(204);
+    it('asks for a real delivery email', async () => {
+      await addItem('ICONS', 1, { Authorization: `Bearer ${buyer}` }).expect(204);
       await http()
         .post('/checkout')
         .set('Authorization', `Bearer ${buyer}`)
-        .send({ currency: 'COP', address: { ...ADDRESS, phone: 'x' } })
+        .send({ currency: 'USD', delivery: { email: 'not-an-email' } })
         .expect(400);
+      await http()
+        .post('/checkout')
+        .set('Authorization', `Bearer ${buyer}`)
+        .send({ currency: 'USD' })
+        .expect(400);
+      await http().delete('/cart/items/ICONS').set('Authorization', `Bearer ${buyer}`).expect(204);
+    });
+
+    it('sells a commission once per checkout, and only with a brief', async () => {
+      const auth = { Authorization: `Bearer ${buyer}` };
+      await addItem('CUSTOM-HERO', 2, auth).expect(400);
+      await addItem('CUSTOM-HERO', 1, auth).expect(204);
+      const again = await addItem('CUSTOM-HERO', 1, auth).expect(400);
+      expect(again.body.message).toMatch(/once per checkout/);
+      const send = (delivery: object) =>
+        http().post('/checkout').set(auth).send({ currency: 'USD', delivery });
+      await send(DELIVERY).expect(400);
+      await send({ ...DELIVERY, brief: '   too short          ' }).expect(400);
+      const brief = 'A lighthouse keeper with a lantern and a yellow coat.';
+      const { body } = await send({ ...DELIVERY, brief }).expect(201);
+      expect(body.delivery).toEqual({ ...DELIVERY, brief });
     });
   });
 
@@ -185,13 +202,13 @@ describe('Orders service (e2e)', () => {
 
     it('cancels when the stock is rejected, and asks for a refund if it gets paid later', async () => {
       const order = await placeOrder(buyer);
-      expect(await orders.cancel(order.id, 'out_of_stock:LAMP-1')).toBe(true);
+      expect(await orders.cancel(order.id, 'out_of_stock:MUSIC')).toBe(true);
       expect(await orders.cancel(order.id, 'again')).toBe(false);
       await orders.markPaid(order.id);
       const types = await outboxTypes(order.id);
       expect(types.filter((t) => t === 'order.cancelled')).toHaveLength(2);
       const res = await http().get(`/orders/${order.id}`).set('Authorization', `Bearer ${buyer}`);
-      expect(res.body).toMatchObject({ status: 'cancelled', cancelReason: 'out_of_stock:LAMP-1' });
+      expect(res.body).toMatchObject({ status: 'cancelled', cancelReason: 'out_of_stock:MUSIC' });
     });
 
     it('lets buyers cancel only unpaid orders', async () => {
@@ -225,7 +242,7 @@ describe('Orders service (e2e)', () => {
     });
   });
 
-  describe('sellers, shipping and refunds', () => {
+  describe('sellers, delivery and refunds', () => {
     let order: { id: string; sellerOrders: { id: string; storeId: string; total: number }[] };
     let sellerA: string;
 
@@ -246,9 +263,10 @@ describe('Orders service (e2e)', () => {
         .set('Authorization', `Bearer ${sellerA}`)
         .expect(200);
       expect(list.body.every((s: { storeId: string }) => s.storeId === STORE_A)).toBe(true);
+      expect(list.body[0].order.delivery.email).toBe(DELIVERY.email);
     });
 
-    it('lets the seller accept, then follows the shipment until the order completes', async () => {
+    it('lets the seller accept, then follows the delivery until the order completes', async () => {
       const mine = order.sellerOrders.find((s) => s.storeId === STORE_A)!;
       const theirs = order.sellerOrders.find((s) => s.storeId === STORE_B)!;
       await http()
@@ -260,7 +278,7 @@ describe('Orders service (e2e)', () => {
         .set('Authorization', `Bearer ${sellerA}`)
         .expect(404);
 
-      await orders.setSellerStatus(mine.id, 'shipped', null, 'MC123');
+      await orders.setSellerStatus(mine.id, 'shipped', null, 'AR123');
       await orders.setSellerStatus(mine.id, 'delivered', null);
       let res = await http().get(`/orders/${order.id}`).set('Authorization', `Bearer ${buyer}`);
       expect(res.body.status).toBe('paid');
@@ -269,12 +287,12 @@ describe('Orders service (e2e)', () => {
       expect(res.body.status).toBe('completed');
       expect(
         res.body.sellerOrders.find((s: { id: string }) => s.id === mine.id).trackingNumber,
-      ).toBe('MC123');
+      ).toBe('AR123');
     });
 
     it('tracks partial and full refunds', async () => {
       const so = order.sellerOrders[0];
-      await orders.applyRefund(so.id, 1000);
+      await orders.applyRefund(so.id, 100);
       let res = await http().get(`/orders/${order.id}`).set('Authorization', `Bearer ${buyer}`);
       expect(res.body.status).toBe('partially_refunded');
       for (const s of order.sellerOrders) await orders.applyRefund(s.id, s.total);
@@ -287,6 +305,7 @@ describe('Orders service (e2e)', () => {
         .get('/seller/sales')
         .set('Authorization', `Bearer ${sellerA}`)
         .expect(200);
+      expect(sales.body).toMatchObject({ currency: 'USD' });
       expect(sales.body).toHaveProperty('revenue30d');
       await http().get('/admin/orders/stats').set('Authorization', `Bearer ${buyer}`).expect(403);
       const admin = await token('0f3a5c1e-5555-4a1b-8c1d-000000000005', ['buyer', 'admin']);

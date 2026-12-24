@@ -1,12 +1,12 @@
-import Image from 'next/image';
+import { gameName } from '@arcedia/contracts';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
-import { discountPercent } from '@/lib/format';
 import type { ProductSummary } from '@/lib/types';
+import { CoverImage } from './CoverImage';
 import { Price } from './Price';
 import { Rating } from './Rating';
 
-/** Product card (layout, hover lift, discount badge), server-rendered. */
+/** A listing: its cover art, who made it, and what matters for its type. */
 export async function ProductCard({
   product,
   priority = false,
@@ -16,58 +16,58 @@ export async function ProductCard({
 }) {
   const t = await getTranslations('product');
   const locale = await getLocale();
-  const off = discountPercent(product.price, product.compareAt);
-  const href = `/p/${product.slug}`;
+  const { game, deliveryDays } = product.details;
+  const commission = product.listingType === 'commission';
+  const badge = 'absolute left-0 px-2.5 py-1 text-xs font-semibold';
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-stone-200 transition duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:ring-stone-300">
-      <Link href={href} className="relative block aspect-square overflow-hidden bg-stone-100">
+    <article className="group relative flex h-full flex-col">
+      <div className="pixel-corners relative aspect-4/3 bg-stone-200">
         {product.image && (
-          <Image
+          <CoverImage
             src={product.image}
-            alt={product.title}
-            fill
+            alt=""
             sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
             priority={priority}
-            className="object-contain p-6 transition duration-500 ease-out group-hover:scale-110"
           />
         )}
-        <span className="absolute inset-x-3 bottom-3 translate-y-3 rounded-full bg-ink/85 py-2 text-center text-xs font-semibold text-white opacity-0 backdrop-blur transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-          {t('view')}
-        </span>
-        {off > 0 && (
-          <span className="absolute top-3 left-3 rounded-full bg-accent-500 px-2.5 py-1 text-xs font-bold text-white shadow-md transition group-hover:scale-110 group-hover:-rotate-3">
-            {t('off', { percent: off })}
-          </span>
+        {commission && (
+          <span className={`${badge} top-4 bg-teal text-white`}>{t('commission')}</span>
         )}
         {!product.inStock && (
-          <span className="absolute top-3 right-3 rounded-full bg-ink/80 px-2.5 py-1 text-xs font-bold text-white">
-            {t('outOfStock')}
+          <span className={`${badge} bottom-4 bg-ink text-white`}>
+            {t(commission ? 'noSlots' : 'outOfStock')}
           </span>
         )}
-      </Link>
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <p className="truncate text-xs font-medium tracking-wide text-stone-500 uppercase">
-          {product.brand ?? product.store.name}
-        </p>
-        <h3 className="line-clamp-2 font-medium">
-          <Link href={href} className="hover:underline">
+      </div>
+      <div className="flex flex-1 flex-col gap-1 pt-3">
+        <h3 className="line-clamp-2 leading-snug font-semibold">
+          {/* The whole card is the link; the store link below sits on top of it. */}
+          <Link
+            href={`/p/${product.slug}`}
+            className="group-hover:underline after:absolute after:inset-0"
+          >
             {product.title}
           </Link>
         </h3>
+        <Link
+          href={`/s/${product.store.slug}`}
+          className="relative w-fit max-w-full truncate text-sm text-stone-500 hover:text-ink hover:underline"
+        >
+          {product.store.name}
+        </Link>
         <Rating value={product.rating.avg} count={product.rating.count} />
-        <div className="mt-auto pt-2">
+        <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-3 pt-1">
           <Price
             amount={product.price}
             compareAt={product.compareAt}
             currency={product.currency}
             locale={locale}
           />
-          <Link
-            href={`/s/${product.store.slug}`}
-            className="mt-1 block truncate text-xs text-stone-500 hover:text-ink"
-          >
-            {product.store.name}
-          </Link>
+          {(game || deliveryDays) && (
+            <span className="text-sm text-stone-500">
+              {game ? gameName(game) : t('deliveryDays', { count: deliveryDays! })}
+            </span>
+          )}
         </div>
       </div>
     </article>
@@ -75,5 +75,7 @@ export async function ProductCard({
 }
 
 export function ProductGrid({ children }: { children: React.ReactNode }) {
-  return <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{children}</div>;
+  return (
+    <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">{children}</div>
+  );
 }

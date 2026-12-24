@@ -22,7 +22,13 @@ export function CancelOrderButton({ orderId }: { orderId: string }) {
   );
 }
 
-const REASONS = ['not_received', 'damaged', 'not_as_described', 'wrong_item', 'return'] as const;
+const REASONS = [
+  'not_received',
+  'late',
+  'not_as_described',
+  'files_broken',
+  'copied_work',
+] as const;
 
 export function DisputeForm({ sellerOrderId }: { sellerOrderId: string }) {
   const t = useTranslations('orders');

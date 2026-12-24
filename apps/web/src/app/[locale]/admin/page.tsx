@@ -55,7 +55,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/[locale]/a
   const tab = TABS.find((x) => x === requested) ?? 'users';
   const [stats, sales] = await Promise.all([
     api<Stats>('/admin/stats'),
-    api<{ orders: number; gmvCop: number; commissionCop: number }>('/admin/orders/stats').catch(
+    api<{ orders: number; gmv: number; commission: number }>('/admin/orders/stats').catch(
       () => null,
     ),
   ]);
@@ -230,11 +230,11 @@ export default async function AdminPage({ searchParams }: PageProps<'/[locale]/a
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           <div className="card p-5">
             <p className="text-sm text-stone-500">{t('gmv')}</p>
-            <p className="mt-1 text-2xl font-bold">{money(sales.gmvCop, 'COP', locale)}</p>
+            <p className="mt-1 text-2xl font-bold">{money(sales.gmv, 'USD', locale)}</p>
           </div>
           <div className="card p-5">
             <p className="text-sm text-stone-500">{t('commission')}</p>
-            <p className="mt-1 text-2xl font-bold">{money(sales.commissionCop, 'COP', locale)}</p>
+            <p className="mt-1 text-2xl font-bold">{money(sales.commission, 'USD', locale)}</p>
           </div>
           <div className="card p-5">
             <p className="text-sm text-stone-500">{t('orders')}</p>
@@ -247,7 +247,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/[locale]/a
           <Link
             key={x}
             href={`/admin?tab=${x}`}
-            className={`rounded-full px-4 py-2 text-sm font-medium ${x === tab ? 'bg-ink text-white' : 'bg-white ring-1 ring-stone-200'}`}
+            className={`rounded-lg px-4 py-2 text-sm font-medium ${x === tab ? 'bg-ink text-white' : 'bg-white ring-1 ring-stone-200'}`}
           >
             {t(x)}
           </Link>

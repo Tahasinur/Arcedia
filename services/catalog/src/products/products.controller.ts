@@ -27,7 +27,7 @@ class ModerateDto {
   status: 'active' | 'blocked';
 }
 
-const cur = (value?: string): Currency => (value === 'USD' ? 'USD' : 'COP');
+const cur = (value?: string): Currency => (value === 'BDT' ? 'BDT' : 'USD');
 
 @ApiTags('catalog')
 @Controller()

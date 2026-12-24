@@ -120,7 +120,7 @@ export class OrdersService {
           buyerName: orders.buyerName,
           currency: orders.currency,
           createdAt: orders.createdAt,
-          city: sql<string>`${orders.shippingAddress}->>'city'`,
+          delivery: orders.delivery,
         },
       })
       .from(sellerOrders)
@@ -157,7 +157,7 @@ export class OrdersService {
     const byDay = await this.db
       .select({
         day: sql<string>`to_char(date_trunc('day', ${orders.createdAt}), 'YYYY-MM-DD')`,
-        revenueCop: sql<number>`sum(CASE WHEN ${orders.currency} = 'COP' THEN ${sellerOrders.subtotal} ELSE round(${sellerOrders.subtotal} * ${orders.fxRate}) END)::bigint`,
+        revenue: sql<number>`sum(CASE WHEN ${orders.currency} = 'USD' THEN ${sellerOrders.subtotal} ELSE round(${sellerOrders.subtotal} / ${orders.fxRate}) END)::bigint`,
         orders: sql<number>`count(*)::int`,
       })
       .from(sellerOrders)
@@ -181,11 +181,11 @@ export class OrdersService {
         ),
       );
     return {
-      currency: 'COP',
-      days: byDay.map((d) => ({ ...d, revenueCop: Number(d.revenueCop) })),
-      revenue30d: byDay.reduce((n, d) => n + Number(d.revenueCop), 0),
+      currency: 'USD',
+      days: byDay.map((d) => ({ ...d, revenue: Number(d.revenue) })),
+      revenue30d: byDay.reduce((n, d) => n + Number(d.revenue), 0),
       orders30d: byDay.reduce((n, d) => n + d.orders, 0),
-      toShip: pending.n,
+      toDeliver: pending.n,
     };
   }
 
@@ -203,18 +203,18 @@ export class OrdersService {
       .select({
         orders: sql<number>`count(*)::int`,
         paid: sql<number>`count(*) FILTER (WHERE ${orders.status} IN ('paid','completed','partially_refunded'))::int`,
-        gmvCop: sql<number>`coalesce(sum(CASE WHEN ${orders.status} IN ('paid','completed','partially_refunded') THEN (CASE WHEN ${orders.currency}='COP' THEN ${orders.total} ELSE round(${orders.total} * ${orders.fxRate}) END) END), 0)::bigint`,
+        gmv: sql<number>`coalesce(sum(CASE WHEN ${orders.status} IN ('paid','completed','partially_refunded') THEN (CASE WHEN ${orders.currency} = 'USD' THEN ${orders.total} ELSE round(${orders.total} / ${orders.fxRate}) END) END), 0)::bigint`,
         cancelled: sql<number>`count(*) FILTER (WHERE ${orders.status} = 'cancelled')::int`,
       })
       .from(orders);
     const [fees] = await this.db
       .select({
-        commissionCop: sql<number>`coalesce(sum(CASE WHEN ${orders.currency}='COP' THEN ${sellerOrders.commission} ELSE round(${sellerOrders.commission} * ${orders.fxRate}) END), 0)::bigint`,
+        commission: sql<number>`coalesce(sum(CASE WHEN ${orders.currency} = 'USD' THEN ${sellerOrders.commission} ELSE round(${sellerOrders.commission} / ${orders.fxRate}) END), 0)::bigint`,
       })
       .from(sellerOrders)
       .innerJoin(orders, eq(orders.id, sellerOrders.orderId))
       .where(inArray(sellerOrders.status, ['paid', 'processing', 'shipped', 'delivered']));
-    return { ...row, gmvCop: Number(row.gmvCop), commissionCop: Number(fees.commissionCop) };
+    return { ...row, currency: 'USD', gmv: Number(row.gmv), commission: Number(fees.commission) };
   }
 
   /** What payments needs to charge and split an order. */
@@ -230,7 +230,6 @@ export class OrdersService {
       fxRate: order.fxRate,
       total: order.total,
       paymentDeadline: order.paymentDeadline,
-      shippingAddress: order.shippingAddress,
       sellers: order.sellerOrders.map((s) => ({
         sellerOrderId: s.id,
         storeId: s.storeId,

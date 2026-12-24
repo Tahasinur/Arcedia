@@ -50,7 +50,7 @@ export default async function SellerProducts() {
                     <img
                       src={p.image}
                       alt=""
-                      className="h-10 w-10 rounded-lg bg-stone-100 object-contain"
+                      className="h-10 w-14 rounded bg-stone-100 object-cover"
                     />
                   )}
                   <span className="line-clamp-1">{p.title}</span>

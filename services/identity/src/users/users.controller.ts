@@ -50,9 +50,9 @@ class UpdateProfileDto {
   @IsIn(['es', 'en'])
   locale?: string;
 
-  @ApiPropertyOptional({ enum: ['COP', 'USD'] })
+  @ApiPropertyOptional({ enum: ['BDT', 'USD'] })
   @IsOptional()
-  @IsIn(['COP', 'USD'])
+  @IsIn(['BDT', 'USD'])
   currency?: string;
 
   /** A photo uploaded to our Cloudinary (or the Google one); null removes it. */

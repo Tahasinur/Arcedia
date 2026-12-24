@@ -66,3 +66,16 @@ Opus 5.6).
 
    Result: checked publishers' terms and reported cases for accounts, items, mods and save files,
    and compared the options. No code changed.
+
+10. > Mods and commissions / I update the design, then build Phase 1 for creators' own work
+
+    (an option offered by the assistant and picked by the team)
+
+    Result: rewrote the architecture and plan for creators' own work, then built Phase 1: ready-made
+    assets and commissions, an approved-games list for mods, new demo creators and covers, checkout
+    with a brief, and a new look. SafeTrade itself is not built yet.
+
+11. > The currency instead of pesos, keep it only USD & BDT
+
+    Result: prices, checkout, payouts, the AI assistant and the tests use only US dollars and
+    Bangladeshi taka. Dollars are the default, with a switch in the header.

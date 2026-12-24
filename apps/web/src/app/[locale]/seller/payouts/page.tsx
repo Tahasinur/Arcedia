@@ -1,4 +1,5 @@
 import { getLocale, getTranslations } from 'next-intl/server';
+import type { Currency } from '@arcedia/contracts';
 import { ConnectPayouts } from '@/components/seller/SellerOrderActions';
 import { api } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
@@ -6,14 +7,14 @@ import { dateTime, money } from '@/lib/format';
 interface Payouts {
   provider: string;
   payoutsEnabled: boolean;
-  totals: { held: number; released: number; commission: number };
+  totals: { currency: Currency; held: number; released: number; commission: number }[];
   transfers: {
     id: string;
     storeName: string;
     gross: number;
     commission: number;
     amount: number;
-    currency: 'COP' | 'USD';
+    currency: Currency;
     status: string;
     createdAt: string;
     orderId: string;
@@ -24,30 +25,27 @@ export default async function SellerPayouts() {
   const t = await getTranslations('seller');
   const locale = await getLocale();
   const data = await api<Payouts>('/seller/payouts');
-  const cop = (n: number) => money(n, 'COP', locale);
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl">{t('payouts')}</h1>
         {data.payoutsEnabled ? (
           <span className="rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-700">
-            {t('payoutsOn')} · {data.provider}
+            {t('payoutsOn')}
           </span>
         ) : (
           <ConnectPayouts />
         )}
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        {(
-          [
-            ['held', data.totals.held],
-            ['released', data.totals.released],
-            ['commission', data.totals.commission],
-          ] as const
-        ).map(([k, v]) => (
+        {(['held', 'released', 'commission'] as const).map((k) => (
           <div key={k} className="card p-5">
             <p className="text-sm text-stone-500">{t(k)}</p>
-            <p className="mt-1 text-2xl font-bold">{cop(v)}</p>
+            {data.totals.map((total) => (
+              <p key={total.currency} className="mt-1 text-2xl font-bold">
+                {money(total[k], total.currency, locale)}
+              </p>
+            ))}
           </div>
         ))}
       </div>

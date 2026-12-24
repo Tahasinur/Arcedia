@@ -22,7 +22,7 @@ export async function Tracking({ tracking }: { tracking: TrackingView }) {
           </li>
         ))}
       </ol>
-      <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
         <div>
           <dt className="text-stone-500">{t('carrier')}</dt>
           <dd>{tracking.carrier}</dd>
@@ -30,10 +30,6 @@ export async function Tracking({ tracking }: { tracking: TrackingView }) {
         <div>
           <dt className="text-stone-500">{t('from')}</dt>
           <dd>{tracking.origin}</dd>
-        </div>
-        <div>
-          <dt className="text-stone-500">{t('to')}</dt>
-          <dd>{tracking.destinationCity}</dd>
         </div>
         <div>
           <dt className="text-stone-500">{t('estimated')}</dt>
@@ -45,11 +41,12 @@ export async function Tracking({ tracking }: { tracking: TrackingView }) {
       <ul className="space-y-1 border-l-2 border-stone-200 pl-4 text-sm">
         {[...tracking.events].reverse().map((e) => (
           <li key={`${e.status}-${e.at}`}>
-            <span className="font-medium">{t(`steps.${e.status}` as 'steps.delivered')}</span> ·{' '}
-            {e.location} <span className="text-stone-500">· {dateTime(e.at, locale)}</span>
+            <span className="font-medium">{t(`steps.${e.status}` as 'steps.delivered')}</span>{' '}
+            <span className="text-stone-500">{dateTime(e.at, locale)}</span>
           </li>
         ))}
       </ul>
+      <p className="text-sm text-stone-500">{t('simulated')}</p>
     </div>
   );
 }

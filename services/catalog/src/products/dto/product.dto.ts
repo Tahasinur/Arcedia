@@ -3,24 +3,42 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
+  Equals,
   IsArray,
   IsIn,
   IsInt,
   IsObject,
   IsOptional,
   IsString,
-  IsUrl,
   Length,
+  Matches,
   Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
-import { CURRENCIES, type Currency } from '@arcedia/contracts';
+import {
+  AI_USES,
+  APPROVED_GAMES,
+  CURRENCIES,
+  ENGINES,
+  LICENSES,
+  LISTING_TYPES,
+  type AiUse,
+  type Currency,
+  type Engine,
+  type License,
+  type ListingDetails,
+  type ListingType,
+} from '@arcedia/contracts';
 import { CATEGORIES } from '@arcedia/demo-data';
 
+/** A web address, or one of the covers served by the web app. */
+const IMAGE = /^(https:\/\/[^\s"'<>]+|\/listings\/[a-z0-9-]+\.webp)$/;
+
 export class PriceDto {
-  @ApiProperty({ example: 199900, description: 'Minor units (cents), tax included' })
+  @ApiProperty({ example: 1900, description: 'Minor units (cents)' })
   @IsInt()
   @Min(100)
   amount: number;
@@ -61,8 +79,48 @@ export class VariantDto {
   stock: number;
 }
 
+export class DetailsDto implements ListingDetails {
+  @ApiProperty({ enum: LICENSES })
+  @IsIn(LICENSES)
+  license: License;
+
+  @ApiProperty({ enum: ENGINES, isArray: true })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(ENGINES.length)
+  @ArrayUnique()
+  @IsIn(ENGINES, { each: true })
+  engines: Engine[];
+
+  @ApiProperty({ example: ['PNG', 'WAV'], description: 'File formats the buyer receives' })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(8)
+  @Matches(/^[A-Za-z0-9]{1,14}$/, { each: true })
+  formats: string[];
+
+  @ApiProperty({ enum: AI_USES })
+  @IsIn(AI_USES)
+  aiUse: AiUse;
+
+  @ApiPropertyOptional({ enum: APPROVED_GAMES.map((g) => g.slug), description: 'Mods only' })
+  @IsOptional()
+  @IsString()
+  game: string | null = null;
+
+  @ApiPropertyOptional({ description: 'Commissions only' })
+  @IsOptional()
+  @IsInt()
+  deliveryDays: number | null = null;
+
+  @ApiPropertyOptional({ description: 'Rounds of changes in the price, commissions only' })
+  @IsOptional()
+  @IsInt()
+  revisions: number | null = null;
+}
+
 export class CreateProductDto {
-  @ApiProperty({ example: 'Café de origen Sierra Nevada 500 g' })
+  @ApiProperty({ example: 'Mossy Ruins Tileset' })
   @IsString()
   @Length(3, 140)
   title: string;
@@ -72,11 +130,18 @@ export class CreateProductDto {
   @MaxLength(5000)
   description: string;
 
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(60)
-  brand?: string;
+  @ApiProperty({ enum: LISTING_TYPES })
+  @IsIn(LISTING_TYPES)
+  listingType: ListingType;
+
+  @ApiProperty({ type: DetailsDto })
+  @ValidateNested()
+  @Type(() => DetailsDto)
+  details: DetailsDto;
+
+  @ApiProperty({ description: 'The seller states that they made this work and may sell it' })
+  @Equals(true, { message: 'Confirm that you made this work and have the right to sell it' })
+  ownWork: boolean;
 
   @ApiProperty({ enum: CATEGORIES.map((c) => c.slug) })
   @IsIn(CATEGORIES.map((c) => c.slug))
@@ -98,7 +163,7 @@ export class CreateProductDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(8)
-  @IsUrl({}, { each: true })
+  @Matches(IMAGE, { each: true, message: 'Images must be https addresses' })
   images: string[];
 
   @ApiProperty({ type: PriceDto })
@@ -125,12 +190,6 @@ export class CreateProductDto {
   @ArrayMaxSize(100)
   variants: VariantDto[];
 
-  @ApiPropertyOptional({ example: 500 })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  weightGrams?: number;
-
   @ApiPropertyOptional({ enum: ['draft', 'active'] })
   @IsOptional()
   @IsIn(['draft', 'active'])
@@ -140,7 +199,13 @@ export class CreateProductDto {
 export class UpdateProductDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(3, 140) title?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(5000) description?: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(60) brand?: string;
+
+  @ApiPropertyOptional({ type: DetailsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => DetailsDto)
+  details?: DetailsDto;
+
   @ApiPropertyOptional() @IsOptional() @IsIn(CATEGORIES.map((c) => c.slug)) category?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() subcategory?: string;
 
@@ -154,7 +219,7 @@ export class UpdateProductDto {
   @IsOptional()
   @IsArray()
   @ArrayMinSize(1)
-  @IsUrl({}, { each: true })
+  @Matches(IMAGE, { each: true, message: 'Images must be https addresses' })
   images?: string[];
 
   @ApiPropertyOptional({ type: PriceDto })
@@ -181,8 +246,6 @@ export class UpdateProductDto {
   @Type(() => VariantDto)
   @ArrayMinSize(1)
   variants?: VariantDto[];
-
-  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) weightGrams?: number;
 
   @ApiPropertyOptional({ enum: ['draft', 'active', 'archived'] })
   @IsOptional()

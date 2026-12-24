@@ -134,7 +134,7 @@ describe('Payments service (e2e)', () => {
       .get('/seller/payouts')
       .set('Authorization', `Bearer ${seller}`)
       .expect(200);
-    expect(payouts.body.totals).toMatchObject({ released: 18_400_000, held: 0 });
+    expect(payouts.body.totals).toMatchObject([{ currency: 'BDT', released: 18_400_000, held: 0 }]);
   });
 
   it('refunds a resolved dispute once and takes it from the held share', async () => {
@@ -144,12 +144,12 @@ describe('Payments service (e2e)', () => {
       sellerOrderId: SELLER_ORDER_B,
       resolution: 'partial_refund' as const,
       refundAmount: 2_000_000,
-      currency: 'COP' as const,
+      currency: 'BDT' as const,
     };
     await service.onDisputeResolved(dispute);
     await service.onDisputeResolved(dispute);
     expect(await events('refund.succeeded')).toEqual([
-      { orderId: ORDER_ID, sellerOrderId: SELLER_ORDER_B, amount: 2_000_000, currency: 'COP' },
+      { orderId: ORDER_ID, sellerOrderId: SELLER_ORDER_B, amount: 2_000_000, currency: 'BDT' },
     ]);
     const { rows } = await db.query(`SELECT amount FROM transfers WHERE seller_order_id = $1`, [
       SELLER_ORDER_B,
@@ -168,7 +168,7 @@ describe('Payments service (e2e)', () => {
       sellerOrderId: SELLER_ORDER_A,
       resolution: 'rejected',
       refundAmount: 0,
-      currency: 'COP',
+      currency: 'BDT',
     });
     expect(await events('refund.succeeded')).toHaveLength(1);
   });

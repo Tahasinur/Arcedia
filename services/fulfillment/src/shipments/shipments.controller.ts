@@ -1,15 +1,11 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { ApiBearerAuth, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { IsUUID } from 'class-validator';
 import { CurrentUser, Public, Roles, type AuthUser } from '@arcedia/service-kit';
 import { ShipmentsService } from './shipments.service.js';
 
 class CreateShipmentDto {
   @ApiProperty() @IsUUID() sellerOrderId: string;
-  @ApiPropertyOptional({ enum: ['standard', 'express'] })
-  @IsOptional()
-  @IsIn(['standard', 'express'])
-  service?: 'standard' | 'express';
 }
 
 @ApiTags('shipments')
@@ -41,6 +37,6 @@ export class ShipmentsController {
   @Roles('seller')
   @Post('seller/shipments')
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateShipmentDto) {
-    return this.shipments.create(user, dto.sellerOrderId, dto.service);
+    return this.shipments.create(user, dto.sellerOrderId);
   }
 }

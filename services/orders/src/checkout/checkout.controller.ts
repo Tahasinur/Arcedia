@@ -1,7 +1,7 @@
 import { Body, Controller, Headers, HttpCode, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, type AuthUser } from '@arcedia/service-kit';
-import { CheckoutDto } from './checkout.dto.js';
+import { CheckoutDto, CheckoutQuoteDto } from './checkout.dto.js';
 import { CheckoutService } from './checkout.service.js';
 
 @ApiTags('checkout')
@@ -12,13 +12,13 @@ export class CheckoutController {
 
   @Post('quote')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Cart totals with shipping per store for an address' })
+  @ApiOperation({ summary: 'Cart totals per creator' })
   quote(
     @CurrentUser() user: AuthUser,
-    @Body() dto: CheckoutDto,
+    @Body() dto: CheckoutQuoteDto,
     @Headers('x-cart-id') cartId?: string,
   ) {
-    return this.checkout.quote(user, dto.currency, dto.address, cartId);
+    return this.checkout.quote(user, dto.currency, cartId);
   }
 
   @Post()
@@ -28,6 +28,6 @@ export class CheckoutController {
     @Body() dto: CheckoutDto,
     @Headers('x-cart-id') cartId?: string,
   ) {
-    return this.checkout.place(user, dto.currency, dto.address, cartId);
+    return this.checkout.place(user, dto.currency, dto.delivery, cartId);
   }
 }

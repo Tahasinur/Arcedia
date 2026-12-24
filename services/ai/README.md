@@ -18,13 +18,13 @@ MongoDB Atlas Vector Search, recommendations and a copywriter for sellers.
   the model. The web app renders the returned products as cards under the answer.
 - **Always works**: without `GEMINI_API_KEY`, or when Gemini fails (quota, network), a
   rule-based assistant answers the same intents with the same tools: budget parsing
-  ("audífonos por menos de 200 mil", "un portátil hasta 3 millones"), order status for
-  signed-in users and shipment tracking.
+  ("boss music under $30", "icons below 1,500 taka"), order status for
+  signed-in users and delivery tracking.
 - **Semantic search** over product vectors with `$vectorSearch` (HNSW) and pre-filters on
   category, store and price. On plain MongoDB, or while the index is building, it falls back to
   exact cosine similarity in memory.
 - **Two embedders**: `gemini-embedding-001` (768 dimensions) with a key; otherwise a
-  deterministic hashed bag of words and trigrams with a Spanish→English shopping lexicon, so
+  deterministic hashed bag of words and trigrams with a Spanish→English lexicon, so
   Spanish queries find the English catalog. Each embedder writes to its own collection, so
   vectors from different models never mix.
 - **Incremental indexing**: on boot, catalog's export is compared by content hash and only

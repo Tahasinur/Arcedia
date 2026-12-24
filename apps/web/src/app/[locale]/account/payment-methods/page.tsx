@@ -16,7 +16,7 @@ export default async function PaymentMethodsPage() {
   const methods = await api<SavedMethod[]>('/payments/methods');
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-10">
-      <div className="animate-fade-up">
+      <div>
         <Link href="/account" className="text-sm text-stone-500 hover:text-ink">
           ← {t('back')}
         </Link>

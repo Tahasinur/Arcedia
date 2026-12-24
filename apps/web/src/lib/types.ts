@@ -1,4 +1,4 @@
-import type { Currency, Role } from '@arcedia/contracts';
+import type { Currency, Delivery, ListingDetails, ListingType, Role } from '@arcedia/contracts';
 
 export type Localized = { en: string; es: string };
 
@@ -6,7 +6,8 @@ export interface ProductSummary {
   id: string;
   slug: string;
   title: string;
-  brand: string | null;
+  listingType: ListingType;
+  details: ListingDetails;
   category: string;
   image: string | null;
   price: number;
@@ -30,14 +31,6 @@ export interface ProductDetail extends ProductSummary {
   images: string[];
   options: { name: string; values: string[] }[];
   variants: Variant[];
-  specs: {
-    weightGrams?: number;
-    dimensionsCm?: { width: number; height: number; depth: number };
-    warranty?: string;
-    shipping?: string;
-    returnPolicy?: string;
-  };
-  taxRate: number;
   salesCount: number;
   store: ProductSummary['store'] & { city?: string; logoUrl?: string | null; accentColor?: string };
 }
@@ -50,6 +43,11 @@ export interface Category {
   subcategories: { slug: string; name: Localized; count: number }[];
 }
 
+export interface Facet {
+  slug: string;
+  count: number;
+}
+
 export interface SearchResult {
   items: ProductSummary[];
   total: number;
@@ -57,8 +55,11 @@ export interface SearchResult {
   pages: number;
   currency: Currency;
   facets: {
-    brands: { name: string; count: number }[];
-    categories: { slug: string; count: number }[];
+    categories: Facet[];
+    types: Facet[];
+    engines: Facet[];
+    games: Facet[];
+    licenses: Facet[];
     price: { min: number; max: number } | null;
   };
 }
@@ -93,7 +94,7 @@ export interface HomeData {
   bestSellers: ProductSummary[];
   deals: ProductSummary[];
   newArrivals: ProductSummary[];
-  topRated: ProductSummary[];
+  commissions: ProductSummary[];
   stores: StoreSummary[];
 }
 
@@ -103,6 +104,7 @@ export interface CartLine {
   title: string;
   image: string | null;
   options: Record<string, string>;
+  listingType: ListingType;
   quantity: number;
   unitPrice: number;
   total: number;
@@ -115,35 +117,16 @@ export interface CartStore {
   storeName: string;
   lines: CartLine[];
   subtotal: number;
-  tax: number;
-  shipping?: number;
-  etaDays?: number;
-  carrier?: string;
-  total?: number;
 }
 
 export interface CartView {
-  currency: 'COP' | 'USD';
+  currency: 'BDT' | 'USD';
   stores: CartStore[];
   unavailable: { productId: string; sku: string; reason: string }[];
+  needsBrief: boolean;
   subtotal: number;
-  tax: number;
   count: number;
-  shippingTotal?: number;
   total?: number;
-}
-
-export interface Address {
-  id: string;
-  label: string;
-  fullName: string;
-  phone: string;
-  line1: string;
-  line2: string | null;
-  city: string;
-  department: string;
-  country: string;
-  isDefault: boolean;
 }
 
 export interface OrderLineView {
@@ -164,8 +147,6 @@ export interface SellerOrderView {
   storeName: string;
   status: string;
   subtotal: number;
-  shipping: number;
-  tax: number;
   total: number;
   commission: number;
   refunded: number;
@@ -177,13 +158,11 @@ export interface OrderView {
   id: string;
   number: number;
   status: string;
-  currency: 'COP' | 'USD';
+  currency: 'BDT' | 'USD';
   subtotal: number;
-  shippingTotal: number;
-  taxTotal: number;
   total: number;
   cancelReason: string | null;
-  shippingAddress: Omit<Address, 'id' | 'label' | 'isDefault'>;
+  delivery: Delivery;
   createdAt: string;
   paymentDeadline: string;
   sellerOrders: SellerOrderView[];
@@ -199,10 +178,8 @@ export interface OrderView {
 export interface TrackingView {
   trackingNumber: string;
   carrier: string;
-  service: string;
   status: string;
   origin: string;
-  destinationCity: string;
   estimatedDelivery: string;
   deliveredAt: string | null;
   events: { status: string; location: string; at: string }[];
@@ -217,7 +194,7 @@ export interface DisputeView {
   description: string;
   requestedAmount: number;
   maxAmount: number;
-  currency: 'COP' | 'USD';
+  currency: 'BDT' | 'USD';
   status: 'open' | 'seller_rejected' | 'escalated' | 'resolved';
   resolution: 'refund' | 'partial_refund' | 'rejected' | null;
   refundAmount: number | null;

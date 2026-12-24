@@ -26,15 +26,7 @@ export class SeedService implements OnApplicationBootstrap {
   async seed() {
     const [{ n }] = await this.db.select({ n: sql<number>`count(*)::int` }).from(sellerOrders);
     if (n > 0) return;
-    const city = new Map(STORES.map((s) => [s.id, s.city]));
-    const destination = {
-      fullName: '',
-      phone: '3001234567',
-      line1: 'Calle 93 # 13-24',
-      city: 'Bogotá',
-      department: 'Cundinamarca',
-      country: 'CO',
-    };
+    const names = new Map(STORES.map((s) => [s.id, s.name]));
     const client = await this.pool.connect();
     const disputable: {
       sellerOrderId: string;
@@ -60,16 +52,16 @@ export class SeedService implements OnApplicationBootstrap {
               : ['label_created', 'in_transit'];
           const { rows } = await client.query<{ id: string }>(
             `INSERT INTO shipments (seller_order_id, order_id, store_id, buyer_id, carrier, tracking_number, status, origin, destination, estimated_delivery, delivered_at, created_at)
-             VALUES ($1,$2,$3,$4,'Arcedia Envíos',$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+             VALUES ($1,$2,$3,$4,'Arcedia digital delivery',$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
             [
               sellerOrderId,
               o.id,
               storeId,
               o.buyerId,
-              `MC${o.number}${i}${storeId.slice(0, 3).toUpperCase()}`,
+              `AR${o.number}${i}${storeId.slice(0, 3).toUpperCase()}`,
               steps.at(-1),
-              city.get(storeId) ?? 'Bogotá',
-              JSON.stringify({ ...destination, fullName: o.buyerName }),
+              names.get(storeId) ?? 'Creator',
+              JSON.stringify({ email: o.buyerEmail }),
               new Date(created + 96 * HOUR),
               o.status === 'delivered' ? new Date(created + 72 * HOUR) : null,
               new Date(created + 2 * HOUR),
@@ -81,11 +73,7 @@ export class SeedService implements OnApplicationBootstrap {
               [
                 rows[0].id,
                 status,
-                k === 0
-                  ? (city.get(storeId) ?? 'Bogotá')
-                  : k === 1
-                    ? 'Centro de distribución Bogotá'
-                    : 'Bogotá',
+                k === 0 ? (names.get(storeId) ?? 'Creator') : 'Arcedia digital delivery',
                 new Date(created + (2 + k * 20) * HOUR),
               ],
             );
@@ -98,21 +86,21 @@ export class SeedService implements OnApplicationBootstrap {
       const cases = [
         {
           ...disputable.at(-1)!,
-          reason: 'damaged',
+          reason: 'files_broken',
           status: 'open',
-          text: 'El producto llegó con la caja rota y un golpe en la esquina.',
+          text: 'Two of the files will not open. I tried on two computers.',
         },
         {
           ...disputable.at(-2)!,
           reason: 'not_as_described',
           status: 'escalated',
-          text: 'The colour is different from the photos.',
+          text: 'The style is quite different from the preview pictures.',
         },
       ];
       for (const c of cases) {
         const { rows } = await client.query<{ id: string }>(
           `INSERT INTO disputes (order_id, seller_order_id, store_id, buyer_id, reason, description, requested_amount, max_amount, currency, status, seller_deadline)
-           VALUES ($1,$2,$3,$4,$5,$6,5000000,20000000,'COP',$7, now() + interval '48 hours') RETURNING id`,
+           VALUES ($1,$2,$3,$4,$5,$6,500,900,'USD',$7, now() + interval '48 hours') RETURNING id`,
           [c.orderId, c.sellerOrderId, c.storeId, c.buyerId, c.reason, c.text, c.status],
         );
         await client.query(
@@ -127,6 +115,6 @@ export class SeedService implements OnApplicationBootstrap {
     } finally {
       client.release();
     }
-    this.logger.log('demo shipments and disputes loaded');
+    this.logger.log('demo deliveries and disputes loaded');
   }
 }

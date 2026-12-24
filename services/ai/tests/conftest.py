@@ -25,83 +25,87 @@ from app import auth, clients  # noqa: E402
 
 PRIVATE_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
-STORE = "store-casa"
+STORE = "store-pixel"
 PRODUCTS = [
     {
-        "id": "p-phone",
-        "slug": "iphone-x",
-        "title": "iPhone X",
-        "description": "Apple smartphone with OLED display and dual camera.",
-        "brand": "Apple",
-        "category": "electronics",
-        "subcategory": "smartphones",
-        "tags": ["smartphones", "apple"],
-        "storeId": "store-tech",
-        "storeName": "TecnoNova",
-        "priceUsd": 89999,
+        "id": "p-boss",
+        "slug": "boss-battle-loops",
+        "title": "Boss Battle Loops",
+        "description": "Eight looping battle tracks with drums and brass.",
+        "listingType": "asset",
+        "details": {"license": "commercial", "engines": ["any"], "formats": ["WAV"]},
+        "category": "audio",
+        "subcategory": "music",
+        "tags": ["music", "battle", "loops"],
+        "storeId": "store-music",
+        "storeName": "Chiptune Harbor",
+        "priceUsd": 8900,
         "ratingAvg": 4.5,
         "salesCount": 10,
         "status": "active",
     },
     {
-        "id": "p-earbuds",
-        "slug": "beats-flex",
-        "title": "Beats Flex Wireless Earphones",
-        "description": "Wireless earphones with magnetic earbuds and all-day battery.",
-        "brand": "Beats",
-        "category": "electronics",
-        "subcategory": "mobile-accessories",
-        "tags": ["audio", "wireless"],
-        "storeId": "store-tech",
-        "storeName": "TecnoNova",
-        "priceUsd": 4999,
+        "id": "p-chimes",
+        "slug": "menu-chimes",
+        "title": "Menu Chimes",
+        "description": "Forty short interface sound effects for buttons and menus.",
+        "listingType": "asset",
+        "details": {"license": "commercial", "engines": ["any"], "formats": ["WAV"]},
+        "category": "audio",
+        "subcategory": "sound-effects",
+        "tags": ["sound", "chimes"],
+        "storeId": "store-music",
+        "storeName": "Chiptune Harbor",
+        "priceUsd": 1200,
         "ratingAvg": 4.8,
         "salesCount": 30,
         "status": "active",
     },
     {
-        "id": "p-sofa",
-        "slug": "knoll-sofa",
-        "title": "Knoll Saarinen Sofa",
-        "description": "Three-seat sofa upholstered in wool for the living room.",
-        "brand": "Knoll",
-        "category": "home",
-        "subcategory": "furniture",
-        "tags": ["furniture", "living room"],
-        "storeId": STORE,
-        "storeName": "Casa Viva",
-        "priceUsd": 149900,
+        "id": "p-forest",
+        "slug": "forest-tiles",
+        "title": "Forest Path Tileset",
+        "description": "Trees, rocks and paths for top-down adventures.",
+        "listingType": "asset",
+        "details": {"license": "commercial", "engines": ["godot"], "formats": ["PNG"]},
+        "category": "art-2d",
+        "subcategory": "tilesets",
+        "tags": ["forest", "tiles"],
+        "storeId": "store-pixel",
+        "storeName": "Pixel Foundry",
+        "priceUsd": 2400,
         "ratingAvg": 4.2,
         "salesCount": 2,
         "status": "active",
     },
     {
-        "id": "p-perfume",
-        "slug": "dior-jadore",
-        "title": "Dior J'adore",
-        "description": "Floral eau de parfum for women.",
-        "brand": "Dior",
-        "category": "beauty",
-        "subcategory": "fragrances",
-        "tags": ["fragrances", "perfume"],
-        "storeId": "store-beauty",
-        "storeName": "Belleza Pura",
+        "id": "p-hero",
+        "slug": "custom-hero",
+        "title": "Custom Hero Portrait",
+        "description": "A painted portrait of your main character, made to order.",
+        "listingType": "commission",
+        "details": {"license": "commercial", "engines": ["any"], "formats": ["PNG"]},
+        "category": "characters",
+        "subcategory": "portraits",
+        "tags": ["portrait", "custom"],
+        "storeId": "store-pixel",
+        "storeName": "Pixel Foundry",
         "priceUsd": 7999,
         "ratingAvg": 4.9,
         "salesCount": 12,
         "status": "active",
     },
 ]
-RATE = 4000  # 1 USD = 4000 COP in the fake catalog
+RATE = 120  # 1 USD = 120 BDT in the fake catalog
 
 
 def summary(p: dict, currency: str) -> dict:
-    price = p["priceUsd"] * (RATE if currency == "COP" else 1)
+    price = p["priceUsd"] * (RATE if currency == "BDT" else 1)
     return {
         "id": p["id"],
         "slug": p["slug"],
         "title": p["title"],
-        "brand": p["brand"],
+        "listingType": p["listingType"],
         "category": p["category"],
         "image": None,
         "price": price,
@@ -139,12 +143,12 @@ class FakeServices:
             rows = [summary(by_id[i], body["currency"]) for i in body["ids"] if i in by_id]
             return httpx.Response(200, json=rows)
         if path == "/currency/rates":
-            return httpx.Response(200, json={"base": "USD", "rates": {"USD": 1, "COP": RATE}})
+            return httpx.Response(200, json={"base": "USD", "rates": {"USD": 1, "BDT": RATE}})
         if path == "/products" and "q" in query:  # keyword search (fallback): best sellers
             ranked = sorted(self.products, key=lambda p: -p["salesCount"])
-            return httpx.Response(200, json={"items": [summary(p, "COP") for p in ranked]})
+            return httpx.Response(200, json={"items": [summary(p, "USD") for p in ranked]})
         if path == "/products" and query.get("sort") == ["bestselling"]:
-            currency = query.get("currency", ["COP"])[0]
+            currency = query.get("currency", ["USD"])[0]
             ranked = sorted(self.products, key=lambda p: -p["salesCount"])
             return httpx.Response(200, json={"items": [summary(p, currency) for p in ranked]})
         if path.startswith("/products/"):
@@ -152,7 +156,7 @@ class FakeServices:
             p = next((p for p in self.products if p["slug"] == slug), None)
             if not p:
                 return httpx.Response(404)
-            currency = query.get("currency", ["COP"])[0]
+            currency = query.get("currency", ["USD"])[0]
             return httpx.Response(
                 200,
                 json={**summary(p, currency), "description": p["description"], "variants": []},
@@ -164,17 +168,16 @@ class FakeServices:
             return httpx.Response(200 if auth_header else 401, json=self.wishlist)
         if path.startswith("/shipments/track/"):
             number = path.rsplit("/", 1)[1]
-            if number != "MC0000000001":
+            if number != "AR0000000001":
                 return httpx.Response(404)
             return httpx.Response(
                 200,
                 json={
                     "trackingNumber": number,
-                    "carrier": "Arcedia Envíos",
+                    "carrier": "Arcedia digital delivery",
                     "status": "in_transit",
-                    "destinationCity": "Cali",
                     "estimatedDelivery": "2026-10-02T00:00:00Z",
-                    "events": [{"status": "in_transit", "location": "Bogotá"}],
+                    "events": [{"status": "in_transit", "location": "Pixel Foundry"}],
                 },
             )
         return httpx.Response(404)
@@ -185,7 +188,7 @@ class FakeJwks:
         return type("Key", (), {"key": PRIVATE_KEY.public_key()})()
 
 
-def make_token(sub="u-laura", roles=("buyer",), store_id=None, name="Laura Gómez") -> str:
+def make_token(sub="u-maya", roles=("buyer",), store_id=None, name="Maya Chen") -> str:
     claims = {
         "sub": sub,
         "name": name,

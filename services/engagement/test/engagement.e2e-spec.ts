@@ -59,7 +59,7 @@ describe('Engagement service (e2e)', () => {
         })
         .expect(201);
       reviewId = res.body._id;
-      expect(res.body).toMatchObject({ storeId: STORE, verified: true, authorName: 'Laura G.' });
+      expect(res.body).toMatchObject({ storeId: STORE, verified: true, authorName: 'Maya C.' });
       await http()
         .post('/reviews')
         .set(as(buyer))
@@ -176,13 +176,13 @@ describe('Engagement service (e2e)', () => {
       catalogPriceUsd.value = 4000;
       // Saving again keeps the original price, so the drop stays visible.
       await http().post('/wishlist').set(as(buyer)).send({ productId: PRODUCT }).expect(204);
-      const saved = await http().get('/wishlist?currency=COP').set(as(buyer)).expect(200);
+      const saved = await http().get('/wishlist?currency=BDT').set(as(buyer)).expect(200);
       expect(saved.body).toMatchObject([
         {
           productId: PRODUCT,
           priceUsdAtAdd: 5000,
           dropPercent: 20,
-          product: { price: 160000, currency: 'COP' },
+          product: { price: 480_000, currency: 'BDT' },
         },
       ]);
       expect((await http().get('/wishlist/ids').set(as(buyer))).body).toEqual([PRODUCT]);

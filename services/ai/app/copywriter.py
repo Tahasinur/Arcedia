@@ -17,7 +17,7 @@ log = logging.getLogger("ai.copywriter")
 SCHEMA = {
     "type": "object",
     "properties": {
-        "title": {"type": "string", "description": "Product title, max 80 characters"},
+        "title": {"type": "string", "description": "Listing title, max 80 characters"},
         "description": {"type": "string", "description": "2 short paragraphs, 60-120 words"},
         "bullets": {"type": "array", "items": {"type": "string"}, "maxItems": 5},
         "tags": {"type": "array", "items": {"type": "string"}, "maxItems": 8},
@@ -51,30 +51,30 @@ class Copywriter:
         title: str,
         features: str,
         category: str | None,
-        brand: str | None,
         tone: str,
         locale: str,
     ) -> dict:
         if self.client:
             try:
-                return {**await self._gemini(title, features, category, brand, tone, locale),
+                return {**await self._gemini(title, features, category, tone, locale),
                         "provider": "gemini"}  # fmt: skip
             except Exception as error:
                 log.warning("Gemini copywriter failed, using template: %s", error)
-        return {**self._template(title, features, category, brand, tone, locale),
+        return {**self._template(title, features, category, tone, locale),
                 "provider": "local"}  # fmt: skip
 
-    async def _gemini(self, title, features, category, brand, tone, locale) -> dict:
+    async def _gemini(self, title, features, category, tone, locale) -> dict:
         from google.genai import types
 
-        language = "Spanish (Colombia)" if locale == "es" else "English"
+        language = "Spanish" if locale == "es" else "English"
         voice = TONES.get(tone, TONES["professional"])[1]
         prompt = (
-            f"Write a marketplace product listing in {language} with a {voice} tone.\n"
-            f"Product: {title}\nBrand: {brand or '-'}\nCategory: {category or '-'}\n"
+            f"Write a marketplace listing for game assets or creative work in {language} "
+            f"with a {voice} tone.\n"
+            f"Title: {title}\nCategory: {category or '-'}\n"
             f"Seller notes (the only facts you may use):\n{features or '-'}\n\n"
-            "Rules: do not invent specifications, certifications, warranties or claims that are "
-            "not in the notes; no emojis; no prices; tags are lowercase search keywords."
+            "Rules: do not invent files, formats, engine support, licenses or claims that "
+            "are not in the notes; no emojis; no prices; tags are lowercase search keywords."
         )
         res = await self.client.aio.models.generate_content(
             model=self.model,
@@ -94,41 +94,40 @@ class Copywriter:
             "tags": [str(t).lower() for t in data.get("tags", [])][:8],
         }
 
-    def _template(self, title, features, category, brand, tone, locale) -> dict:
+    def _template(self, title, features, category, tone, locale) -> dict:
         es = locale == "es"
         notes = _notes(features)
         names = CATEGORY_NAMES.get(category or "", ("", ""))
         cat = (names[1] if es else names[0]).split(" ")[0] if category else ""
         clean = re.sub(r"\s+", " ", title).strip()
-        full_title = f"{brand} {clean}" if brand and brand.lower() not in clean.lower() else clean
         if es:
             opening = {
-                "friendly": f"¡Conoce {full_title}! Pensado para acompañarte todos los días.",
-                "premium": f"{full_title}: diseño cuidado y calidad que se nota en cada detalle.",
-            }.get(tone, f"{full_title}, una opción confiable para tu día a día.")
+                "friendly": f"¡Conoce {clean}! Listo para darle vida a tu juego.",
+                "premium": f"{clean}: trabajo cuidado hasta el último detalle.",
+            }.get(tone, f"{clean}, trabajo original para tu juego.")
             body = (
-                "Entre sus características destacan: " + "; ".join(n.lower() for n in notes) + "."
+                "Incluye: " + "; ".join(n.lower() for n in notes) + "."
                 if notes
-                else "Revisa las fotos y las especificaciones para conocer todos sus detalles."
+                else "Revisa las imágenes y los detalles del anuncio para ver qué incluye."
             )
             closing = (
-                "Compra con pago protegido: el vendedor recibe el dinero cuando tu pedido llega."
+                "Compra con pago protegido: el creador recibe el dinero después de la entrega."
             )
         else:
             opening = {
-                "friendly": f"Meet {full_title}! Made to keep up with your everyday life.",
-                "premium": f"{full_title}: refined design and quality you notice in every detail.",
-            }.get(tone, f"{full_title}, a reliable choice for every day.")
+                "friendly": f"Meet {clean}! Ready to bring your game to life.",
+                "premium": f"{clean}: careful work down to the last detail.",
+            }.get(tone, f"{clean}, original work for your game.")
             body = (
-                "Highlights: " + "; ".join(n.lower() for n in notes) + "."
+                "What you get: " + "; ".join(n.lower() for n in notes) + "."
                 if notes
-                else "Check the photos and specifications for every detail."
+                else "Check the pictures and listing details to see what is included."
             )
-            closing = "Buy with protected payments: the seller is paid once your order arrives."
-        words = {w for w in re.findall(r"[a-záéíóúñ0-9]+", f"{full_title} {cat}".lower())}
+            closing = "Buy with protected payments: the creator is paid after delivery."
+        words = {w for w in re.findall(r"[a-záéíóúñ0-9]+", f"{clean} {cat}".lower())}
         tags = [w for w in words if len(w) > 2][:8]
         return {
-            "title": full_title[:120],
+            "title": clean[:120],
             "description": f"{opening} {body}\n\n{closing}",
             "bullets": [n[0].upper() + n[1:] for n in notes][:5],
             "tags": sorted(tags),

@@ -22,30 +22,21 @@ from .search import SearchService
 log = logging.getLogger("ai.assistant")
 
 MAX_ROUNDS = 4
-TRACKING = re.compile(r"\b(MC\d{8,12})\b", re.IGNORECASE)
+TRACKING = re.compile(r"\b(AR\d{8,12})\b", re.IGNORECASE)
 ORDER_WORDS = re.compile(
     r"\b(pedido|pedidos|compra|compras|orden|ordenes|order|orders|purchase|purchases|envio|envios|"
     r"shipping|delivery|entrega|llega|llego)\b"
 )
 GREETING = re.compile(r"^(hola|buenas|buenos dias|buenas tardes|hi|hello|hey)[\s!.,]*$")
 
-CATEGORIES = [
-    "electronics",
-    "home",
-    "beauty",
-    "fashion",
-    "accessories",
-    "groceries",
-    "sports",
-    "motor",
-]
+CATEGORIES = ["mods", "maps", "characters", "art-2d", "models-3d", "audio", "ui", "tools"]
 
 
 def money(amount: float, currency: str) -> str:
-    """Formats minor units (cents or centavos, like every Arcedia API)."""
-    if currency == "USD":
-        return f"US${amount / 100:,.2f}"
-    return "$ " + f"{amount / 100:,.0f}".replace(",", ".")
+    """Formats minor units (dollars or taka x100, like every Arcedia API)."""
+    if currency == "BDT":
+        return f"৳{amount / 100:,.0f}"
+    return f"${amount / 100:,.2f}"
 
 
 @dataclass
@@ -77,7 +68,7 @@ class Tools:
             "id": p["id"],
             "slug": p["slug"],
             "title": p["title"],
-            "brand": p.get("brand"),
+            "type": p.get("listingType", "asset"),
             "price": money(p["price"], p.get("currency", ctx.currency)),
             "rating": p.get("rating", {}).get("avg"),
             "reviews": p.get("rating", {}).get("count"),
@@ -94,7 +85,7 @@ class Tools:
         category: str | None = None,
     ) -> dict:
         category = category if category in CATEGORIES else None
-        # The model speaks in major units (pesos, dollars); the APIs use minor units.
+        # The model speaks in major units (dollars, taka); the APIs use minor units.
         items = await self.search.search(
             query,
             ctx.currency,
@@ -111,12 +102,19 @@ class Tools:
             return {"error": "not found"}
         brief = self._brief(p, ctx)
         variants = p.get("variants", [])
+        details = p.get("details") or {}
         return {
             **brief,
             "description": (p.get("description") or "")[:600],
             "options": p.get("options", []),
             "stock": sum(v.get("stock", 0) for v in variants),
-            "specs": p.get("specs", {}),
+            "license": details.get("license"),
+            "engines": details.get("engines", []),
+            "formats": details.get("formats", []),
+            "aiUse": details.get("aiUse"),
+            "game": details.get("game"),
+            "deliveryDays": details.get("deliveryDays"),
+            "revisions": details.get("revisions"),
             "compareAt": money(p["compareAt"], ctx.currency) if p.get("compareAt") else None,
         }
 
@@ -151,7 +149,6 @@ class Tools:
             "trackingNumber": t.get("trackingNumber"),
             "carrier": t.get("carrier"),
             "status": t.get("status"),
-            "destination": t.get("destinationCity"),
             "estimatedDelivery": str(t.get("estimatedDelivery", ""))[:10],
             "lastEvent": events[-1] if events else None,
         }
@@ -177,9 +174,9 @@ FUNCTIONS = [
     {
         "name": "search_products",
         "description": (
-            "Semantic search over the Arcedia catalog. Use it for any shopping need. The query "
-            "should be a short description of the product in English or Spanish. Prices are in "
-            "the shopper's currency, in whole pesos or dollars."
+            "Semantic search over the Arcedia catalog. Use it for any request to find game "
+            "assets, mods or commissions. The query should be a short description in English or "
+            "Spanish. Prices are in the shopper's currency, in whole dollars or taka."
         ),
         "parameters": {
             "type": "object",
@@ -194,7 +191,7 @@ FUNCTIONS = [
     },
     {
         "name": "get_product_details",
-        "description": "Full details (description, options, stock, specs) of a product by slug.",
+        "description": "Full details (license, engines, formats, delivery) of a listing by slug.",
         "parameters": {
             "type": "object",
             "properties": {"slug": {"type": "string"}},
@@ -217,7 +214,7 @@ FUNCTIONS = [
     },
     {
         "name": "track_shipment",
-        "description": "Tracking status of a shipment by tracking number (e.g. MC0951562065).",
+        "description": "Status of a delivery by tracking number (e.g. AR0951562065).",
         "parameters": {
             "type": "object",
             "properties": {"tracking_number": {"type": "string"}},
@@ -228,19 +225,21 @@ FUNCTIONS = [
 
 
 def system_prompt(ctx: Context) -> str:
-    language = "Spanish (Colombia)" if ctx.locale == "es" else "English"
+    language = "Spanish" if ctx.locale == "es" else "English"
     who = f"The shopper is signed in as {ctx.user.name}." if ctx.user else "The shopper is a guest."
     return (
-        "You are Arcedia's shopping assistant, a Colombian multi-vendor marketplace. "
+        "You are the shopping assistant of Arcedia, a marketplace where creators sell their own "
+        "game work: ready-made assets, mods for approved games, and custom commissions. "
+        "Arcedia does not sell game accounts, in-game items or save files. "
         f"Always answer in {language}, in a warm, concise tone (at most 5 short sentences or a "
         "short list). Write plain text, no Markdown: use '•' for lists and no asterisks. "
         f"{who} Prices are shown in {ctx.currency}; when the shopper gives a budget, pass it as "
-        "max_price in whole units of that currency (e.g. '200 mil' = 200000 pesos, '$50' = 50). "
+        "max_price in whole units of that currency (e.g. '$50' = 50, '৳5,000' = 5000). "
         "Only recommend products returned by your tools and never invent products, prices, "
         "stock or policies. Mention at most 4 products, each with its price. If nothing fits, "
         "say so and suggest a broader search. The product cards are shown below your message, "
-        "so don't paste links. Payments are protected: the seller is paid when the order is "
-        "delivered, and buyers can open a case from their order if something goes wrong. "
+        "so don't paste links. Payments are protected: the creator is paid when the order "
+        "is delivered, and buyers can open a case from their order if something goes wrong. "
         "This is a demo store: payments use test cards and nothing is charged. "
         "End every answer with one last line exactly like [[ids: id1, id2]] listing the ids of "
         "the products you recommended (empty brackets [[ids: ]] if none); it is hidden from the "
@@ -366,18 +365,19 @@ class Assistant:
             t = await self.tools.call(ctx, "track_shipment", {"tracking_number": match.group(1)})
             if "error" in t:
                 return (
-                    "No encontré esa guía. Revisa el número en el detalle de tu pedido."
+                    "No encontré esa entrega. Revisa el número en el detalle de tu pedido."
                     if es
                     else "I couldn't find that tracking number. Check it on your order page."
                 )
             last = (t.get("lastEvent") or {}).get("location", "")
             return (
-                f"Tu envío {t['trackingNumber']} con {t['carrier']} está en estado "
-                f"«{t['status']}»{f' (último punto: {last})' if last else ''}. "
+                f"Tu entrega {t['trackingNumber']} está en estado "
+                f"«{t['status'].replace('_', ' ')}»{f' (último paso: {last})' if last else ''}. "
                 f"Entrega estimada: {t['estimatedDelivery']}."
                 if es
-                else f"Shipment {t['trackingNumber']} with {t['carrier']} is "
-                f"'{t['status']}'{f' (last seen: {last})' if last else ''}. "
+                else f"Delivery {t['trackingNumber']} is "
+                f"'{t['status'].replace('_', ' ')}'"
+                f"{f' (last update from {last})' if last else ''}. "
                 f"Estimated delivery: {t['estimatedDelivery']}."
             )
 
@@ -392,20 +392,22 @@ class Assistant:
             orders = res["orders"]
             if not orders:
                 return "Aún no tienes pedidos." if es else "You have no orders yet."
-            lines = [f"#{o['number']} · {o['status']} · {o['total']}" for o in orders[:3]]
+            lines = [
+                f"#{o['number']}: {o['status'].replace('_', ' ')}, {o['total']}" for o in orders[:3]
+            ]
             head = "Estos son tus pedidos recientes:" if es else "Your recent orders:"
             return head + "\n" + "\n".join(f"• {line}" for line in lines)
 
         if GREETING.match(text):
             return (
                 "¡Hola! Soy el asistente de Arcedia. Cuéntame qué buscas y tu presupuesto, "
-                "por ejemplo: «audífonos inalámbricos por menos de 200 mil»."
+                "por ejemplo: «música para un jefe por menos de $30»."
                 if es
                 else "Hi! I'm Arcedia's assistant. Tell me what you need and your budget, e.g. "
-                "'wireless headphones under $50'."
+                "'boss battle music under $30'."
             )
 
-        query, max_price = extract_budget(message, ctx.currency)
+        query, max_price = extract_budget(message)
         res = await self.tools.call(
             ctx, "search_products", {"query": query or message, "max_price": max_price}
         )
@@ -435,24 +437,22 @@ class Assistant:
 
 BUDGET = re.compile(
     r"(?:menos de|por menos de|maximo|max|hasta|no mas de|under|less than|below|up to|<)\s*"
-    r"(?:us)?\$?\s*([\d.,]+)\s*(millon(?:es)?|mil|k|m)?\b",
+    r"(?:us|bdt|tk\.?)?\s*[$৳]?\s*([\d,]+(?:\.\d+)?)\s*(mil|k|lakh)?\b"
+    r"(?:\s*(?:usd|dollars?|dolares|bdt|takas?|tk)\b)?",
     re.IGNORECASE,
 )
 
 
-def extract_budget(message: str, currency: str) -> tuple[str, float | None]:
-    """'audífonos por menos de 200 mil' → ('audífonos', 200000): whole units of the currency."""
+def extract_budget(message: str) -> tuple[str, float | None]:
+    """'boss music under $30' → ('boss music', 30): whole units of the shopper's currency."""
     match = BUDGET.search(normalize(message))
-    if not match:
+    if not match or not match.group(1).strip(","):
         return message, None
-    raw, unit = match.group(1), (match.group(2) or "").lower()
-    if currency == "COP":
-        number = float(raw.replace(".", "").replace(",", ""))
-    else:
-        number = float(raw.replace(",", ""))
+    number = float(match.group(1).replace(",", ""))
+    unit = (match.group(2) or "").lower()
     if unit in ("mil", "k"):
         number *= 1000
-    elif unit.startswith("millon") or unit == "m":
-        number *= 1_000_000
+    elif unit == "lakh":
+        number *= 100_000
     query = BUDGET.sub(" ", normalize(message)).strip()
     return query, number

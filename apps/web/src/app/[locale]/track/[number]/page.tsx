@@ -12,7 +12,7 @@ export default async function TrackPage({ params }: PageProps<'/[locale]/track/[
   return (
     <div className="mx-auto max-w-2xl px-4 py-12">
       <h1 className="font-display text-4xl">{t('title')}</h1>
-      <p className="mt-1 font-mono text-stone-500">{number}</p>
+      <p className="mt-1 text-stone-500">{number}</p>
       <div className="card mt-6 p-6">
         {tracking ? (
           <Tracking tracking={tracking} />

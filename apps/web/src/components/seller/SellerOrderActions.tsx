@@ -38,30 +38,15 @@ export function SellerOrderActions({
         </button>
       )}
       {['paid', 'processing'].includes(status) && !hasShipment && (
-        <>
-          <button
-            type="button"
-            className="btn-accent py-1.5"
-            onClick={() =>
-              run(() => call('/api/bff/seller/shipments', { body: { sellerOrderId: id } }))
-            }
-          >
-            {t('ship')}
-          </button>
-          <button
-            type="button"
-            className="btn-outline py-1.5"
-            onClick={() =>
-              run(() =>
-                call('/api/bff/seller/shipments', {
-                  body: { sellerOrderId: id, service: 'express' },
-                }),
-              )
-            }
-          >
-            {t('express')}
-          </button>
-        </>
+        <button
+          type="button"
+          className="btn-accent py-1.5"
+          onClick={() =>
+            run(() => call('/api/bff/seller/shipments', { body: { sellerOrderId: id } }))
+          }
+        >
+          {t('deliver')}
+        </button>
       )}
       {error && <span className="text-xs text-rose-600">{error}</span>}
     </div>

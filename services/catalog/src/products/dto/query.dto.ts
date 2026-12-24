@@ -1,7 +1,16 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
-import { CURRENCIES, type Currency } from '@arcedia/contracts';
+import {
+  CURRENCIES,
+  ENGINES,
+  LICENSES,
+  LISTING_TYPES,
+  type Currency,
+  type Engine,
+  type License,
+  type ListingType,
+} from '@arcedia/contracts';
 
 export const SORTS = [
   'relevance',
@@ -23,12 +32,12 @@ export class ProductQueryDto {
   @MaxLength(100)
   q?: string;
 
-  @ApiPropertyOptional({ example: 'electronics' })
+  @ApiPropertyOptional({ example: 'art-2d' })
   @IsOptional()
   @IsString()
   category?: string;
 
-  @ApiPropertyOptional({ example: 'smartphones' })
+  @ApiPropertyOptional({ example: 'tilesets' })
   @IsOptional()
   @IsString()
   subcategory?: string;
@@ -38,10 +47,32 @@ export class ProductQueryDto {
   @IsString()
   store?: string;
 
-  @ApiPropertyOptional({ description: 'Comma-separated brands' })
+  @ApiPropertyOptional({ enum: LISTING_TYPES })
+  @IsOptional()
+  @IsIn(LISTING_TYPES)
+  type?: ListingType;
+
+  @ApiPropertyOptional({ enum: ENGINES, description: 'Also returns work that fits any engine' })
+  @IsOptional()
+  @IsIn(ENGINES)
+  engine?: Engine;
+
+  @ApiPropertyOptional({ description: 'Approved game, for mods' })
   @IsOptional()
   @IsString()
-  brand?: string;
+  game?: string;
+
+  @ApiPropertyOptional({ enum: LICENSES })
+  @IsOptional()
+  @IsIn(LICENSES)
+  license?: License;
+
+  @ApiPropertyOptional({ description: 'Average rating of at least this many stars' })
+  @IsOptional()
+  @Type(() => Number)
+  @Min(1)
+  @Max(5)
+  minRating?: number;
 
   @ApiPropertyOptional({ description: 'In the requested currency, major units' })
   @IsOptional()
@@ -72,7 +103,7 @@ export class ProductQueryDto {
   @IsIn(SORTS)
   sort?: Sort;
 
-  @ApiPropertyOptional({ enum: CURRENCIES, default: 'COP' })
+  @ApiPropertyOptional({ enum: CURRENCIES, default: 'USD' })
   @IsOptional()
   @IsIn(CURRENCIES)
   currency?: Currency;

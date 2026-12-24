@@ -1,15 +1,13 @@
 import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
-import { priceFromUsd, type Currency } from '@arcedia/contracts';
+import { MIN_BRIEF_LENGTH, type Currency, type Delivery } from '@arcedia/contracts';
 import { EventBus, type AuthUser } from '@arcedia/service-kit';
 import { CartService } from '../cart/cart.service.js';
 import { CatalogClient } from '../clients/catalog.client.js';
-import { FulfillmentClient } from '../clients/fulfillment.client.js';
 import { CONFIG, type OrdersConfig } from '../config.js';
 import { POOL } from '../db/database.module.js';
 import { stage } from '../orders/order-events.js';
 import { OrdersService } from '../orders/orders.service.js';
-import type { AddressDto } from './checkout.dto.js';
 import { priceLines } from './pricing.js';
 
 @Injectable()
@@ -19,53 +17,27 @@ export class CheckoutService {
     @Inject(CONFIG) private readonly config: OrdersConfig,
     private readonly carts: CartService,
     private readonly catalog: CatalogClient,
-    private readonly fulfillment: FulfillmentClient,
     private readonly orders: OrdersService,
     private readonly bus: EventBus,
   ) {}
 
-  /** Cart priced in the chosen currency plus shipping per store for an address. */
-  async quote(
-    user: AuthUser,
-    currency: Currency,
-    address: { city: string; department: string },
-    guestCartId?: string,
-  ) {
+  /** The buyer's cart, priced in the chosen currency and grouped by creator. */
+  async quote(user: AuthUser, currency: Currency, guestCartId?: string) {
     const cartId = await this.carts.resolve({ userId: user.sub, guestCartId });
     const items = await this.carts.items(cartId);
     if (items.length === 0) throw new BadRequestException('Your cart is empty');
-    const [quote, rate] = await Promise.all([this.catalog.quote(items), this.catalog.usdToCop()]);
+    const [quote, rate] = await Promise.all([this.catalog.quote(items), this.catalog.usdToBdt()]);
     const priced = priceLines(quote, currency, rate);
-    const rates = await this.fulfillment.rates(
-      address,
-      priced.stores.map((s) => ({
-        storeId: s.storeId,
-        weightGrams: s.weightGrams,
-        subtotalUsd: s.subtotalUsd,
-      })),
-    );
-    const stores = priced.stores.map((s) => {
-      const r = rates.find((x) => x.storeId === s.storeId);
-      const shipping = priceFromUsd(r?.costUsd ?? 400, currency, rate);
-      return {
-        ...s,
-        shipping,
-        etaDays: r?.etaDays ?? 5,
-        carrier: r?.carrier ?? 'Estándar',
-        total: s.subtotal + shipping,
-      };
-    });
-    const shippingTotal = stores.reduce((n, s) => n + s.shipping, 0);
     return {
       cartId,
       currency,
       rate,
-      stores,
+      stores: priced.stores.map((s) => ({ ...s, total: s.subtotal })),
       unavailable: priced.unavailable,
+      needsBrief: priced.needsBrief,
       subtotal: priced.subtotal,
       tax: priced.tax,
-      shippingTotal,
-      total: priced.subtotal + shippingTotal,
+      total: priced.subtotal,
     };
   }
 
@@ -74,13 +46,18 @@ export class CheckoutService {
    * the history and the `order.placed` event (outbox). Stock is reserved asynchronously by
    * the catalog; payment starts right after.
    */
-  async place(user: AuthUser, currency: Currency, address: AddressDto, guestCartId?: string) {
-    const quote = await this.quote(user, currency, address, guestCartId);
+  async place(user: AuthUser, currency: Currency, delivery: Delivery, guestCartId?: string) {
+    const quote = await this.quote(user, currency, guestCartId);
     if (quote.unavailable.length > 0) {
       throw new ConflictException({
         message: 'Some items are no longer available',
         unavailable: quote.unavailable,
       });
+    }
+    if (quote.needsBrief && (delivery.brief?.length ?? 0) < MIN_BRIEF_LENGTH) {
+      throw new BadRequestException(
+        `Describe what you want made in at least ${MIN_BRIEF_LENGTH} characters`,
+      );
     }
     const client = await this.pool.connect();
     let orderId: string;
@@ -89,8 +66,8 @@ export class CheckoutService {
       const deadline = new Date(Date.now() + this.config.paymentWindowMinutes * 60_000);
       const { rows } = await client.query<{ id: string }>(
         `INSERT INTO orders (number, buyer_id, buyer_email, buyer_name, currency, fx_rate, subtotal,
-           shipping_total, tax_total, total, shipping_address, payment_deadline)
-         VALUES (nextval('order_number'), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+           tax_total, total, shipping_address, payment_deadline)
+         VALUES (nextval('order_number'), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
         [
           user.sub,
           user.email,
@@ -98,10 +75,9 @@ export class CheckoutService {
           currency,
           quote.rate,
           quote.subtotal,
-          quote.shippingTotal,
           quote.tax,
           quote.total,
-          JSON.stringify(address),
+          JSON.stringify(delivery),
           deadline,
         ],
       );
@@ -110,14 +86,13 @@ export class CheckoutService {
       for (const store of quote.stores) {
         const commission = Math.round(store.subtotal * this.config.commissionRate);
         const { rows: so } = await client.query<{ id: string }>(
-          `INSERT INTO seller_orders (order_id, store_id, store_name, subtotal, shipping, tax, total, commission)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+          `INSERT INTO seller_orders (order_id, store_id, store_name, subtotal, tax, total, commission)
+           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
           [
             orderId,
             store.storeId,
             store.storeName,
             store.subtotal,
-            store.shipping,
             store.tax,
             store.total,
             commission,

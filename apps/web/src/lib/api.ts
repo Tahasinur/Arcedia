@@ -33,7 +33,7 @@ export async function api<T>(
       ...(cartId && { 'x-cart-id': cartId }),
       ...rest.headers,
     },
-    signal: rest.signal ?? AbortSignal.timeout(10_000), // un API dormido no deja colgado el render
+    signal: rest.signal ?? AbortSignal.timeout(10_000), // a sleeping API must not hang the page
     ...(revalidate !== undefined && !token ? { next: { revalidate } } : { cache: 'no-store' }),
   });
   if (!response.ok) throw await readError(response);
@@ -48,5 +48,5 @@ export async function session() {
 
 export async function currency(): Promise<Currency> {
   const jar = await cookies();
-  return jar.get(CURRENCY_COOKIE)?.value === 'USD' ? 'USD' : 'COP';
+  return jar.get(CURRENCY_COOKIE)?.value === 'BDT' ? 'BDT' : 'USD';
 }
