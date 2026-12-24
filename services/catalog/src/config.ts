@@ -11,7 +11,7 @@ export const config = () => ({
   jwksUrl: serviceEnv(S, 'JWKS_URL', 'http://localhost:4001/.well-known/jwks.json'),
   cloudinaryUrl: optionalServiceEnv(S, 'CLOUDINARY_URL'),
   /** Fallback when the free FX API is unreachable. */
-  usdToCop: Number(serviceEnv(S, 'FX_USD_COP', '4100')),
+  usdToBdt: Number(serviceEnv(S, 'FX_USD_BDT', '122')),
   fetchRates: serviceEnv(S, 'FETCH_FX_RATES', 'true') === 'true',
   /** Unpaid checkouts give their stock back after this many minutes. */
   reservationMinutes: Number(serviceEnv(S, 'RESERVATION_MINUTES', '30')),

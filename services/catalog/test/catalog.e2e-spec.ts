@@ -46,36 +46,64 @@ describe('Catalog service (e2e)', () => {
   describe('storefront', () => {
     it('seeds the demo catalog and groups it into categories', async () => {
       const { body } = await http().get('/categories').expect(200);
-      expect(body.reduce((n: number, c: { count: number }) => n + c.count, 0)).toBe(194);
-      const electronics = body.find((c: { slug: string }) => c.slug === 'electronics');
-      expect(electronics.name).toEqual({ en: 'Electronics', es: 'Tecnología' });
-      expect(electronics.subcategories.map((s: { slug: string }) => s.slug)).toContain(
-        'smartphones',
-      );
+      expect(body.reduce((n: number, c: { count: number }) => n + c.count, 0)).toBe(64);
+      const art = body.find((c: { slug: string }) => c.slug === 'art-2d');
+      expect(art.name).toEqual({ en: '2D art', es: 'Arte 2D' });
+      expect(art.subcategories.map((s: { slug: string }) => s.slug)).toContain('tilesets');
     });
 
     it('filters, sorts and paginates with facets', async () => {
       const { body } = await http()
-        .get('/products?category=electronics&sort=price_asc&limit=5&currency=USD')
+        .get('/products?category=art-2d&sort=price_asc&limit=5')
         .expect(200);
-      expect(body.total).toBe(38);
-      expect(body.pages).toBe(8);
+      const expected = demoProducts().filter((p) => p.category === 'art-2d').length;
+      expect(body).toMatchObject({ currency: 'USD', total: expected });
+      expect(body.pages).toBe(Math.ceil(expected / 5));
       const prices = body.items.map((p: { price: number }) => p.price);
       expect(prices).toEqual([...prices].sort((a, b) => a - b));
-      expect(body.facets.brands.length).toBeGreaterThan(0);
+      expect(body.facets.types.map((t: { slug: string }) => t.slug).sort()).toEqual([
+        'asset',
+        'commission',
+      ]);
+    });
+
+    it('filters by rating, type, license, engine and game', async () => {
+      const get = async (query: string) =>
+        (await http().get(`/products?limit=48&${query}`).expect(200)).body.items as {
+          rating: { avg: number };
+          listingType: string;
+          details: { license: string; engines: string[]; game: string | null };
+        }[];
+      const rated = await get('minRating=4');
+      expect(rated.length).toBeGreaterThan(0);
+      expect(rated.every((p) => p.rating.avg >= 4)).toBe(true);
+      const commissions = await get('type=commission&license=commercial');
+      expect(commissions.length).toBeGreaterThan(0);
+      expect(
+        commissions.every(
+          (p) => p.listingType === 'commission' && p.details.license === 'commercial',
+        ),
+      ).toBe(true);
+      const godot = await get('engine=godot');
+      expect(godot.length).toBeGreaterThan(0);
+      expect(godot.every((p) => p.details.engines.some((e) => e === 'godot' || e === 'any'))).toBe(
+        true,
+      );
+      const mods = await get('game=blockhaven');
+      expect(mods.length).toBe(
+        demoProducts().filter((p) => p.details.game === 'blockhaven').length,
+      );
+      await http().get('/products?type=account').expect(400);
+      await http().get('/products?minRating=9').expect(400);
     });
 
     it('converts prices and price filters to the requested currency', async () => {
       const usd = await http().get('/products?sort=price_asc&limit=1&currency=USD').expect(200);
-      const cop = await http().get('/products?sort=price_asc&limit=1&currency=COP').expect(200);
-      expect(cop.body.items[0].price).toBe(
-        Math.round((usd.body.items[0].price * 4000) / 10000) * 10000,
-      );
+      const bdt = await http().get('/products?sort=price_asc&limit=1&currency=BDT').expect(200);
+      expect(bdt.body.items[0].price).toBe(Math.round((usd.body.items[0].price * 120) / 100) * 100);
 
-      const { body } = await http().get(
-        '/products?minPrice=100&maxPrice=200&currency=USD&limit=48',
-      );
-      expect(body.items.every((p: { price: number }) => p.price >= 10000 && p.price <= 20000)).toBe(
+      const { body } = await http().get('/products?minPrice=10&maxPrice=20&limit=48');
+      expect(body.items.every((p: { price: number }) => p.price >= 1000 && p.price <= 2000)).toBe(
         true,
       );
     });
@@ -88,16 +116,16 @@ describe('Catalog service (e2e)', () => {
     });
 
     it('searches by text', async () => {
-      const { body } = await http().get('/products?q=iphone').expect(200);
-      expect(body.items[0].title).toMatch(/iphone/i);
+      const { body } = await http().get('/products?q=windmill').expect(200);
+      expect(body.items[0].title).toMatch(/windmill/i);
     });
 
-    it('serves product pages with variants, store and tax rate', async () => {
-      const shirt = demoProducts().find((p) => p.subcategory === 'mens-shirts')!;
-      const { body } = await http().get(`/products/${shirt.slug}`).expect(200);
-      expect(body.variants).toHaveLength(4);
-      expect(body.taxRate).toBe(0.19);
-      expect(body.store).toMatchObject({ slug: 'urbano-moda', city: 'Barranquilla' });
+    it('serves listing pages with details and the creator', async () => {
+      const listing = demoProducts().find((p) => p.listingType === 'commission')!;
+      const { body } = await http().get(`/products/${listing.slug}`).expect(200);
+      expect(body).toMatchObject({ listingType: 'commission', details: listing.details });
+      expect(body.images).toEqual(listing.images);
+      expect(body.store).toMatchObject({ slug: 'pixel-foundry', city: 'Gothenburg' });
       await http().get('/products/does-not-exist').expect(404);
     });
   });
@@ -183,6 +211,20 @@ describe('Catalog service (e2e)', () => {
       });
     });
 
+    it('quotes a commission for one at a time', async () => {
+      const work = demoProducts().find((p) => p.listingType === 'commission')!;
+      const quote = async (quantity: number) =>
+        (
+          await http()
+            .post('/internal/quote')
+            .set('x-internal-key', 'dev-internal-key')
+            .send({ items: [{ productId: work.id, sku: work.variants[0].sku, quantity }] })
+            .expect(200)
+        ).body[0];
+      expect(await quote(1)).toMatchObject({ available: true, listingType: 'commission' });
+      expect(await quote(2)).toMatchObject({ available: false, reason: 'one_per_order' });
+    });
+
     it('exports searchable product text for the AI service, only with the internal key', async () => {
       await http().get('/internal/products/export').expect(403);
       const all = await http()
@@ -213,29 +255,83 @@ describe('Catalog service (e2e)', () => {
       await http().get('/seller/products').expect(401);
     });
 
-    it('creates a product priced in COP and publishes it', async () => {
-      const { body } = await http()
+    const draft = {
+      listingType: 'asset',
+      title: 'Café Interior Tiles',
+      description: 'Tables, cups and a counter',
+      category: 'art-2d',
+      subcategory: 'tilesets',
+      images: ['https://example.com/cafe.png'],
+      details: { license: 'commercial', engines: ['any'], formats: ['PNG'], aiUse: 'none' },
+      ownWork: true,
+      price: { amount: 1000, currency: 'USD' },
+      variants: [{ options: {}, stock: 10 }],
+      status: 'active',
+    };
+    const publish = (changes: object) =>
+      http()
         .post('/seller/products')
         .set('Authorization', `Bearer ${seller}`)
-        .send({
-          title: 'Café de origen 500 g',
-          description: 'Café tostado de la Sierra Nevada',
-          category: 'groceries',
-          images: ['https://example.com/cafe.jpg'],
-          price: { amount: 4_000_000, currency: 'COP' },
-          options: [{ name: 'molienda', values: ['grano', 'molido'] }],
-          variants: [
-            { options: { molienda: 'grano' }, stock: 10 },
-            { options: { molienda: 'molido' }, stock: 5 },
-          ],
-          status: 'active',
-        })
-        .expect(201);
+        .send({ ...draft, ...changes });
+
+    it('publishes an asset', async () => {
+      const { body } = await publish({}).expect(201);
       productId = body.id;
-      expect(body.priceUsd).toBe(1000);
-      expect(body.slug).toBe('cafe-de-origen-500-g');
-      expect(body.variants).toHaveLength(2);
+      expect(body).toMatchObject({ priceUsd: 1000, slug: 'cafe-interior-tiles' });
       expect((await recentEvents('product.published')).at(-1).data.productId).toBe(productId);
+    });
+
+    it('keeps a taka price exactly as the creator typed it', async () => {
+      const { body } = await publish({ price: { amount: 490_000, currency: 'BDT' } }).expect(201);
+      expect(body).toMatchObject({ price: 490_000, currency: 'BDT' });
+      const inTaka = await http().get(`/products/${body.slug}?currency=BDT`).expect(200);
+      expect(inTaka.body.price).toBe(490_000);
+      const line = { productId: body.id, sku: body.variants[0].sku, quantity: 1 };
+      const quote = await http()
+        .post('/internal/quote')
+        .set('x-internal-key', 'dev-internal-key')
+        .send({ items: [line] });
+      expect(quote.body[0].unitPriceBdt).toBe(490_000);
+      // Switching to dollars drops the taka price.
+      const edited = await http()
+        .patch(`/seller/products/${body.id}`)
+        .set('Authorization', `Bearer ${seller}`)
+        .send({ price: { amount: 5000, currency: 'USD' }, status: 'archived' })
+        .expect(200);
+      expect(edited.body).toMatchObject({ price: 5000, currency: 'USD' });
+    });
+
+    it('refuses work the seller does not state is their own', async () => {
+      await publish({ ownWork: false }).expect(400);
+      await publish({ ownWork: undefined }).expect(400);
+    });
+
+    it('refuses mods for games that are not on the approved list', async () => {
+      const mod = { category: 'mods', subcategory: 'gameplay-mods', status: 'draft' };
+      const details = (game: string) => ({ ...draft.details, game });
+      await publish(mod).expect(400);
+      const { body } = await publish({ ...mod, details: details('minecraft') }).expect(400);
+      expect(body.message).toMatch(/approved list/);
+      const ok = await publish({ ...mod, details: details('blockhaven') }).expect(201);
+      await http()
+        .patch(`/seller/products/${ok.body.id}`)
+        .set('Authorization', `Bearer ${seller}`)
+        .send({ details: details('minecraft') })
+        .expect(400);
+    });
+
+    it('needs a delivery time and revisions on commissions', async () => {
+      const work = { listingType: 'commission', status: 'draft' };
+      await publish(work).expect(400);
+      await publish({
+        ...work,
+        details: { ...draft.details, deliveryDays: 7, revisions: 2 },
+      }).expect(201);
+    });
+
+    it('accepts only safe image addresses', async () => {
+      await publish({ images: ['javascript:alert(1)'] }).expect(400);
+      await publish({ images: ['/listings/../secret.webp'] }).expect(400);
     });
 
     it("lists only the seller's own products and flags low stock", async () => {
@@ -278,7 +374,7 @@ describe('Catalog service (e2e)', () => {
         .set('Authorization', `Bearer ${admin}`)
         .send({ status: 'blocked' })
         .expect(200);
-      await http().get('/products/cafe-de-origen-500-g').expect(404);
+      await http().get('/products/cafe-interior-tiles').expect(404);
       await http()
         .patch(`/seller/products/${productId}`)
         .set('Authorization', `Bearer ${seller}`)

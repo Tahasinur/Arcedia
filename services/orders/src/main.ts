@@ -9,8 +9,8 @@ export function startOrders() {
     port: config().port,
     title: 'Orders service',
     description:
-      'Guest and account carts (merged at sign-in), checkout with shipping per store, orders split ' +
-      'into one seller order per store with commission, and the order saga (stock, payment, shipping, ' +
+      'Guest and account carts (merged at sign-in), checkout, orders split into ' +
+      'one seller order per line with commission, and the order saga (stock, payment, trades, ' +
       'refunds). Events go out through a transactional outbox.',
   });
 }

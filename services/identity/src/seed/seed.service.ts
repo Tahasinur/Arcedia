@@ -36,7 +36,7 @@ export class SeedService implements OnApplicationBootstrap {
           name: u.name,
           roles: u.roles,
           locale: u.locale,
-          currency: u.locale === 'en' ? 'USD' : 'COP',
+          currency: 'USD',
           passwordHash,
         })),
       );
@@ -47,7 +47,7 @@ export class SeedService implements OnApplicationBootstrap {
           name: s.name,
           slug: s.slug,
           city: s.city,
-          description: s.description.es,
+          description: s.description.en,
           accentColor: s.accent,
           payoutsEnabled: true,
         })),

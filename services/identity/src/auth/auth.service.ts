@@ -67,7 +67,7 @@ export class AuthService {
       await client.query('BEGIN');
       const { rows } = await client.query<{ id: string }>(
         'INSERT INTO users (email, name, password_hash, locale) VALUES ($1, $2, $3, $4) RETURNING id',
-        [dto.email.toLowerCase(), dto.name.trim(), passwordHash, dto.locale ?? 'es'],
+        [dto.email.toLowerCase(), dto.name.trim(), passwordHash, dto.locale ?? 'en'],
       );
       await stageEvent(
         client,
@@ -75,7 +75,7 @@ export class AuthService {
           userId: rows[0].id,
           email: dto.email.toLowerCase(),
           name: dto.name.trim(),
-          locale: dto.locale ?? 'es',
+          locale: dto.locale ?? 'en',
         }),
       );
       await client.query('COMMIT');

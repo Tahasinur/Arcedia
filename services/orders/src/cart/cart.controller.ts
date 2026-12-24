@@ -51,7 +51,7 @@ export class CartController {
   ) {
     return this.carts.view(
       await this.owner(user, cartId),
-      (currency === 'USD' ? 'USD' : 'COP') as Currency,
+      (currency === 'BDT' ? 'BDT' : 'USD') as Currency,
     );
   }
 

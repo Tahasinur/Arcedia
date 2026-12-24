@@ -1,22 +1,20 @@
 import { getLocale, getTranslations } from 'next-intl/server';
-import { CancelOrderButton, DisputeForm, PayNowLink } from '@/components/commerce/OrderActions';
+import { CancelOrderButton, PayNowLink } from '@/components/commerce/OrderActions';
 import { StatusPill } from '@/components/commerce/StatusPill';
-import { Tracking } from '@/components/commerce/Tracking';
 import { Link } from '@/i18n/navigation';
 import { api } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
 import { requireUser } from '@/lib/guard';
-import type { OrderView, TrackingView } from '@/lib/types';
+import type { OrderView, TradeView } from '@/lib/types';
 
 export default async function OrderPage({ params }: PageProps<'/[locale]/account/orders/[id]'>) {
   const { id } = await params;
   await requireUser(`/account/orders/${id}`);
   const t = await getTranslations('orders');
-  const tc = await getTranslations('checkout');
   const locale = await getLocale();
-  const [order, tracking, payment] = await Promise.all([
+  const [order, trades, payment] = await Promise.all([
     api<OrderView>(`/orders/${id}`),
-    api<TrackingView[]>(`/shipments/orders/${id}`).catch(() => [] as TrackingView[]),
+    api<TradeView[]>(`/trades/orders/${id}`).catch(() => [] as TradeView[]),
     api<{ card: { brand: string; last4: string } | null }>(`/payments/orders/${id}`).catch(
       () => null,
     ),
@@ -26,7 +24,7 @@ export default async function OrderPage({ params }: PageProps<'/[locale]/account
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-4xl">{t('order', { number: order.number })}</h1>
+          <h1 className="text-3xl font-bold">{t('order', { number: order.number })}</h1>
           <p className="text-sm text-stone-500">
             {t('placedOn', { date: dateTime(order.createdAt, locale) })}
           </p>
@@ -43,7 +41,7 @@ export default async function OrderPage({ params }: PageProps<'/[locale]/account
       </div>
 
       {order.sellerOrders.map((so) => {
-        const shipment = tracking.find((s) => s.sellerOrderId === so.id);
+        const trade = trades.find((x) => x.sellerOrderId === so.id);
         return (
           <section key={so.id} className="card space-y-4 p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -58,7 +56,7 @@ export default async function OrderPage({ params }: PageProps<'/[locale]/account
                     <img
                       src={l.image}
                       alt=""
-                      className="h-12 w-12 rounded-xl bg-stone-100 object-contain p-1"
+                      className="h-12 w-16 rounded bg-stone-100 object-cover"
                     />
                   )}
                   <span className="flex-1">
@@ -68,36 +66,28 @@ export default async function OrderPage({ params }: PageProps<'/[locale]/account
                 </li>
               ))}
             </ul>
-            {shipment && (
-              <div className="rounded-2xl bg-stone-50 p-4">
-                <p className="mb-3 text-sm font-semibold">
-                  {t('tracking')} ·{' '}
-                  <Link
-                    href={`/track/${shipment.trackingNumber}`}
-                    className="font-mono text-accent-600 hover:underline"
-                  >
-                    {shipment.trackingNumber}
-                  </Link>
-                </p>
-                <Tracking tracking={shipment} />
-              </div>
+            {trade && trade.state !== 'awaiting_payment' && trade.state !== 'cancelled' && (
+              <Link
+                href={`/trades/${trade.id}`}
+                className={trade.state === 'reviewing' ? 'btn-accent' : 'btn-outline'}
+              >
+                {t(trade.state === 'reviewing' ? 'checkWork' : 'openTrade')}
+              </Link>
             )}
-            {['shipped', 'delivered'].includes(so.status) && <DisputeForm sellerOrderId={so.id} />}
           </section>
         );
       })}
 
       <section className="card grid gap-6 p-6 sm:grid-cols-2">
         <div className="text-sm">
-          <p className="font-semibold">{t('shippingTo')}</p>
-          <p>{order.shippingAddress.fullName}</p>
-          <p className="text-stone-600">
-            {order.shippingAddress.line1}
-            {order.shippingAddress.line2 && `, ${order.shippingAddress.line2}`}
-          </p>
-          <p className="text-stone-600">
-            {order.shippingAddress.city}, {order.shippingAddress.department}
-          </p>
+          <p className="font-semibold">{t('deliveredTo')}</p>
+          <p className="text-stone-600">{order.delivery.email}</p>
+          {order.delivery.brief && (
+            <>
+              <p className="mt-3 font-semibold">{t('brief')}</p>
+              <p className="whitespace-pre-line text-stone-600">{order.delivery.brief}</p>
+            </>
+          )}
           {payment?.card && (
             <p className="mt-3 text-stone-600">
               {t('paymentMethod', {
@@ -108,19 +98,7 @@ export default async function OrderPage({ params }: PageProps<'/[locale]/account
           )}
         </div>
         <dl className="space-y-1 text-sm">
-          <div className="flex justify-between">
-            <dt className="text-stone-500">Subtotal</dt>
-            <dd>{fmt(order.subtotal)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt className="text-stone-500">{tc('shipping')}</dt>
-            <dd>{fmt(order.shippingTotal)}</dd>
-          </div>
-          <div className="flex justify-between text-xs">
-            <dt className="text-stone-400">IVA</dt>
-            <dd className="text-stone-400">{fmt(order.taxTotal)}</dd>
-          </div>
-          <div className="flex justify-between pt-2 text-lg font-bold">
+          <div className="flex justify-between text-lg font-bold">
             <dt>Total</dt>
             <dd>{fmt(order.total)}</dd>
           </div>

@@ -14,26 +14,38 @@ const EMAIL: Record<string, { es: [string, string]; en: [string, string] }> = {
   order_paid: {
     es: [
       'Pago confirmado',
-      'Recibimos el pago de tu pedido #{number}. Los vendedores ya lo están preparando.',
+      'Recibimos el pago de tu pedido #{number}. Lo retenemos hasta que apruebes el trabajo.',
     ],
     en: [
       'Payment confirmed',
-      'We received the payment for order #{number}. The sellers are preparing it.',
+      'We received the payment for order #{number}. We hold it until you approve the work.',
     ],
   },
-  order_shipped: {
-    es: ['Tu pedido va en camino', 'Tu pedido #{number} de {store} salió con la guía {tracking}.'],
-    en: [
-      'Your order is on its way',
-      'Order #{number} from {store} shipped with tracking {tracking}.',
-    ],
+  new_sale: {
+    es: ['Nueva venta', 'Vendiste «{title}». El pago ya está retenido por Arcedia.'],
+    en: ['New sale', 'You sold “{title}”. The payment is already held by Arcedia.'],
   },
-  order_delivered: {
+  work_ready: {
     es: [
-      'Pedido entregado',
-      'Tu pedido #{number} de {store} fue entregado. ¡Cuéntanos qué te pareció!',
+      'Tu encargo está listo',
+      '«{title}» está listo. Revísalo antes de que termine el plazo; después se paga al creador.',
     ],
-    en: ['Order delivered', 'Order #{number} from {store} was delivered. Tell us what you think!'],
+    en: [
+      'Your work is ready',
+      '“{title}” is ready. Check it before the review ends; after that the creator is paid.',
+    ],
+  },
+  changes_requested: {
+    es: ['El comprador pidió cambios', 'Hay cambios pedidos en «{title}».'],
+    en: ['Changes requested', 'The buyer asked for changes to “{title}”.'],
+  },
+  trade_completed: {
+    es: ['Venta completada', '«{title}» está completado y te enviaremos el pago.'],
+    en: ['Sale completed', '“{title}” is completed and your payment is on its way.'],
+  },
+  trade_refunded: {
+    es: ['Venta reembolsada', 'El pago de «{title}» vuelve al comprador.'],
+    en: ['Sale refunded', 'The payment for “{title}” goes back to the buyer.'],
   },
   order_cancelled: {
     es: [
@@ -54,8 +66,11 @@ const EMAIL: Record<string, { es: [string, string]; en: [string, string] }> = {
     en: ['Refund approved', 'We approved a refund for order #{number}.'],
   },
   welcome: {
-    es: ['Bienvenido a Arcedia', 'Hola {name}, ya puedes comprar a tiendas de todo el país.'],
-    en: ['Welcome to Arcedia', 'Hi {name}, you can now shop from stores all over the country.'],
+    es: [
+      'Bienvenido a Arcedia',
+      'Hola {name}, ya puedes comprar trabajo hecho por creadores de juegos.',
+    ],
+    en: ['Welcome to Arcedia', 'Hi {name}, you can now buy work made by game creators.'],
   },
 };
 

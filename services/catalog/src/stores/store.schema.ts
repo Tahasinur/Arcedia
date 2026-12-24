@@ -15,7 +15,7 @@ export class StoreView {
   @Prop({ type: String, default: null })
   logoUrl: string | null;
 
-  @Prop({ default: '#6366f1' })
+  @Prop({ default: '#8246c1' })
   accentColor: string;
 
   @Prop({ default: '' })

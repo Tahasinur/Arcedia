@@ -21,7 +21,7 @@ interface AssistantReply {
   provider: 'gemini' | 'local';
 }
 
-const STORAGE_KEY = 'mc_assistant';
+const STORAGE_KEY = 'arc_assistant';
 
 function load(): ChatEntry[] {
   try {
@@ -87,9 +87,9 @@ export function AssistantWidget({ currency }: { currency: Currency }) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-label={t('open')}
-        className="fixed right-4 bottom-4 z-40 flex items-center gap-2 rounded-full bg-ink px-4 py-3 text-sm font-semibold text-white shadow-xl transition hover:scale-105 sm:right-6 sm:bottom-6"
+        className="fixed right-4 bottom-4 z-40 flex items-center gap-2 rounded-lg border-2 border-white bg-night px-4 py-3 text-sm font-semibold text-white shadow-xl hover:bg-night-soft sm:right-6 sm:bottom-6"
       >
-        {open ? <X className="h-5 w-5" /> : <Sparkles className="h-5 w-5 text-accent-500" />}
+        {open ? <X className="h-5 w-5" /> : <Sparkles className="h-5 w-5 text-gold" />}
         <span className="hidden sm:inline">{open ? t('close') : t('open')}</span>
       </button>
 
@@ -162,7 +162,7 @@ export function AssistantWidget({ currency }: { currency: Currency }) {
                     >
                       {p.image && (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={p.image} alt="" className="h-12 w-12 rounded-xl object-contain" />
+                        <img src={p.image} alt="" className="h-12 w-16 rounded object-cover" />
                       )}
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{p.title}</span>

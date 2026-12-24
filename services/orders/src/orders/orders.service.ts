@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import type pg from 'pg';
+import type { TradeEvent } from '@arcedia/contracts';
 import { EventBus, type AuthUser } from '@arcedia/service-kit';
 import { DB, POOL, type Database } from '../db/database.module.js';
 import {
@@ -20,6 +21,9 @@ import {
 import { stage } from './order-events.js';
 
 type Tx = pg.PoolClient;
+
+/** Paid and not refunded: what counts as a sale. */
+const SOLD: SellerOrderStatus[] = ['paid', 'in_progress', 'reviewing', 'disputed', 'completed'];
 
 @Injectable()
 export class OrdersService {
@@ -120,7 +124,7 @@ export class OrdersService {
           buyerName: orders.buyerName,
           currency: orders.currency,
           createdAt: orders.createdAt,
-          city: sql<string>`${orders.shippingAddress}->>'city'`,
+          delivery: orders.delivery,
         },
       })
       .from(sellerOrders)
@@ -157,7 +161,7 @@ export class OrdersService {
     const byDay = await this.db
       .select({
         day: sql<string>`to_char(date_trunc('day', ${orders.createdAt}), 'YYYY-MM-DD')`,
-        revenueCop: sql<number>`sum(CASE WHEN ${orders.currency} = 'COP' THEN ${sellerOrders.subtotal} ELSE round(${sellerOrders.subtotal} * ${orders.fxRate}) END)::bigint`,
+        revenue: sql<number>`sum(CASE WHEN ${orders.currency} = 'USD' THEN ${sellerOrders.subtotal} ELSE round(${sellerOrders.subtotal} / ${orders.fxRate}) END)::bigint`,
         orders: sql<number>`count(*)::int`,
       })
       .from(sellerOrders)
@@ -166,7 +170,7 @@ export class OrdersService {
         and(
           eq(sellerOrders.storeId, storeId),
           gte(orders.createdAt, since),
-          inArray(sellerOrders.status, ['paid', 'processing', 'shipped', 'delivered']),
+          inArray(sellerOrders.status, SOLD),
         ),
       )
       .groupBy(sql`1`)
@@ -174,18 +178,13 @@ export class OrdersService {
     const [pending] = await this.db
       .select({ n: sql<number>`count(*)::int` })
       .from(sellerOrders)
-      .where(
-        and(
-          eq(sellerOrders.storeId, storeId),
-          inArray(sellerOrders.status, ['paid', 'processing']),
-        ),
-      );
+      .where(and(eq(sellerOrders.storeId, storeId), eq(sellerOrders.status, 'in_progress')));
     return {
-      currency: 'COP',
-      days: byDay.map((d) => ({ ...d, revenueCop: Number(d.revenueCop) })),
-      revenue30d: byDay.reduce((n, d) => n + Number(d.revenueCop), 0),
+      currency: 'USD',
+      days: byDay.map((d) => ({ ...d, revenue: Number(d.revenue) })),
+      revenue30d: byDay.reduce((n, d) => n + Number(d.revenue), 0),
       orders30d: byDay.reduce((n, d) => n + d.orders, 0),
-      toShip: pending.n,
+      toDeliver: pending.n,
     };
   }
 
@@ -203,34 +202,35 @@ export class OrdersService {
       .select({
         orders: sql<number>`count(*)::int`,
         paid: sql<number>`count(*) FILTER (WHERE ${orders.status} IN ('paid','completed','partially_refunded'))::int`,
-        gmvCop: sql<number>`coalesce(sum(CASE WHEN ${orders.status} IN ('paid','completed','partially_refunded') THEN (CASE WHEN ${orders.currency}='COP' THEN ${orders.total} ELSE round(${orders.total} * ${orders.fxRate}) END) END), 0)::bigint`,
+        gmv: sql<number>`coalesce(sum(CASE WHEN ${orders.status} IN ('paid','completed','partially_refunded') THEN (CASE WHEN ${orders.currency} = 'USD' THEN ${orders.total} ELSE round(${orders.total} / ${orders.fxRate}) END) END), 0)::bigint`,
         cancelled: sql<number>`count(*) FILTER (WHERE ${orders.status} = 'cancelled')::int`,
       })
       .from(orders);
     const [fees] = await this.db
       .select({
-        commissionCop: sql<number>`coalesce(sum(CASE WHEN ${orders.currency}='COP' THEN ${sellerOrders.commission} ELSE round(${sellerOrders.commission} * ${orders.fxRate}) END), 0)::bigint`,
+        commission: sql<number>`coalesce(sum(CASE WHEN ${orders.currency} = 'USD' THEN ${sellerOrders.commission} ELSE round(${sellerOrders.commission} / ${orders.fxRate}) END), 0)::bigint`,
       })
       .from(sellerOrders)
       .innerJoin(orders, eq(orders.id, sellerOrders.orderId))
-      .where(inArray(sellerOrders.status, ['paid', 'processing', 'shipped', 'delivered']));
-    return { ...row, gmvCop: Number(row.gmvCop), commissionCop: Number(fees.commissionCop) };
+      .where(inArray(sellerOrders.status, SOLD));
+    return { ...row, currency: 'USD', gmv: Number(row.gmv), commission: Number(fees.commission) };
   }
 
-  /** What payments needs to charge and split an order. */
-  async forPayment(orderId: string) {
+  /** What payments and trades need to know about an order. */
+  async internal(orderId: string) {
     const order = await this.load(orderId);
     return {
       id: order.id,
       number: order.number,
       buyerId: order.buyerId,
       buyerEmail: order.buyerEmail,
+      buyerName: order.buyerName,
+      brief: order.delivery.brief ?? null,
       status: order.status,
       currency: order.currency,
       fxRate: order.fxRate,
       total: order.total,
       paymentDeadline: order.paymentDeadline,
-      shippingAddress: order.shippingAddress,
       sellers: order.sellerOrders.map((s) => ({
         sellerOrderId: s.id,
         storeId: s.storeId,
@@ -239,11 +239,20 @@ export class OrdersService {
         commission: s.commission,
         refunded: s.refunded,
         status: s.status,
+        line: {
+          productId: s.lines[0].productId,
+          title: s.lines[0].title,
+          image: s.lines[0].image,
+          quantity: s.lines[0].quantity,
+          listingType: s.lines[0].listingType,
+          deliveryDays: s.lines[0].deliveryDays,
+          revisions: s.lines[0].revisions,
+        },
       })),
     };
   }
 
-  /** Verified-purchase check used by reviews. */
+  /** Verified-purchase check used by reviews: the buyer has received the work. */
   async hasPurchased(buyerId: string, productId: string) {
     const [row] = await this.db
       .select({ id: orderLines.id })
@@ -254,7 +263,7 @@ export class OrdersService {
         and(
           eq(orders.buyerId, buyerId),
           eq(orderLines.productId, productId),
-          inArray(sellerOrders.status, ['shipped', 'delivered']),
+          inArray(sellerOrders.status, ['reviewing', 'completed']),
         ),
       )
       .limit(1);
@@ -374,81 +383,58 @@ export class OrdersService {
     return this.detail(orderId, user);
   }
 
-  /** The seller accepts a paid order and starts preparing it. */
-  async sellerAccept(sellerOrderId: string, user: AuthUser) {
-    const [so] = await this.db
-      .select()
-      .from(sellerOrders)
-      .where(eq(sellerOrders.id, sellerOrderId));
-    if (!so || so.storeId !== user.storeId) throw new NotFoundException();
-    if (so.status !== 'paid') throw new BadRequestException('Only paid orders can be accepted');
-    await this.setSellerStatus(so.id, 'processing', 'Seller is preparing the order');
-    return { id: so.id, status: 'processing' };
-  }
-
-  async setSellerStatus(
-    sellerOrderId: string,
-    status: SellerOrderStatus,
-    note: string | null,
-    trackingNumber?: string,
-  ) {
+  /** Copies the state of a trade to its seller order, unless a newer one is already there. */
+  async followTrade(trade: TradeEvent) {
+    const status = trade.state as SellerOrderStatus;
     await this.inTx(async (tx) => {
-      const { rows } = await tx.query<{
-        order_id: string;
-        store_id: string;
-        status: SellerOrderStatus;
-      }>('SELECT order_id, store_id, status FROM seller_orders WHERE id = $1 FOR UPDATE', [
-        sellerOrderId,
-      ]);
-      const current = rows[0];
-      if (
-        !current ||
-        current.status === status ||
-        ['cancelled', 'refunded'].includes(current.status)
-      )
-        return;
-      await tx.query(
-        'UPDATE seller_orders SET status = $2, tracking_number = coalesce($3, tracking_number), updated_at = now() WHERE id = $1',
-        [sellerOrderId, status, trackingNumber ?? null],
+      // Locked first, so two trades finishing together cannot both think the other is open.
+      await tx.query('SELECT 1 FROM orders WHERE id = $1 FOR UPDATE', [trade.orderId]);
+      const { rowCount } = await tx.query(
+        `UPDATE seller_orders SET status = $2, trade_version = $3, updated_at = now()
+         WHERE id = $1 AND trade_version < $3
+           AND status NOT IN ('pending_payment', 'cancelled', 'refunded')`,
+        [trade.sellerOrderId, status, trade.version],
       );
-      await this.history(tx, current.order_id, status, note, sellerOrderId);
-      const { rows: order } = await tx.query<{ buyer_id: string }>(
-        'SELECT buyer_id FROM orders WHERE id = $1',
-        [current.order_id],
-      );
+      if (!rowCount) return;
+      await this.history(tx, trade.orderId, status, trade.title, trade.sellerOrderId);
       await stage(
         this.bus,
         tx,
         'seller_order.status_changed',
         {
-          orderId: current.order_id,
-          sellerOrderId,
-          storeId: current.store_id,
-          buyerId: order[0].buyer_id,
+          orderId: trade.orderId,
+          sellerOrderId: trade.sellerOrderId,
+          storeId: trade.storeId,
+          buyerId: trade.buyerId,
           status,
         },
-        current.order_id,
+        trade.orderId,
       );
-      // The order is complete once every seller has delivered.
+      // The order is complete once every trade in it is over.
       const { rows: open } = await tx.query(
-        `SELECT 1 FROM seller_orders WHERE order_id = $1 AND status NOT IN ('delivered', 'cancelled', 'refunded')`,
-        [current.order_id],
+        `SELECT 1 FROM seller_orders WHERE order_id = $1 AND status NOT IN ('completed', 'cancelled', 'refunded')`,
+        [trade.orderId],
       );
-      if (open.length === 0 && status === 'delivered') {
-        await tx.query(
+      if (open.length === 0) {
+        const done = await tx.query(
           `UPDATE orders SET status = 'completed', updated_at = now() WHERE id = $1 AND status = 'paid'`,
-          [current.order_id],
+          [trade.orderId],
         );
-        await this.history(tx, current.order_id, 'completed', null);
+        if (done.rowCount) await this.history(tx, trade.orderId, 'completed', null);
       }
     });
   }
 
-  async applyRefund(sellerOrderId: string, amount: number) {
+  /** `refundedTotal` is everything refunded so far, so the same event twice changes nothing. */
+  async applyRefund(sellerOrderId: string, refundedTotal: number) {
     await this.inTx(async (tx) => {
+      await tx.query(
+        'SELECT 1 FROM orders WHERE id = (SELECT order_id FROM seller_orders WHERE id = $1) FOR UPDATE',
+        [sellerOrderId],
+      );
       const { rows } = await tx.query<{ order_id: string; total: number; refunded: number }>(
-        'UPDATE seller_orders SET refunded = LEAST(total, refunded + $2), updated_at = now() WHERE id = $1 RETURNING order_id, total, refunded',
-        [sellerOrderId, amount],
+        'UPDATE seller_orders SET refunded = LEAST(total, $2), updated_at = now() WHERE id = $1 AND refunded < LEAST(total, $2) RETURNING order_id, total, refunded',
+        [sellerOrderId, refundedTotal],
       );
       if (!rows[0]) return;
       const { order_id: orderId, total, refunded } = rows[0];
@@ -465,7 +451,7 @@ export class OrdersService {
         orderId,
         status,
       ]);
-      await this.history(tx, orderId, status, `Refund of ${amount}`, sellerOrderId);
+      await this.history(tx, orderId, status, null, sellerOrderId);
     });
   }
 

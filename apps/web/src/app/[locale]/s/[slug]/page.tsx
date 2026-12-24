@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 import { ProductCard, ProductGrid } from '@/components/ProductCard';
 import { Rating } from '@/components/Rating';
 import { api, ApiError, currency } from '@/lib/api';
@@ -26,7 +26,6 @@ export default async function StorePage({ params }: PageProps<'/[locale]/s/[slug
   const { slug } = await params;
   const store = await loadStore(slug);
   const t = await getTranslations('store');
-  const locale = await getLocale();
   const [products, reputation] = await Promise.all([
     api<SearchResult>(`/products?store=${slug}&limit=48&currency=${await currency()}`, {
       auth: false,
@@ -38,13 +37,10 @@ export default async function StorePage({ params }: PageProps<'/[locale]/s/[slug
   ]);
   return (
     <div>
-      <section
-        className="border-b border-stone-200"
-        style={{ background: `linear-gradient(120deg, ${store.accentColor}22, transparent 60%)` }}
-      >
+      <section className="bg-white" style={{ borderTop: `6px solid ${store.accentColor}` }}>
         <div className="mx-auto flex max-w-7xl items-center gap-5 px-4 py-10">
           <span
-            className="grid h-20 w-20 place-items-center rounded-3xl font-display text-4xl text-white shadow-lg"
+            className="pixel-corners grid h-20 w-20 shrink-0 place-items-center font-display text-4xl text-white"
             style={{ background: store.accentColor }}
           >
             {store.name.slice(0, 1)}
@@ -53,10 +49,8 @@ export default async function StorePage({ params }: PageProps<'/[locale]/s/[slug
             <h1 className="font-display text-4xl">{store.name}</h1>
             <p className="mt-1 text-stone-600">{store.description}</p>
             <p className="mt-1 text-sm text-stone-500">
-              {store.city}
-              {store.ownerName && ` · ${t('by', { name: store.ownerName })}`}
-              {store.createdAt &&
-                ` · ${t('since', { date: new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(new Date(store.createdAt)) })}`}
+              {store.ownerName &&
+                t(store.city ? 'byFrom' : 'by', { name: store.ownerName, city: store.city })}
             </p>
             {reputation && reputation.count > 0 && (
               <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">

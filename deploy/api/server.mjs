@@ -10,8 +10,8 @@
 import pg from 'pg';
 
 const env = process.env;
-const PORTS = { identity: 4101, catalog: 4102, orders: 4103, payments: 4104, fulfillment: 4105, engagement: 4106 };
-const POSTGRES_SERVICES = ['identity', 'orders', 'payments', 'fulfillment'];
+const PORTS = { identity: 4101, catalog: 4102, orders: 4103, payments: 4104, trades: 4105, engagement: 4106 };
+const POSTGRES_SERVICES = ['identity', 'orders', 'payments', 'trades'];
 const local = (service) => `http://127.0.0.1:${PORTS[service]}`;
 
 function setDefault(key, value) {
@@ -63,7 +63,7 @@ function configure() {
   setDefault('CATALOG_URL', local('catalog'));
   setDefault('ORDERS_URL', local('orders'));
   setDefault('PAYMENTS_URL', local('payments'));
-  setDefault('FULFILLMENT_URL', local('fulfillment'));
+  setDefault('TRADES_URL', local('trades'));
   setDefault('ENGAGEMENT_URL', local('engagement'));
   setDefault('GATEWAY_PORT', env.PORT ?? '4000');
   // Redis is optional here: without it the event bus, login throttling and rate limits run
@@ -82,7 +82,7 @@ await ensureDatabases();
 const services = [
   ['identity', '../../services/identity/dist/main.js', 'startIdentity'],
   ['catalog', '../../services/catalog/dist/main.js', 'startCatalog'],
-  ['fulfillment', '../../services/fulfillment/dist/main.js', 'startFulfillment'],
+  ['trades', '../../services/trades/dist/main.js', 'startTrades'],
   ['orders', '../../services/orders/dist/main.js', 'startOrders'],
   ['payments', '../../services/payments/dist/main.js', 'startPayments'],
   ['engagement', '../../services/engagement/dist/main.js', 'startEngagement'],

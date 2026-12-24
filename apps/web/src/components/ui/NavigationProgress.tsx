@@ -39,7 +39,7 @@ function Bar() {
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 z-[70] h-0.5">
       <div
-        className="h-full bg-gradient-to-r from-accent-500 via-amber-400 to-accent-600 shadow-[0_0_10px_var(--color-accent-500)]"
+        className="h-full bg-gold"
         style={
           state === 'loading'
             ? { animation: 'nav-progress 8s cubic-bezier(0.1, 0.8, 0.2, 1) forwards' }

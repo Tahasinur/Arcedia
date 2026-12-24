@@ -19,7 +19,7 @@ export function CopywriterPanel({
   getContext,
   onDraft,
 }: {
-  getContext: () => { title: string; brand: string; category: string };
+  getContext: () => { title: string; category: string };
   onDraft: (draft: CopyDraft) => void;
 }) {
   const t = useTranslations('seller.ai');
@@ -39,7 +39,6 @@ export function CopywriterPanel({
       const draft = await call<CopyDraft>('/api/bff/ai/copywriter', {
         body: {
           title: ctx.title,
-          brand: ctx.brand || undefined,
           category: ctx.category,
           features: notes,
           tone,

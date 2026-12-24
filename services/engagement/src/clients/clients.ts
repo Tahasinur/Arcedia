@@ -9,7 +9,7 @@ export interface ProductInfo {
   /** Minor units of `currency` (USD cents unless another currency was asked for). */
   price: number;
   compareAt?: number | null;
-  currency?: 'COP' | 'USD';
+  currency?: 'BDT' | 'USD';
   inStock?: boolean;
   store: { id: string; name: string; slug: string };
 }
@@ -36,7 +36,7 @@ export class ServiceClients {
     }
   }
 
-  async products(ids: string[], currency: 'COP' | 'USD' = 'USD'): Promise<ProductInfo[]> {
+  async products(ids: string[], currency: 'BDT' | 'USD' = 'USD'): Promise<ProductInfo[]> {
     if (!ids.length) return [];
     return (
       (await this.json<ProductInfo[]>(`${this.config.catalogUrl}/products/by-ids`, {

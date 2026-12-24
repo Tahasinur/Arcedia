@@ -1,3 +1,4 @@
+import { ENGINE_NAMES, gameName, type Engine, type License } from '@arcedia/contracts';
 import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { ProductCard, ProductGrid } from '@/components/ProductCard';
@@ -8,12 +9,16 @@ import type { Category, ProductSummary, SearchResult } from '@/lib/types';
 type Params = Record<string, string | undefined>;
 const FILTER_KEYS = [
   'q',
+  'type',
   'category',
   'subcategory',
   'store',
-  'brand',
   'minPrice',
   'maxPrice',
+  'minRating',
+  'engine',
+  'game',
+  'license',
   'onSale',
   'inStock',
   'sort',
@@ -49,6 +54,8 @@ export default async function SearchPage({ searchParams }: PageProps<'/[locale]/
     ]),
   );
   const t = await getTranslations('search');
+  const tp = await getTranslations('product');
+  const tn = await getTranslations('nav');
   const locale = (await getLocale()) as 'es' | 'en';
   const cur = await currency();
 
@@ -58,7 +65,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/[locale]/
     api<SearchResult>(`/products?${query}`, { auth: false }),
     api<Category[]>('/categories', { auth: false, revalidate: 300 }),
   ]);
-  // Few keyword matches ("algo para regalarle a mi mamá"): ask the AI service for products
+  // Few keyword matches ("something scary for a cave level"): ask the AI service for listings
   // that match the meaning of the query instead.
   const exclude = new Set(result.items.map((p) => p.id));
   const semantic =
@@ -71,18 +78,49 @@ export default async function SearchPage({ searchParams }: PageProps<'/[locale]/
           .catch(() => [])
       : [];
   const activeCategory = categories.find((c) => c.slug === params.category);
-  const hasFilters = FILTER_KEYS.some((k) => k !== 'sort' && params[k]);
+  const hasFilters = FILTER_KEYS.some((k) => k !== 'sort' && k !== 'q' && params[k]);
+  const { facets } = result;
+
+  /** One choice in a filter group; choosing the active one again clears it. */
+  const choice = (key: string, value: string, label: string, count?: number) => {
+    const active = params[key] === value;
+    return (
+      <li key={value}>
+        <Link
+          href={href(params, { [key]: active ? undefined : value })}
+          aria-current={active || undefined}
+          className={`flex items-center gap-2 rounded px-1 py-1 hover:bg-white ${active ? 'font-semibold text-accent-700' : 'text-stone-700'}`}
+        >
+          <span
+            className={`h-4 w-4 shrink-0 rounded-sm border-2 ${active ? 'border-accent-600 bg-accent-600 shadow-[inset_0_0_0_2px_white]' : 'border-stone-300 bg-white'}`}
+          />
+          <span className="flex-1">{label}</span>
+          {count !== undefined && <span className="text-stone-500">{count}</span>}
+        </Link>
+      </li>
+    );
+  };
+  const group = (title: string, items: React.ReactNode[]) =>
+    items.length > 0 && (
+      <div>
+        <h2 className="mb-1 font-semibold">{title}</h2>
+        <ul>{items}</ul>
+      </div>
+    );
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl">
+          <h1 className="font-display text-4xl">
             {params.q
               ? t('resultsFor', { q: params.q })
-              : (activeCategory?.name[locale] ?? t('title'))}
+              : params.game
+                ? `${t('game')} ${gameName(params.game)}`
+                : (activeCategory?.name[locale] ??
+                  (params.type === 'commission' ? tn('commissions') : t('title')))}
           </h1>
-          <p className="text-sm text-stone-500">{t('count', { count: result.total })}</p>
+          <p className="mt-1 text-stone-500">{t('count', { count: result.total })}</p>
         </div>
         <form className="flex items-center gap-2 text-sm" action={`/${locale}/search`}>
           {Object.entries(params).map(([k, v]) =>
@@ -90,7 +128,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/[locale]/
               <input key={k} type="hidden" name={k} value={v} />
             ) : null,
           )}
-          <label htmlFor="sort" className="text-stone-500">
+          <label htmlFor="sort" className="text-stone-600">
             {t('sort')}
           </label>
           <select
@@ -111,36 +149,62 @@ export default async function SearchPage({ searchParams }: PageProps<'/[locale]/
         </form>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
-        <aside className="space-y-6 text-sm">
+      <div className="grid gap-8 lg:grid-cols-[230px_1fr]">
+        {/* On small screens the filters stay folded behind this button. */}
+        <input type="checkbox" id="filters" className="peer sr-only lg:hidden" />
+        <label
+          htmlFor="filters"
+          className="btn-outline w-fit peer-focus-visible:ring-2 peer-focus-visible:ring-accent-500 lg:hidden"
+        >
+          {t('showFilters')}
+        </label>
+        <aside className="hidden space-y-6 text-sm peer-checked:block lg:block">
+          {hasFilters && (
+            <Link
+              href={params.q ? `/search?q=${encodeURIComponent(params.q)}` : '/search'}
+              className="inline-block font-semibold text-accent-600 hover:underline"
+            >
+              {t('clear')}
+            </Link>
+          )}
+          {group(
+            t('type'),
+            (['asset', 'commission'] as const).map((type) =>
+              choice(
+                'type',
+                type,
+                tp(`types.${type}`),
+                facets.types.find((f) => f.slug === type)?.count ?? 0,
+              ),
+            ),
+          )}
           <div>
-            <h2 className="mb-2 font-semibold">{t('category')}</h2>
-            <ul className="space-y-1">
+            <h2 className="mb-1 font-semibold">{t('category')}</h2>
+            <ul>
               {categories.map((c) => (
                 <li key={c.slug}>
                   <Link
                     href={href(params, { category: c.slug, subcategory: undefined })}
-                    className={
-                      c.slug === params.category
-                        ? 'font-semibold text-accent-600'
-                        : 'hover:underline'
-                    }
+                    aria-current={c.slug === params.category || undefined}
+                    className={`flex justify-between gap-2 rounded px-1 py-1 hover:bg-white ${c.slug === params.category ? 'font-semibold text-accent-700' : 'text-stone-700'}`}
                   >
-                    {c.name[locale]} <span className="text-stone-400">({c.count})</span>
+                    {c.name[locale]}
+                    {/* Counts follow the other filters, so they are hidden once a category is chosen. */}
+                    {!params.category && (
+                      <span className="text-stone-500">
+                        {facets.categories.find((f) => f.slug === c.slug)?.count ?? 0}
+                      </span>
+                    )}
                   </Link>
                   {c.slug === params.category && (
-                    <ul className="mt-1 ml-3 space-y-1">
+                    <ul className="mb-1 ml-3 border-l-2 border-stone-200 pl-2">
                       {c.subcategories.map((s) => (
                         <li key={s.slug}>
                           <Link
                             href={href(params, { subcategory: s.slug })}
-                            className={
-                              s.slug === params.subcategory
-                                ? 'font-semibold text-accent-600'
-                                : 'text-stone-600 hover:underline'
-                            }
+                            className={`block py-0.5 hover:underline ${s.slug === params.subcategory ? 'font-semibold text-accent-700' : 'text-stone-600'}`}
                           >
-                            {s.name[locale]} ({s.count})
+                            {s.name[locale]}
                           </Link>
                         </li>
                       ))}
@@ -158,84 +222,54 @@ export default async function SearchPage({ searchParams }: PageProps<'/[locale]/
               ) : null,
             )}
             <h2 className="font-semibold">
-              {t('price')} ({cur})
+              {t('price')} ({cur === 'BDT' ? '৳' : '$'})
             </h2>
             <div className="flex gap-2">
-              <input
-                name="minPrice"
-                type="number"
-                min={0}
-                defaultValue={params.minPrice}
-                placeholder={t('min')}
-                className="field px-3 py-2"
-              />
-              <input
-                name="maxPrice"
-                type="number"
-                min={0}
-                defaultValue={params.maxPrice}
-                placeholder={t('max')}
-                className="field px-3 py-2"
-              />
+              {(['min', 'max'] as const).map((k) => (
+                <input
+                  key={k}
+                  name={`${k}Price`}
+                  type="number"
+                  min={0}
+                  defaultValue={params[`${k}Price`]}
+                  placeholder={t(k)}
+                  aria-label={`${t('price')}: ${t(k)}`}
+                  className="field px-3 py-2"
+                />
+              ))}
             </div>
             <button className="btn-outline w-full py-2">{t('apply')}</button>
           </form>
 
-          <div className="space-y-2">
-            <Link
-              href={href(params, { onSale: params.onSale ? undefined : 'true' })}
-              className="flex items-center gap-2"
-            >
-              <span
-                className={`h-4 w-4 rounded border ${params.onSale ? 'border-ink bg-ink' : 'border-stone-300 bg-white'}`}
-              />
-              {t('onSale')}
-            </Link>
-            <Link
-              href={href(params, { inStock: params.inStock ? undefined : 'true' })}
-              className="flex items-center gap-2"
-            >
-              <span
-                className={`h-4 w-4 rounded border ${params.inStock ? 'border-ink bg-ink' : 'border-stone-300 bg-white'}`}
-              />
-              {t('inStock')}
-            </Link>
-          </div>
-
-          {result.facets.brands.length > 0 && (
-            <div>
-              <h2 className="mb-2 font-semibold">{t('brand')}</h2>
-              <ul className="max-h-64 space-y-1 overflow-y-auto">
-                {result.facets.brands.map((b) => (
-                  <li key={b.name}>
-                    <Link
-                      href={href(params, { brand: params.brand === b.name ? undefined : b.name })}
-                      className={
-                        params.brand === b.name
-                          ? 'font-semibold text-accent-600'
-                          : 'hover:underline'
-                      }
-                    >
-                      {b.name} <span className="text-stone-400">({b.count})</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {group(
+            t('rating'),
+            ['4', '3'].map((n) => choice('minRating', n, t('stars', { n }))),
           )}
-          {hasFilters && (
-            <Link
-              href={params.q ? `/search?q=${encodeURIComponent(params.q)}` : '/search'}
-              className="block text-accent-600 hover:underline"
-            >
-              {t('clear')}
-            </Link>
+          {group(
+            t('engine'),
+            facets.engines
+              .filter((f) => f.slug !== 'any' || params.engine === 'any')
+              .map((f) => choice('engine', f.slug, ENGINE_NAMES[f.slug as Engine])),
           )}
+          {group(
+            t('game'),
+            facets.games.map((f) => choice('game', f.slug, gameName(f.slug), f.count)),
+          )}
+          {group(
+            t('license'),
+            facets.licenses.map((f) =>
+              choice('license', f.slug, tp(`licenses.${f.slug as License}`), f.count),
+            ),
+          )}
+          <ul>
+            {choice('onSale', 'true', t('onSale'))}
+            {choice('inStock', 'true', t('inStock'))}
+          </ul>
         </aside>
 
         <section>
           {result.items.length === 0 && semantic.length === 0 ? (
-            <p className="card p-10 text-center text-stone-500">{t('noResults')}</p>
+            <p className="card p-10 text-center text-stone-600">{t('noResults')}</p>
           ) : result.items.length === 0 ? null : (
             <ProductGrid>
               {result.items.map((p, i) => (
@@ -255,16 +289,16 @@ export default async function SearchPage({ searchParams }: PageProps<'/[locale]/
             </div>
           )}
           {result.pages > 1 && (
-            <nav className="mt-8 flex items-center justify-center gap-3 text-sm">
+            <nav className="mt-10 flex items-center justify-center gap-3 text-sm">
               {result.page > 1 && (
                 <Link
                   href={href(params, { page: String(result.page - 1) })}
                   className="btn-outline py-2"
                 >
-                  ← {t('prev')}
+                  {t('prev')}
                 </Link>
               )}
-              <span className="text-stone-500">
+              <span className="text-stone-600">
                 {t('page', { page: result.page, pages: result.pages })}
               </span>
               {result.page < result.pages && (
@@ -272,7 +306,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/[locale]/
                   href={href(params, { page: String(result.page + 1) })}
                   className="btn-outline py-2"
                 >
-                  {t('next')} →
+                  {t('next')}
                 </Link>
               )}
             </nav>

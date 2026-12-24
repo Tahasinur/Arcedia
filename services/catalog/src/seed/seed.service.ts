@@ -6,7 +6,7 @@ import { CONFIG, type CatalogConfig } from '../config.js';
 import { Product } from '../products/product.schema.js';
 import { StoreView } from '../stores/store.schema.js';
 
-/** Fills an empty catalog with the 194 demo products (see packages/demo-data). */
+/** Fills an empty catalog with the demo listings (see packages/demo-data). */
 @Injectable()
 export class SeedService implements OnApplicationBootstrap {
   private readonly logger = new Logger(SeedService.name);
@@ -52,7 +52,8 @@ export class SeedService implements OnApplicationBootstrap {
         slug: p.slug,
         title: p.title,
         description: p.description,
-        brand: p.brand,
+        listingType: p.listingType,
+        details: p.details,
         category: p.category,
         subcategory: p.subcategory,
         tags: p.tags,
@@ -62,22 +63,14 @@ export class SeedService implements OnApplicationBootstrap {
         options: p.options,
         variants: p.variants,
         totalStock: p.variants.reduce((n, v) => n + v.stock, 0),
-        specs: {
-          weightGrams: p.weightGrams,
-          dimensionsCm: p.dimensionsCm,
-          warranty: p.warranty,
-          shipping: p.shipping,
-          returnPolicy: p.returnPolicy,
-        },
         status: 'active',
         ratingAvg: rating ? Math.round((rating.sum / rating.count) * 100) / 100 : 0,
         ratingCount: rating?.count ?? 0,
-        // Deterministic popularity so "best sellers" looks realistic.
-        salesCount: (p.sourceId * 37) % 180,
+        salesCount: p.salesCount,
         createdAt: new Date(p.createdAt),
       };
     });
     await this.products.insertMany(docs, { ordered: false });
-    this.logger.log(`demo catalog loaded: ${docs.length} products`);
+    this.logger.log(`demo catalog loaded: ${docs.length} listings`);
   }
 }

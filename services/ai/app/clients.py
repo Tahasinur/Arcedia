@@ -56,7 +56,7 @@ class Services:
         rows = await self._get(f"{self.cfg.catalog_url}/internal/products/export{query}")
         return rows or []
 
-    async def products_by_ids(self, ids: list[str], currency: str = "COP") -> list[dict]:
+    async def products_by_ids(self, ids: list[str], currency: str = "USD") -> list[dict]:
         """Display-ready summaries (price in the viewer's currency), in the order given."""
         if not ids:
             return []
@@ -72,15 +72,15 @@ class Services:
         by_id = {r["id"]: r for r in rows}
         return [by_id[i] for i in ids if i in by_id]
 
-    async def product(self, slug: str, currency: str = "COP") -> dict | None:
+    async def product(self, slug: str, currency: str = "USD") -> dict | None:
         return await self._get(f"{self.cfg.catalog_url}/products/{slug}?currency={currency}")
 
-    async def usd_to_cop(self) -> float:
+    async def usd_to_bdt(self) -> float:
         now = time.monotonic()
         if self._rate and now - self._rate[1] < 3600:
             return self._rate[0]
         res = await self._get(f"{self.cfg.catalog_url}/currency/rates")
-        rate = float(((res or {}).get("rates") or {}).get("COP") or 4000)
+        rate = float(((res or {}).get("rates") or {}).get("BDT") or 122)
         self._rate = (rate, now)
         return rate
 
@@ -101,7 +101,7 @@ class Services:
         res = await self._get(f"{self.cfg.catalog_url}/products?{urlencode(params)}")
         return (res or {}).get("items", [])
 
-    async def bestsellers(self, currency: str = "COP", limit: int = 8) -> list[dict]:
+    async def bestsellers(self, currency: str = "USD", limit: int = 8) -> list[dict]:
         res = await self._get(
             f"{self.cfg.catalog_url}/products?sort=bestselling&limit={limit}&currency={currency}"
         )
@@ -118,7 +118,5 @@ class Services:
     async def wishlist_ids(self, token: str) -> list[str]:
         return await self._get(f"{self.cfg.engagement_url}/wishlist/ids", token=token) or []
 
-    async def track(self, tracking_number: str) -> dict | None:
-        return await self._get(
-            f"{self.cfg.fulfillment_url}/shipments/track/{tracking_number.strip().upper()}"
-        )
+    async def track(self, reference: str) -> dict | None:
+        return await self._get(f"{self.cfg.trades_url}/trades/track/{reference.strip().upper()}")

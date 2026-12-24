@@ -3,7 +3,7 @@
 export function ProductCardSkeleton() {
   return (
     <div className="overflow-hidden rounded-3xl bg-white ring-1 ring-stone-200">
-      <div className="skeleton aspect-square rounded-none" />
+      <div className="skeleton aspect-4/3 rounded-none" />
       <div className="space-y-2 p-4">
         <div className="skeleton h-3 w-1/3" />
         <div className="skeleton h-4 w-full" />

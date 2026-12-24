@@ -10,8 +10,8 @@ export function startCatalog() {
     title: 'Catalog service',
     description:
       'Products with variants, Atlas Search (typo-tolerant search and autocomplete), faceted ' +
-      'filtering, COP/USD pricing with live exchange rates, seller product management, ' +
-      'moderation, and stock reservations for checkout (MongoDB transactions).',
+      'filtering by type, engine, game and license, the approved-games rule for mods, ' +
+      'seller product management, moderation, and stock reservations for checkout (MongoDB transactions).',
   });
 }
 

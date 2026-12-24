@@ -7,14 +7,22 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { convert, type Currency, type EventPayloads, type EventType } from '@arcedia/contracts';
 import { EventBus, stageEvent, type AuthUser } from '@arcedia/service-kit';
 import { OrdersClient } from '../clients/orders.client.js';
 import { CONFIG, type PaymentsConfig } from '../config.js';
 import { DB, POOL, type Database } from '../db/database.module.js';
-import { connectedAccounts, payments, refunds, transfers, type Payment } from '../db/schema.js';
+import {
+  connectedAccounts,
+  payments,
+  refunds,
+  transfers,
+  type Payment,
+  type Refund,
+  type Transfer,
+} from '../db/schema.js';
 import { simulateCharge } from '../providers/mock.provider.js';
 import { PaymentProvider } from '../providers/payment-provider.js';
 
@@ -140,7 +148,7 @@ export class PaymentsService {
     return this.view(updated);
   }
 
-  /** Payment captured: record the seller shares as held transfers (escrow). */
+  /** Payment captured: record each trade's money as held. */
   async succeed(providerRef: string, card?: { brand: string; last4: string }) {
     const [payment] = await this.db
       .select()
@@ -215,136 +223,263 @@ export class PaymentsService {
         .where(eq(payments.id, payment.id));
       return;
     }
-    if (payment.status !== 'succeeded' && payment.status !== 'partially_refunded') return;
-    const order = await this.orders.get(orderId);
-    for (const s of order.sellers) {
-      const remaining = s.total - s.refunded;
-      if (remaining > 0)
-        await this.refund(
-          payment,
-          s.sellerOrderId,
-          remaining,
-          'order_cancelled',
-          `cancel:${s.sellerOrderId}`,
-        );
-    }
+    const held = await this.db.select().from(transfers).where(eq(transfers.orderId, orderId));
+    for (const t of held)
+      await this.refund(t.sellerOrderId, t.gross, 'order_cancelled', `cancel:${t.sellerOrderId}`);
+  }
+
+  // ----- held money: paid out or refunded, never both -----
+
+  /** The buyer approved, the review ended, or a problem was settled for the creator. */
+  async onTradeCompleted(trade: EventPayloads['trade.completed']) {
+    // Written before any money moves, so a full refund that arrives later is refused.
+    const { rows } = await this.pool.query<{ status: Transfer['status'] }>(
+      `UPDATE transfers SET payout_due = true, refund_due = $2
+       WHERE seller_order_id = $1 AND status <> 'reversed' RETURNING status`,
+      [trade.sellerOrderId, trade.refundAmount],
+    );
+    if (!rows[0]) throw new Error(`no held payment for trade ${trade.tradeId}`);
+    if (rows[0].status === 'released') return this.confirmAgain(trade.sellerOrderId);
+    if (trade.refundAmount > 0)
+      await this.refund(
+        trade.sellerOrderId,
+        trade.refundAmount,
+        'trade_partial_refund',
+        `trade:${trade.tradeId}`,
+        true,
+      );
+    await this.release(trade.sellerOrderId);
+  }
+
+  /** The deadline was missed, or a problem was settled for the buyer. */
+  async onRefundDue(trade: EventPayloads['trade.refund_due']) {
+    const [transfer] = await this.db
+      .select()
+      .from(transfers)
+      .where(eq(transfers.sellerOrderId, trade.sellerOrderId));
+    if (!transfer) throw new Error(`no held payment for trade ${trade.tradeId}`);
+    if (transfer.status === 'reversed') return this.confirmAgain(trade.sellerOrderId);
+    await this.refund(
+      trade.sellerOrderId,
+      transfer.gross,
+      'trade_refunded',
+      `trade:${trade.tradeId}`,
+    );
+  }
+
+  /** Trades asked again after the money had moved: repeat the confirmation, move nothing. */
+  private async confirmAgain(sellerOrderId: string) {
+    const [t] = await this.db
+      .select()
+      .from(transfers)
+      .where(eq(transfers.sellerOrderId, sellerOrderId));
+    await this.tx(async (tx) => {
+      if (t.status === 'released') await this.stagePayout(tx, t);
+      else await this.stageRefund(tx, t, t.refunded, true);
+    });
+  }
+
+  private stagePayout(tx: Tx, t: Transfer) {
+    return this.stage(
+      tx,
+      'payout.released',
+      {
+        orderId: t.orderId,
+        sellerOrderId: t.sellerOrderId,
+        storeId: t.storeId,
+        amount: t.amount,
+        currency: t.currency as Currency,
+      },
+      t.orderId,
+    );
+  }
+
+  private stageRefund(tx: Tx, t: Transfer, amount: number, repeat = false) {
+    return this.stage(
+      tx,
+      'refund.succeeded',
+      {
+        orderId: t.orderId,
+        sellerOrderId: t.sellerOrderId,
+        amount,
+        refundedTotal: t.refunded,
+        currency: t.currency as Currency,
+        ...(repeat && { repeat }),
+      },
+      t.orderId,
+    );
   }
 
   /**
-   * Refunds part of a payment for one seller order. `sourceId` (dispute or cancellation)
-   * makes it idempotent. Held money is taken back from the seller's pending transfer.
+   * Sends money back to the buyer. `sourceId` (trade or cancellation) makes it happen once.
+   * `beforePayout` marks the agreed part of a completed trade; any other refund is refused once
+   * the trade is due to be paid out.
    */
   async refund(
-    payment: Payment,
     sellerOrderId: string,
     amount: number,
     reason: string,
     sourceId: string,
+    beforePayout = false,
   ) {
-    if (amount <= 0) return;
-    const [done] = await this.db.select().from(refunds).where(eq(refunds.sourceId, sourceId));
-    if (done) return;
-    const allowed = Math.min(amount, payment.amount - payment.refunded);
-    if (allowed <= 0) return;
-    const result = await this.provider.refund(payment.providerRef!, allowed, reason);
-    await this.tx(async (tx) => {
-      await tx.query(
-        `INSERT INTO refunds (payment_id, seller_order_id, amount, reason, provider_ref, source_id) VALUES ($1,$2,$3,$4,$5,$6)`,
-        [payment.id, sellerOrderId, allowed, reason, result.ref, sourceId],
+    const claimed = await this.tx(async (tx) => {
+      const { rows } = await tx.query<{ payment_id: string; amount: number }>(
+        `UPDATE transfers SET status = 'refunding', claimed_at = now()
+         WHERE seller_order_id = $1 AND status = 'held' AND payout_due = $3
+           AND refunded < gross
+           AND NOT EXISTS (SELECT 1 FROM refunds WHERE source_id = $4)
+         RETURNING payment_id, LEAST($2, gross - refunded)::int AS amount`,
+        [sellerOrderId, amount, beforePayout, sourceId],
       );
-      const { rows } = await tx.query<{ amount: number; refunded: number }>(
-        `UPDATE payments SET refunded = refunded + $2, updated_at = now() WHERE id = $1 RETURNING amount, refunded`,
-        [payment.id, allowed],
+      if (!rows[0]) return null;
+      const { rows: created } = await tx.query<{ id: string }>(
+        `INSERT INTO refunds (payment_id, seller_order_id, amount, reason, source_id)
+         VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+        [rows[0].payment_id, sellerOrderId, rows[0].amount, reason, sourceId],
       );
-      const status = rows[0].refunded >= rows[0].amount ? 'refunded' : 'partially_refunded';
-      await tx.query('UPDATE payments SET status = $2 WHERE id = $1', [payment.id, status]);
-      await tx.query(
-        `UPDATE transfers SET amount = GREATEST(0, amount - $2),
-           status = CASE WHEN amount - $2 <= 0 AND status = 'held' THEN 'reversed' ELSE status END
-         WHERE seller_order_id = $1 AND status = 'held'`,
-        [sellerOrderId, allowed],
-      );
-      await this.stage(
-        tx,
-        'refund.succeeded',
-        {
-          orderId: payment.orderId,
-          sellerOrderId,
-          amount: allowed,
-          currency: payment.currency as Currency,
-        },
-        payment.orderId,
-      );
+      return created[0].id;
     });
-    payment.refunded += allowed;
+    if (claimed) await this.finishRefund(claimed);
+    else this.logger.warn(`refund ${sourceId} not started: the money is not held any more`);
   }
 
-  async onDisputeResolved(data: EventPayloads['dispute.resolved']) {
-    if (data.resolution === 'rejected' || data.refundAmount <= 0) return;
+  /** Second half of a refund. A crash or provider error leaves it for `finishInterrupted`. */
+  private async finishRefund(refundId: string) {
+    const [refund] = await this.db.select().from(refunds).where(eq(refunds.id, refundId));
     const [payment] = await this.db
       .select()
       .from(payments)
-      .where(eq(payments.orderId, data.orderId));
-    if (!payment) return;
-    await this.refund(
-      payment,
-      data.sellerOrderId,
-      data.refundAmount,
-      `dispute_${data.resolution}`,
-      `dispute:${data.disputeId}`,
-    );
+      .where(eq(payments.id, refund.paymentId));
+    let ref: string;
+    try {
+      ref = (
+        await this.provider.refund(
+          payment.providerRef!,
+          refund.amount,
+          refund.reason,
+          refund.sourceId,
+        )
+      ).ref;
+    } catch (error) {
+      this.logger.error(`refund ${refund.sourceId} will be retried: ${String(error)}`);
+      return;
+    }
+    await this.tx((tx) => this.recordRefund(tx, refund, ref));
   }
 
-  /** Delivered: release the seller's share (a Stripe Transfer to their Connect account). */
+  private async recordRefund(tx: Tx, refund: Refund, ref: string) {
+    const { rowCount } = await tx.query(
+      `UPDATE refunds SET status = 'succeeded', provider_ref = $2 WHERE id = $1 AND status = 'pending'`,
+      [refund.id, ref],
+    );
+    if (!rowCount) return;
+    await tx.query(
+      `UPDATE payments SET refunded = refunded + $2, updated_at = now(),
+         status = CASE WHEN refunded + $2 >= amount THEN 'refunded' ELSE 'partially_refunded' END
+       WHERE id = $1`,
+      [refund.paymentId, refund.amount],
+    );
+    // The fee shrinks with the sale: a full refund leaves no fee, half a refund leaves half.
+    const { rows } = await tx.query<{ gross: number; commission: number; refunded: number }>(
+      'SELECT gross, commission, refunded FROM transfers WHERE seller_order_id = $1 FOR UPDATE',
+      [refund.sellerOrderId],
+    );
+    const before = rows[0];
+    const refunded = before.refunded + refund.amount;
+    const kept = before.gross - refunded;
+    const fee = Math.round((before.commission * kept) / (before.gross - before.refunded));
+    await tx.query(
+      `UPDATE transfers SET refunded = $2, commission = $3, amount = $4, claimed_at = NULL,
+         status = $5 WHERE seller_order_id = $1`,
+      [refund.sellerOrderId, refunded, fee, kept - fee, kept === 0 ? 'reversed' : 'held'],
+    );
+    const { rows: after } = await tx.query<Transfer>(
+      `SELECT order_id AS "orderId", seller_order_id AS "sellerOrderId", refunded, currency
+       FROM transfers WHERE seller_order_id = $1`,
+      [refund.sellerOrderId],
+    );
+    await this.stageRefund(tx, after[0], refund.amount);
+  }
+
+  /** Pays the creator. Does nothing unless the money is held and the trade is completed. */
   async release(sellerOrderId: string) {
-    const [transfer] = await this.db
-      .select()
-      .from(transfers)
-      .where(and(eq(transfers.sellerOrderId, sellerOrderId), eq(transfers.status, 'held')));
-    if (!transfer) return;
+    const { rows } = await this.pool.query<{ id: string }>(
+      `UPDATE transfers SET status = 'releasing', claimed_at = now()
+       WHERE seller_order_id = $1 AND status = 'held' AND payout_due AND refunded >= refund_due
+       RETURNING id`,
+      [sellerOrderId],
+    );
+    if (rows[0]) await this.finishRelease(rows[0].id);
+  }
+
+  /** Second half of a payout. A crash or provider error leaves it for `finishInterrupted`. */
+  private async finishRelease(transferId: string) {
+    const [transfer] = await this.db.select().from(transfers).where(eq(transfers.id, transferId));
+    let ref: string | null;
+    try {
+      ref = transfer.amount > 0 ? await this.sendToCreator(transfer) : null;
+    } catch (error) {
+      this.logger.error(`payout ${transfer.sellerOrderId} will be retried: ${String(error)}`);
+      return;
+    }
+    await this.tx(async (tx) => {
+      const { rowCount } = await tx.query(
+        `UPDATE transfers SET status = 'released', released_at = now(), claimed_at = NULL, provider_ref = $2
+         WHERE id = $1 AND status = 'releasing'`,
+        [transfer.id, ref],
+      );
+      if (rowCount) await this.stagePayout(tx, transfer);
+    });
+    this.logger.log(`released ${transfer.amount} ${transfer.currency} to ${transfer.storeName}`);
+  }
+
+  private async sendToCreator(transfer: Transfer) {
     const [account] = await this.db
       .select()
       .from(connectedAccounts)
       .where(eq(connectedAccounts.storeId, transfer.storeId));
-    let ref: string | null = null;
-    if (this.provider.name === 'stripe' && account?.providerAccountId && transfer.amount > 0) {
+    let amount = transfer.amount;
+    let currency = transfer.currency as Currency;
+    if (this.provider.name === 'stripe') {
+      // The money stays held until the creator has an account to receive it.
+      if (!account?.providerAccountId) throw new Error('the creator has no payout account yet');
       // Stripe settles the platform balance in USD.
-      const [payment] = await this.db
-        .select()
-        .from(payments)
-        .where(eq(payments.id, transfer.paymentId));
-      const order = await this.orders.get(payment.orderId);
-      const amountUsd = convert(
-        transfer.amount,
-        transfer.currency as Currency,
-        'USD',
-        order.fxRate,
-      );
-      ref = (
-        await this.provider.transfer({
-          amount: amountUsd,
-          currency: 'USD',
-          destination: account.providerAccountId,
-          transferGroup: transfer.orderId,
-          sellerOrderId,
-        })
-      ).ref;
-    } else if (transfer.amount > 0) {
-      ref = (
-        await this.provider.transfer({
-          amount: transfer.amount,
-          currency: transfer.currency as Currency,
-          destination: account?.providerAccountId ?? 'mock',
-          transferGroup: transfer.orderId,
-          sellerOrderId,
-        })
-      ).ref;
+      const order = await this.orders.get(transfer.orderId);
+      amount = convert(amount, currency, 'USD', order.fxRate);
+      currency = 'USD';
     }
-    await this.db
-      .update(transfers)
-      .set({ status: 'released', releasedAt: new Date(), providerRef: ref })
-      .where(eq(transfers.id, transfer.id));
-    this.logger.log(`released ${transfer.amount} ${transfer.currency} to ${transfer.storeName}`);
+    const sent = await this.provider.transfer({
+      amount,
+      currency,
+      destination: account?.providerAccountId ?? 'mock',
+      transferGroup: transfer.orderId,
+      sellerOrderId: transfer.sellerOrderId,
+    });
+    return sent.ref;
+  }
+
+  /**
+   * Finishes payouts and refunds that were claimed but never confirmed. The direction was fixed
+   * by the claim, and the provider ignores a repeated idempotency key, so this cannot pay twice.
+   */
+  async finishInterrupted(olderThanSeconds = 60) {
+    const { rows: pending } = await this.pool.query<{ id: string; seller_order_id: string }>(
+      `UPDATE refunds SET claimed_at = now()
+       WHERE status = 'pending' AND claimed_at <= now() - $1 * interval '1 second'
+       RETURNING id, seller_order_id`,
+      [olderThanSeconds],
+    );
+    for (const r of pending) {
+      await this.finishRefund(r.id);
+      await this.release(r.seller_order_id);
+    }
+    const { rows: releasing } = await this.pool.query<{ id: string }>(
+      `UPDATE transfers SET claimed_at = now()
+       WHERE status = 'releasing' AND claimed_at <= now() - $1 * interval '1 second' RETURNING id`,
+      [olderThanSeconds],
+    );
+    for (const t of releasing) await this.finishRelease(t.id);
+    return pending.length + releasing.length;
   }
 
   // ----- sellers -----
@@ -356,14 +491,18 @@ export class PaymentsService {
       .where(eq(transfers.storeId, storeId))
       .orderBy(desc(transfers.createdAt))
       .limit(100);
-    const [totals] = await this.db
+    // Buyers pay in dollars or taka, so earnings are totalled per currency.
+    const totals = await this.db
       .select({
-        held: sql<number>`coalesce(sum(${transfers.amount}) FILTER (WHERE ${transfers.status} = 'held' AND ${transfers.currency} = 'COP'), 0)::bigint`,
-        released: sql<number>`coalesce(sum(${transfers.amount}) FILTER (WHERE ${transfers.status} = 'released' AND ${transfers.currency} = 'COP'), 0)::bigint`,
-        commission: sql<number>`coalesce(sum(${transfers.commission}) FILTER (WHERE ${transfers.currency} = 'COP'), 0)::bigint`,
+        currency: transfers.currency,
+        held: sql<number>`coalesce(sum(${transfers.amount}) FILTER (WHERE ${transfers.status} IN ('held', 'releasing', 'refunding')), 0)::bigint`,
+        released: sql<number>`coalesce(sum(${transfers.amount}) FILTER (WHERE ${transfers.status} = 'released'), 0)::bigint`,
+        commission: sql<number>`coalesce(sum(${transfers.commission}), 0)::bigint`,
       })
       .from(transfers)
-      .where(eq(transfers.storeId, storeId));
+      .where(eq(transfers.storeId, storeId))
+      .groupBy(transfers.currency)
+      .orderBy(desc(transfers.currency));
     const [account] = await this.db
       .select()
       .from(connectedAccounts)
@@ -371,18 +510,21 @@ export class PaymentsService {
     return {
       provider: this.provider.name,
       payoutsEnabled: account?.payoutsEnabled ?? false,
-      totals: {
-        currency: 'COP',
-        held: Number(totals.held),
-        released: Number(totals.released),
-        commission: Number(totals.commission),
-      },
+      totals: (totals.length
+        ? totals
+        : [{ currency: 'USD', held: 0, released: 0, commission: 0 }]
+      ).map((t) => ({
+        currency: t.currency,
+        held: Number(t.held),
+        released: Number(t.released),
+        commission: Number(t.commission),
+      })),
       transfers: list,
     };
   }
 
   async onboard(user: AuthUser) {
-    const returnUrl = `${this.config.siteUrl}/es/seller/payouts`;
+    const returnUrl = `${this.config.siteUrl}/en/seller/payouts`;
     const result = await this.provider.onboarding(user.storeId!, user.email, returnUrl);
     const enabled = this.provider.name === 'mock';
     await this.db

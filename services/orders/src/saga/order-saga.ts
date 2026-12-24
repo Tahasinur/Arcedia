@@ -1,17 +1,9 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { EventBus } from '@arcedia/service-kit';
-import type { SellerOrderStatus } from '../db/schema.js';
 import { OrdersService } from '../orders/orders.service.js';
 
-const SHIPMENT_TO_SELLER_STATUS: Record<string, SellerOrderStatus> = {
-  label_created: 'processing',
-  in_transit: 'shipped',
-  out_for_delivery: 'shipped',
-  delivered: 'delivered',
-};
-
 /**
- * Orders' side of the saga: reacts to stock, payment, shipping and refund events.
+ * Orders' side of the saga: reacts to stock, payment, trade and refund events.
  * Every transition is idempotent (it checks the current status inside a transaction).
  */
 @Injectable()
@@ -29,18 +21,16 @@ export class OrderSaga implements OnModuleInit, OnModuleDestroy {
       this.orders.cancel(data.orderId, `out_of_stock${data.sku ? `:${data.sku}` : ''}`),
     );
     this.bus.on('payment.succeeded', ({ data }) => this.orders.markPaid(data.orderId));
-    this.bus.on('shipment.status_changed', async ({ data }) => {
-      const status = SHIPMENT_TO_SELLER_STATUS[data.status];
-      if (status)
-        await this.orders.setSellerStatus(
-          data.sellerOrderId,
-          status,
-          `Shipment ${data.status}`,
-          data.trackingNumber,
-        );
-    });
+    for (const type of [
+      'trade.funded',
+      'trade.delivered',
+      'trade.changes_requested',
+      'trade.disputed',
+      'trade.completed',
+    ] as const)
+      this.bus.on(type, ({ data }) => this.orders.followTrade(data));
     this.bus.on('refund.succeeded', ({ data }) =>
-      this.orders.applyRefund(data.sellerOrderId, data.amount),
+      this.orders.applyRefund(data.sellerOrderId, data.refundedTotal),
     );
     this.sweeper = setInterval(async () => {
       try {

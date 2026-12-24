@@ -22,10 +22,10 @@ export function CurrencySwitch({ current }: { current: Currency }) {
         });
         start(() => router.refresh());
       }}
-      className="rounded-full border border-stone-300 bg-white px-2 py-1 text-xs font-bold"
+      className="rounded-lg bg-white/15 px-2 py-1.5 text-xs font-semibold [&>option]:text-ink"
     >
-      <option value="COP">COP $</option>
       <option value="USD">USD $</option>
+      <option value="BDT">BDT ৳</option>
     </select>
   );
 }
@@ -40,7 +40,7 @@ export function LanguageSwitch() {
     <button
       type="button"
       onClick={() => router.replace(pathname + window.location.search, { locale: next })}
-      className="rounded-full border border-stone-300 px-3 py-1 text-xs font-bold hover:border-ink"
+      className="rounded-lg bg-white/15 px-3 py-1.5 text-xs font-semibold hover:bg-white/25"
       title={t('language')}
     >
       {next.toUpperCase()}

@@ -1,91 +1,89 @@
+export interface Names {
+  en: string;
+  es: string;
+}
+
 export interface DemoCategory {
   slug: string;
-  name: { en: string; es: string };
+  name: Names;
   icon: string;
-  /** DummyJSON categories grouped under this one. */
-  sources: string[];
+  subcategories: string[];
 }
 
 export const CATEGORIES: DemoCategory[] = [
   {
-    slug: 'electronics',
-    name: { en: 'Electronics', es: 'Tecnología' },
-    icon: 'smartphone',
-    sources: ['smartphones', 'laptops', 'tablets', 'mobile-accessories'],
+    slug: 'mods',
+    name: { en: 'Mods', es: 'Mods' },
+    icon: 'puzzle',
+    subcategories: ['gameplay-mods', 'cosmetic-mods'],
   },
   {
-    slug: 'home',
-    name: { en: 'Home & Kitchen', es: 'Hogar y cocina' },
-    icon: 'sofa',
-    sources: ['furniture', 'home-decoration', 'kitchen-accessories'],
+    slug: 'maps',
+    name: { en: 'Maps and levels', es: 'Mapas y niveles' },
+    icon: 'map',
+    subcategories: ['levels', 'worlds'],
   },
   {
-    slug: 'beauty',
-    name: { en: 'Beauty', es: 'Belleza' },
-    icon: 'sparkles',
-    sources: ['beauty', 'skin-care', 'fragrances'],
+    slug: 'characters',
+    name: { en: 'Characters', es: 'Personajes' },
+    icon: 'user',
+    subcategories: ['sprites', 'portraits'],
   },
   {
-    slug: 'fashion',
-    name: { en: 'Fashion', es: 'Moda' },
-    icon: 'shirt',
-    sources: ['mens-shirts', 'tops', 'womens-dresses', 'mens-shoes', 'womens-shoes', 'womens-bags'],
+    slug: 'art-2d',
+    name: { en: '2D art', es: 'Arte 2D' },
+    icon: 'palette',
+    subcategories: ['tilesets', 'icons', 'backgrounds'],
   },
   {
-    slug: 'accessories',
-    name: { en: 'Watches & Jewellery', es: 'Relojes y joyería' },
-    icon: 'watch',
-    sources: ['mens-watches', 'womens-watches', 'womens-jewellery', 'sunglasses'],
+    slug: 'models-3d',
+    name: { en: '3D models', es: 'Modelos 3D' },
+    icon: 'box',
+    subcategories: ['props', 'vehicles', 'environments'],
   },
   {
-    slug: 'groceries',
-    name: { en: 'Groceries', es: 'Mercado' },
-    icon: 'shopping-basket',
-    sources: ['groceries'],
+    slug: 'audio',
+    name: { en: 'Music and sound', es: 'Música y sonido' },
+    icon: 'music',
+    subcategories: ['music', 'sound-effects'],
   },
   {
-    slug: 'sports',
-    name: { en: 'Sports', es: 'Deportes' },
-    icon: 'dumbbell',
-    sources: ['sports-accessories'],
+    slug: 'ui',
+    name: { en: 'Interface kits', es: 'Interfaces' },
+    icon: 'layout',
+    subcategories: ['hud', 'menus'],
   },
   {
-    slug: 'motor',
-    name: { en: 'Motor', es: 'Motor' },
-    icon: 'bike',
-    sources: ['motorcycle', 'vehicle'],
+    slug: 'tools',
+    name: { en: 'Scripts and tools', es: 'Scripts y herramientas' },
+    icon: 'code',
+    subcategories: ['scripts', 'shaders'],
   },
 ];
 
-export const SUBCATEGORY_NAMES: Record<string, { en: string; es: string }> = {
-  smartphones: { en: 'Smartphones', es: 'Celulares' },
-  laptops: { en: 'Laptops', es: 'Portátiles' },
-  tablets: { en: 'Tablets', es: 'Tabletas' },
-  'mobile-accessories': { en: 'Mobile accessories', es: 'Accesorios para celular' },
-  furniture: { en: 'Furniture', es: 'Muebles' },
-  'home-decoration': { en: 'Home decor', es: 'Decoración' },
-  'kitchen-accessories': { en: 'Kitchen', es: 'Cocina' },
-  beauty: { en: 'Makeup', es: 'Maquillaje' },
-  'skin-care': { en: 'Skin care', es: 'Cuidado de la piel' },
-  fragrances: { en: 'Fragrances', es: 'Perfumes' },
-  'mens-shirts': { en: "Men's shirts", es: 'Camisas de hombre' },
-  tops: { en: 'Tops', es: 'Blusas y tops' },
-  'womens-dresses': { en: 'Dresses', es: 'Vestidos' },
-  'mens-shoes': { en: "Men's shoes", es: 'Zapatos de hombre' },
-  'womens-shoes': { en: "Women's shoes", es: 'Zapatos de mujer' },
-  'womens-bags': { en: 'Bags', es: 'Bolsos' },
-  'mens-watches': { en: "Men's watches", es: 'Relojes de hombre' },
-  'womens-watches': { en: "Women's watches", es: 'Relojes de mujer' },
-  'womens-jewellery': { en: 'Jewellery', es: 'Joyería' },
-  sunglasses: { en: 'Sunglasses', es: 'Gafas de sol' },
-  groceries: { en: 'Groceries', es: 'Mercado' },
-  'sports-accessories': { en: 'Sports gear', es: 'Artículos deportivos' },
-  motorcycle: { en: 'Motorcycles', es: 'Motos' },
-  vehicle: { en: 'Vehicles', es: 'Vehículos' },
+export const SUBCATEGORY_NAMES: Record<string, Names> = {
+  'gameplay-mods': { en: 'Gameplay mods', es: 'Mods de juego' },
+  'cosmetic-mods': { en: 'Cosmetic mods', es: 'Mods cosméticos' },
+  levels: { en: 'Levels', es: 'Niveles' },
+  worlds: { en: 'World maps', es: 'Mapas del mundo' },
+  sprites: { en: 'Sprites', es: 'Sprites' },
+  portraits: { en: 'Portraits', es: 'Retratos' },
+  tilesets: { en: 'Tilesets', es: 'Tilesets' },
+  icons: { en: 'Icons', es: 'Iconos' },
+  backgrounds: { en: 'Backgrounds', es: 'Fondos' },
+  props: { en: 'Props', es: 'Objetos' },
+  vehicles: { en: 'Vehicles', es: 'Vehículos' },
+  environments: { en: 'Environments', es: 'Entornos' },
+  music: { en: 'Music', es: 'Música' },
+  'sound-effects': { en: 'Sound effects', es: 'Efectos de sonido' },
+  hud: { en: 'In-game HUD', es: 'HUD' },
+  menus: { en: 'Menus', es: 'Menús' },
+  scripts: { en: 'Scripts', es: 'Scripts' },
+  shaders: { en: 'Shaders', es: 'Shaders' },
 };
 
-export function parentCategory(source: string): DemoCategory {
-  const found = CATEGORIES.find((c) => c.sources.includes(source));
-  if (!found) throw new Error(`Unknown category ${source}`);
+export function parentCategory(subcategory: string): DemoCategory {
+  const found = CATEGORIES.find((c) => c.subcategories.includes(subcategory));
+  if (!found) throw new Error(`Unknown subcategory ${subcategory}`);
   return found;
 }

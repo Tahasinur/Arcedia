@@ -7,7 +7,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
   const locale = hasLocale(routing.locales, requested) ? requested : routing.defaultLocale;
   return {
     locale,
-    timeZone: 'America/Bogota',
+    timeZone: 'Asia/Dhaka',
     messages: (await import(`../../messages/${locale}.json`)).default,
   };
 });

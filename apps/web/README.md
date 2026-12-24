@@ -12,16 +12,19 @@ Next.js 16 (App Router, React 19) + Tailwind 4 + next-intl (ES/EN).
   for the Socket.IO handshake (chat, notification bell).
 - **Pages**: home, search with facets and AI semantic fallback, product (variants, reviews,
   wishlist, ask the seller, AI similar products), stores with reputation, cart, checkout with
-  an address book, payment (saved cards, Stripe Elements or test cards) with a full-screen
+  a delivery email and commission brief, payment (saved cards, Stripe Elements or test cards) with a full-screen
   processing / approved / declined animation, saved payment methods, profile photo upload
   (cropped in the browser, straight to Cloudinary), orders with live tracking and
   disputes, messages, wishlist, account security (2FA, sessions, audit), seller center with
   the AI copywriter, admin console, and a floating AI shopping assistant.
 - **Motion**: skeleton loaders for every main route (`loading.tsx`), a navigation progress bar,
-  spinners on every pending action, toasts, scroll reveal and hover micro-interactions. All of
+  spinners on every pending action, toasts, and one opening animation on the home page (the trade window). All of
   it respects `prefers-reduced-motion`.
-- Guest carts (`arc_cart` cookie) are merged into the account at sign-in; currency (COP/USD) and
+- Guest carts (`arc_cart` cookie) are merged into the account at sign-in; currency (USD/BDT) and
   language are per-visitor preferences.
+
+- **Look**: colors, corners and buttons are tokens at the top of `src/app/globals.css`. Covers are
+  drawn by `scripts/listing-art.mjs`.
 
 ## Development
 

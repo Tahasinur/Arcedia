@@ -41,13 +41,6 @@ export class OrdersController {
   }
 
   @Roles('seller')
-  @Post('seller/orders/:id/accept')
-  @HttpCode(200)
-  accept(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
-    return this.orders.sellerAccept(id, user);
-  }
-
-  @Roles('seller')
   @Get('seller/sales')
   sales(@CurrentUser() user: AuthUser) {
     return this.orders.sellerSales(user.storeId!);
@@ -72,8 +65,8 @@ export class OrdersController {
 
   @Internal()
   @Get('internal/orders/:id')
-  forPayment(@Param('id', ParseUUIDPipe) id: string) {
-    return this.orders.forPayment(id);
+  internal(@Param('id', ParseUUIDPipe) id: string) {
+    return this.orders.internal(id);
   }
 
   @Internal()

@@ -39,7 +39,7 @@ const server = createServer((req, res) => {
               slug: 'lamp',
               title: 'Lámpara',
               image: null,
-              price: currency === 'COP' ? catalogPriceUsd.value * 40 : catalogPriceUsd.value,
+              price: currency === 'BDT' ? catalogPriceUsd.value * 120 : catalogPriceUsd.value,
               currency,
               store: { id: STORE, name: 'Casa', slug: 'casa' },
             })),
@@ -74,7 +74,7 @@ export function token(
   sub: string,
   roles: Role[] = ['buyer'],
   storeId?: string,
-  name = 'Laura Gómez',
+  name = 'Maya Chen',
 ) {
   return new SignJWT({ email: 'x@example.com', name, roles, ...(storeId && { storeId }) })
     .setProtectedHeader({ alg: 'RS256', kid: 'test' })

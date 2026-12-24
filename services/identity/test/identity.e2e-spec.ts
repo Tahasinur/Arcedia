@@ -50,13 +50,13 @@ describe('Identity service (e2e)', () => {
     });
 
     it('logs in the seeded demo buyer', async () => {
-      const res = await login('laura@arcedia.dev', 'Arcedia2026!').expect(200);
-      expect(res.body.user.name).toBe('Laura Gómez');
+      const res = await login('maya@arcedia.dev', 'Arcedia2026!').expect(200);
+      expect(res.body.user.name).toBe('Maya Chen');
     });
 
     it('uses the same error for unknown emails and wrong passwords', async () => {
       const a = await login('nobody@example.com', 'Whatever1').expect(401);
-      const b = await login('laura@arcedia.dev', 'Wrong1234').expect(401);
+      const b = await login('maya@arcedia.dev', 'Wrong1234').expect(401);
       expect(a.body.message).toBe(b.body.message);
     });
 
@@ -69,7 +69,7 @@ describe('Identity service (e2e)', () => {
 
   describe('sessions', () => {
     it('rotates refresh tokens and revokes the family on reuse', async () => {
-      const { body: first } = await login('andres@arcedia.dev', 'Arcedia2026!').expect(200);
+      const { body: first } = await login('leo@arcedia.dev', 'Arcedia2026!').expect(200);
       const { body: second } = await http()
         .post('/auth/refresh')
         .send({ refreshToken: first.refreshToken })
@@ -171,11 +171,11 @@ describe('Identity service (e2e)', () => {
     });
 
     it('serves public store pages', async () => {
-      const res = await http().get('/stores/tecnonova').expect(200);
+      const res = await http().get('/stores/pixel-foundry').expect(200);
       expect(res.body).toMatchObject({
-        name: 'TecnoNova',
-        city: 'Bogotá',
-        ownerName: 'Camilo Restrepo',
+        name: 'Pixel Foundry',
+        city: 'Gothenburg',
+        ownerName: 'Nora Lindqvist',
       });
       expect((await http().get('/stores').expect(200)).body.length).toBeGreaterThanOrEqual(8);
     });
@@ -189,10 +189,10 @@ describe('Identity service (e2e)', () => {
 
       const admin = await http().post('/auth/demo').send({ role: 'admin' }).expect(200);
       const users = await http()
-        .get('/admin/users?search=laura')
+        .get('/admin/users?search=maya')
         .set('Authorization', `Bearer ${admin.body.accessToken}`)
         .expect(200);
-      expect(users.body[0].email).toBe('laura@arcedia.dev');
+      expect(users.body[0].email).toBe('maya@arcedia.dev');
     });
 
     it('suspends accounts and kills their sessions', async () => {

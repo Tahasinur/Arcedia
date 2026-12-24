@@ -1,0 +1,1 @@
+ALTER TABLE "seller_orders" DROP COLUMN "tracking_number";

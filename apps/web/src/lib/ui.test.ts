@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { brandOf, expiryOf } from '@/components/payments/CardFace';
 import { avatarSrc } from '@/components/ui/Avatar';
+import { timeLeft } from './time-left';
 import { toast, useToasts } from './toast';
 
 describe('card helpers', () => {
@@ -40,5 +41,15 @@ describe('toasts', () => {
     vi.advanceTimersByTime(4000);
     expect(useToasts.getState().toasts).toEqual([]);
     vi.useRealTimers();
+  });
+});
+
+describe('timeLeft', () => {
+  it('shows the two units that matter', () => {
+    const minute = 60_000;
+    expect(timeLeft(51 * 60 * minute)).toEqual({ unit: 'days', a: 2, b: 3 });
+    expect(timeLeft(125 * minute)).toEqual({ unit: 'hours', a: 2, b: 5 });
+    expect(timeLeft(minute + 500)).toEqual({ unit: 'minutes', a: 1, b: 1 });
+    expect(timeLeft(-5)).toEqual({ unit: 'minutes', a: 0, b: 0 });
   });
 });

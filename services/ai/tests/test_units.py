@@ -14,18 +14,18 @@ def cosine(a, b):
 
 
 def test_spanish_words_expand_to_catalog_vocabulary():
-    assert {"phone", "smartphone"} <= set(tokens("Busco un celular barato"))
-    assert "busco" not in tokens("Busco un celular")  # stopword
-    assert "audifonos" in tokens("audífonos")  # accents stripped
+    assert {"character", "hero"} <= set(tokens("Busco un héroe barato"))
+    assert "busco" not in tokens("Busco un héroe")  # stopword
+    assert "musica" in tokens("música")  # accents stripped
 
 
 @pytest.mark.parametrize(
     ("query", "expected"),
     [
-        ("celular", "p-phone"),
-        ("audífonos inalámbricos", "p-earbuds"),
-        ("sofá para la sala", "p-sofa"),
-        ("perfume de mujer", "p-perfume"),
+        ("música para una batalla", "p-boss"),
+        ("efectos de sonido", "p-chimes"),
+        ("bosque para un juego", "p-forest"),
+        ("retrato de mi personaje", "p-hero"),
     ],
 )
 def test_local_embeddings_rank_the_right_product_first(query, expected):
@@ -37,46 +37,46 @@ def test_local_embeddings_rank_the_right_product_first(query, expected):
 
 def test_vectors_are_normalised_and_deterministic():
     e = HashingEmbedder()
-    v = e.vector("iPhone X")
-    assert v == e.vector("iPhone X")
+    v = e.vector("Forest Path")
+    assert v == e.vector("Forest Path")
     assert abs(sum(x * x for x in v) - 1) < 1e-9
     assert len(v) == e.dims
 
 
 @pytest.mark.parametrize(
-    ("message", "currency", "query", "budget"),
+    ("message", "query", "budget"),
     [
-        ("audífonos por menos de 200 mil", "COP", "audifonos", 200_000),
-        ("un portátil hasta 3 millones", "COP", "un portatil", 3_000_000),
-        ("zapatos no mas de 150.000", "COP", "zapatos", 150_000),
-        ("sunglasses under $49.5", "USD", "sunglasses", 49.5),
-        ("una lámpara bonita", "COP", "una lámpara bonita", None),
+        ("sprites por menos de $20", "sprites", 20),
+        ("boss music under $49.5", "boss music", 49.5),
+        ("icons below 1,500 taka", "icons", 1500),
+        ("a tileset up to ৳5k", "a tileset", 5000),
+        ("a full game kit under 1 lakh tk", "a full game kit", 100_000),
+        ("un mapa bonito", "un mapa bonito", None),
     ],
 )
-def test_budget_extraction(message, currency, query, budget):
-    assert extract_budget(message, currency) == (query, budget)
+def test_budget_extraction(message, query, budget):
+    assert extract_budget(message) == (query, budget)
 
 
 def test_money_formats_minor_units():
-    assert money(2_000_000, "COP") == "$ 20.000"
-    assert money(4999, "USD") == "US$49.99"
+    assert money(122_000, "BDT") == "৳1,220"
+    assert money(4999, "USD") == "$49.99"
 
 
 def test_price_filters_convert_to_usd_cents():
-    assert to_usd_cents(20_000_000, "COP", 4000) == 5000  # $200.000 COP = US$50
-    assert to_usd_cents(5000, "USD", 4000) == 5000
+    assert to_usd_cents(600_000, "BDT", 120) == 5000  # ৳6,000 = $50
+    assert to_usd_cents(5000, "USD", 120) == 5000
 
 
 async def test_copywriter_template_uses_only_the_sellers_notes():
     out = await Copywriter("", "unused").write(
-        "Lámpara de escritorio", "luz LED cálida; brazo ajustable, USB-C", "home", "Lumo",
-        "friendly", "es",
-    )  # fmt: skip
+        "Cave Tiles", "120 tiles; autotile ready, PNG files", "art-2d", "friendly", "en"
+    )
     assert out["provider"] == "local"
-    assert out["title"] == "Lumo Lámpara de escritorio"
-    assert out["bullets"] == ["Luz LED cálida", "Brazo ajustable", "USB-C"]
-    assert "luz led cálida" in out["description"]
-    assert "lampara" in out["tags"] or "lámpara" in out["tags"]
+    assert out["title"] == "Cave Tiles"
+    assert out["bullets"] == ["120 tiles", "Autotile ready", "PNG files"]
+    assert "autotile ready" in out["description"]
+    assert "cave" in out["tags"]
 
 
 def test_rate_limit_hint_is_parsed_and_capped():

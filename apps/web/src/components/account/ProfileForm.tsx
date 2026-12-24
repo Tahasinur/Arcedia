@@ -23,7 +23,7 @@ export function ProfileForm({ user }: { user: CurrentUser }) {
     <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2">
         <label className="label" htmlFor="name">
-          Nombre / Name
+          {t('name')}
         </label>
         <input id="name" name="name" defaultValue={user.name} className="field" />
       </div>
@@ -32,8 +32,8 @@ export function ProfileForm({ user }: { user: CurrentUser }) {
           {t('preferredCurrency')}
         </label>
         <select id="currency" name="currency" defaultValue={user.currency} className="field">
-          <option value="COP">COP</option>
-          <option value="USD">USD</option>
+          <option value="USD">USD ($)</option>
+          <option value="BDT">BDT (৳)</option>
         </select>
       </div>
       <div>

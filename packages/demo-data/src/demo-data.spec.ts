@@ -1,5 +1,19 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { listingProblem } from '@arcedia/contracts';
 import { describe, expect, it } from 'vitest';
-import { CATEGORIES, demoId, demoProducts, demoReviews, STORES, USERS } from './index.js';
+import {
+  CATEGORIES,
+  demoId,
+  demoOrders,
+  demoProducts,
+  demoReviews,
+  STORES,
+  SUBCATEGORY_NAMES,
+  USERS,
+} from './index.js';
+
+const unique = (list: unknown[]) => new Set(list).size === list.length;
 
 describe('demo data', () => {
   const products = demoProducts();
@@ -11,46 +25,87 @@ describe('demo data', () => {
     );
   });
 
-  it('assigns every product to a store and a top-level category', () => {
-    expect(products).toHaveLength(194);
-    const storeIds = new Set(STORES.map((s) => s.id));
-    const categories = new Set(CATEGORIES.map((c) => c.slug));
-    for (const p of products) {
-      expect(storeIds.has(p.storeId)).toBe(true);
-      expect(categories.has(p.category)).toBe(true);
-      expect(p.variants.length).toBeGreaterThan(0);
-      expect(p.priceUsd).toBeGreaterThan(0);
+  it('gives every creator eight listings, including commissions', () => {
+    expect(products).toHaveLength(64);
+    for (const store of STORES) {
+      const own = products.filter((p) => p.storeId === store.id);
+      expect(own).toHaveLength(8);
+      expect(own.some((p) => p.listingType === 'commission')).toBe(true);
     }
   });
 
-  it('gives apparel and shoes size variants whose stock adds up', () => {
-    const shirt = products.find((p) => p.subcategory === 'mens-shirts')!;
-    expect(shirt.options).toEqual([{ name: 'size', values: ['S', 'M', 'L', 'XL'] }]);
-    const shoes = products.find((p) => p.subcategory === 'mens-shoes')!;
-    expect(shoes.variants).toHaveLength(6);
+  it('follows the same rules as a real listing', () => {
+    for (const p of products) {
+      expect(listingProblem(p.listingType, p.category, p.details), p.title).toBeNull();
+      expect(p.variants).toHaveLength(1);
+      expect(p.variants[0].stock).toBeGreaterThan(0);
+    }
   });
 
-  it('marks sale prices below the compare-at price', () => {
+  it('puts something in every category and subcategory', () => {
+    const used = new Set(products.map((p) => p.subcategory));
+    for (const c of CATEGORIES)
+      for (const s of c.subcategories) {
+        expect(used.has(s), s).toBe(true);
+        expect(SUBCATEGORY_NAMES[s]).toBeDefined();
+      }
+  });
+
+  it('marks sale prices below the earlier price', () => {
     const sale = products.filter((p) => p.compareAtUsd);
-    expect(sale.length).toBeGreaterThan(20);
+    expect(sale.length).toBeGreaterThan(8);
     expect(sale.every((p) => p.priceUsd < p.compareAtUsd!)).toBe(true);
   });
 
-  it('has unique slugs, users and reviews', () => {
-    expect(new Set(products.map((p) => p.slug)).size).toBe(products.length);
-    expect(new Set(USERS.map((u) => u.email)).size).toBe(USERS.length);
-    expect(demoReviews().length).toBe(582);
+  it('has unique slugs, SKUs, users and reviews, and ratings that differ', () => {
+    expect(unique(products.map((p) => p.slug))).toBe(true);
+    expect(unique(products.map((p) => p.variants[0].sku))).toBe(true);
+    expect(unique(USERS.map((u) => u.email))).toBe(true);
+    const reviews = demoReviews();
+    expect(reviews).toEqual(demoReviews());
+    expect(unique(reviews.map((r) => r.id))).toBe(true);
+    expect(new Set(reviews.map((r) => r.rating))).toEqual(new Set([2, 3, 4, 5]));
+  });
+
+  it('has artwork for every listing', () => {
+    const folder = fileURLToPath(new URL('../../../apps/web/public', import.meta.url));
+    const missing = products.flatMap((p) => p.images).filter((i) => !existsSync(folder + i));
+    expect(missing).toEqual([]);
   });
 });
 
 describe('demo orders', () => {
-  it('is deterministic and uses real products', async () => {
-    const { demoOrders } = await import('./orders.js');
-    const a = demoOrders();
-    expect(a).toEqual(demoOrders());
-    expect(a).toHaveLength(80);
-    const ids = new Set(demoProducts().map((p) => p.id));
-    expect(a.every((o) => o.lines.every((l) => ids.has(l.productId)))).toBe(true);
-    expect(new Set(a.map((o) => o.status))).toEqual(new Set(['delivered', 'shipped', 'paid']));
+  const orders = demoOrders();
+
+  it('is deterministic and only sells listings that already existed', () => {
+    expect(orders).toEqual(demoOrders());
+    expect(orders).toHaveLength(80);
+    const created = new Map(demoProducts().map((p) => [p.id, p.createdAt]));
+    expect(orders.every((o) => o.lines.every((l) => created.get(l.productId)! < o.createdAt))).toBe(
+      true,
+    );
+  });
+
+  it('gives every line its own trade and shows every state once paid', () => {
+    const lines = orders.flatMap((o) => o.lines);
+    expect(new Set(lines.map((l) => l.sellerOrderId)).size).toBe(lines.length);
+    expect(new Set(lines.map((l) => l.tradeReference)).size).toBe(lines.length);
+    expect(new Set(lines.map((l) => l.state))).toEqual(
+      new Set(['in_progress', 'reviewing', 'disputed', 'completed', 'refunded']),
+    );
+    // Assets are ready-made, so nobody waits for the creator to make them.
+    expect(lines.some((l) => l.listingType === 'asset' && l.state === 'in_progress')).toBe(false);
+  });
+
+  it('orders commissions once and with a brief', () => {
+    const withCommission = orders.filter((o) =>
+      o.lines.some((l) => l.listingType === 'commission'),
+    );
+    expect(withCommission.length).toBeGreaterThan(5);
+    for (const o of orders) {
+      const commissions = o.lines.filter((l) => l.listingType === 'commission');
+      expect(Boolean(o.brief)).toBe(commissions.length > 0);
+      expect(commissions.every((l) => l.quantity === 1)).toBe(true);
+    }
   });
 });

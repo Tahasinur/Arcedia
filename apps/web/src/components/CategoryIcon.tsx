@@ -1,27 +1,27 @@
 import {
-  Bike,
-  Dumbbell,
-  Shirt,
-  ShoppingBasket,
-  Smartphone,
-  Sofa,
-  Sparkles,
-  Watch,
+  Box,
+  Code2,
+  LayoutPanelTop,
+  Map,
+  Music,
+  Palette,
+  Puzzle,
+  UserRound,
   type LucideIcon,
 } from 'lucide-react';
 
 const ICONS: Record<string, LucideIcon> = {
-  smartphone: Smartphone,
-  sofa: Sofa,
-  sparkles: Sparkles,
-  shirt: Shirt,
-  watch: Watch,
-  'shopping-basket': ShoppingBasket,
-  dumbbell: Dumbbell,
-  bike: Bike,
+  puzzle: Puzzle,
+  map: Map,
+  user: UserRound,
+  palette: Palette,
+  box: Box,
+  music: Music,
+  layout: LayoutPanelTop,
+  code: Code2,
 };
 
 export function CategoryIcon({ name, className }: { name: string; className?: string }) {
-  const Icon = ICONS[name] ?? ShoppingBasket;
+  const Icon = ICONS[name] ?? Puzzle;
   return <Icon className={className} aria-hidden />;
 }

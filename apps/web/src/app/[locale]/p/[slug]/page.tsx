@@ -8,6 +8,7 @@ import { Link } from '@/i18n/navigation';
 import { api, ApiError, currency, session } from '@/lib/api';
 import type { ProductDetail, ProductSummary } from '@/lib/types';
 import { Gallery } from './Gallery';
+import { ListingDetails } from './ListingDetails';
 import { ProductPurchase } from './ProductPurchase';
 import { ProductSocial } from './ProductSocial';
 import { Reviews, type ReviewPage } from './Reviews';
@@ -44,7 +45,7 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
     items: [],
     page: 1,
   };
-  const [related, reviews, user] = await Promise.all([
+  const [related, reviews, user, reputation] = await Promise.all([
     // Semantic neighbours from the AI service; the catalog's same-category list as fallback.
     api<{ items: ProductSummary[] }>(
       `/ai/similar/${product.id}?currency=${product.currency}&limit=4`,
@@ -61,8 +62,12 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
       ),
     api<ReviewPage>(`/reviews/products/${product.id}`, { auth: false }).catch(() => emptyReviews),
     session(),
+    api<{ avg: number; count: number }>(`/reputation/stores/${product.store.id}`, {
+      auth: false,
+      revalidate: 60,
+    }).catch(() => null),
   ]);
-  const specs = product.specs;
+  const commission = product.listingType === 'commission';
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -70,7 +75,6 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
     name: product.title,
     image: product.images,
     description: product.description,
-    brand: product.brand ?? undefined,
     offers: {
       '@type': 'Offer',
       priceCurrency: product.currency,
@@ -93,22 +97,19 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
     <div className="mx-auto max-w-7xl px-4 py-8">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        // Escaped so a title cannot close the script tag.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
       <div className="grid gap-10 lg:grid-cols-2">
         <Gallery images={product.images} title={product.title} />
         <div className="space-y-6">
           <div>
-            <p className="text-sm font-medium tracking-wide text-stone-500 uppercase">
-              {product.brand ?? product.store.name}
-            </p>
-            <h1 className="mt-1 font-display text-4xl leading-tight">{product.title}</h1>
+            <h1 className="text-3xl leading-tight font-bold sm:text-4xl">{product.title}</h1>
             <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-stone-500">
               <Rating value={product.rating.avg} />
               <a href="#reviews" className="hover:text-ink hover:underline">
                 {t('reviews', { count: product.rating.count })}
               </a>
-              <span>·</span>
               <span>{t('sold', { count: product.salesCount })}</span>
             </div>
           </div>
@@ -120,14 +121,13 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
               locale={locale}
               size="lg"
             />
-            <p className="mt-1 text-xs text-stone-500">
-              {t('ivaIncluded', { rate: Math.round(product.taxRate * 100) })}
-            </p>
+            {commission && <p className="mt-1 text-stone-600">{t('briefLater')}</p>}
           </div>
           <ProductPurchase
             productId={product.id}
             options={product.options}
             variants={product.variants}
+            commission={commission}
           />
           <ProductSocial
             productId={product.id}
@@ -138,22 +138,24 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
           />
           <Link
             href={`/s/${product.store.slug}`}
-            className="card flex items-center gap-3 p-4 hover:shadow-md"
+            className="card flex items-center gap-3 p-4 hover:border-accent-500"
           >
             <span
-              className="grid h-12 w-12 place-items-center rounded-2xl font-display text-xl text-white"
-              style={{ background: product.store.accentColor ?? '#111827' }}
+              className="pixel-corners grid h-12 w-12 shrink-0 place-items-center font-display text-xl text-white [--step:3px]"
+              style={{ background: product.store.accentColor ?? '#8246c1' }}
             >
               {product.store.name.slice(0, 1)}
             </span>
             <span className="flex-1">
-              <span className="block text-xs text-stone-500">{t('soldBy')}</span>
+              <span className="block text-sm text-stone-500">{t('soldBy')}</span>
               <span className="block font-semibold">{product.store.name}</span>
-              {product.store.city && (
-                <span className="block text-xs text-stone-500">{product.store.city}</span>
+              {reputation && reputation.count > 0 && (
+                <span className="block text-sm text-stone-500">
+                  {t('storeRating', { avg: reputation.avg.toFixed(1), count: reputation.count })}
+                </span>
               )}
             </span>
-            <span className="text-sm font-semibold text-accent-600">{t('visitStore')} →</span>
+            <span className="text-sm font-semibold text-accent-600">{t('visitStore')}</span>
           </Link>
         </div>
       </div>
@@ -167,41 +169,7 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
         </section>
         <section className="card p-6">
           <h2 className="mb-3 font-display text-2xl">{t('specs')}</h2>
-          <dl className="space-y-2 text-sm">
-            {specs.weightGrams && (
-              <div className="flex justify-between gap-4">
-                <dt className="text-stone-500">{t('weight')}</dt>
-                <dd>
-                  {specs.weightGrams >= 1000
-                    ? `${(specs.weightGrams / 1000).toFixed(1)} kg`
-                    : `${specs.weightGrams} g`}
-                </dd>
-              </div>
-            )}
-            {specs.dimensionsCm && (
-              <div className="flex justify-between gap-4">
-                <dt className="text-stone-500">{t('dimensions')}</dt>
-                <dd>
-                  {specs.dimensionsCm.width} × {specs.dimensionsCm.height} ×{' '}
-                  {specs.dimensionsCm.depth} cm
-                </dd>
-              </div>
-            )}
-            {(
-              [
-                ['warranty', specs.warranty],
-                ['shipping', specs.shipping],
-                ['returns', specs.returnPolicy],
-              ] as const
-            ).map(([key, value]) =>
-              value ? (
-                <div key={key} className="flex justify-between gap-4">
-                  <dt className="text-stone-500">{t(key)}</dt>
-                  <dd className="text-right">{value}</dd>
-                </div>
-              ) : null,
-            )}
-          </dl>
+          <ListingDetails product={product} />
         </section>
       </div>
 

@@ -1,14 +1,11 @@
 {
   "meta": {
-    "title": "Arcedia · Gaming account marketplace",
-    "description": "Buy and sell game accounts on Arcedia, with payments held until the trade is done."
+    "title": "Arcedia: game assets, mods and commissions",
+    "description": "Buy game assets and approved mods made by their creators, or commission custom work. Payments are held until you approve the work."
   },
   "nav": {
-    "search": "Search products, brands and stores…",
-    "categories": "Categories",
-    "stores": "Stores",
-    "deals": "Deals",
-    "sell": "Sell on Arcedia",
+    "search": "Search assets, mods and commissions",
+    "sell": "Sell your work",
     "account": "My account",
     "orders": "My orders",
     "sellerCenter": "Seller center",
@@ -21,84 +18,107 @@
     "language": "Español",
     "messages": "Messages",
     "wishlist": "Wishlist",
-    "paymentMethods": "Payment methods"
+    "paymentMethods": "Payment methods",
+    "commissions": "Commissions"
   },
   "home": {
-    "heroTitle": "Everything you want, from stores you know",
-    "heroSubtitle": "Buy from sellers all over the country with protected payments, shipment tracking and an AI assistant that helps you choose.",
-    "heroCta": "Browse products",
-    "heroSell": "Start selling",
-    "perks": {
-      "secure": "Protected payments",
-      "secureText": "Sellers get paid only as your order moves forward.",
-      "shipping": "Tracked shipping",
-      "shippingText": "Follow every parcel from the store to your door.",
-      "returns": "Easy returns",
-      "returnsText": "If something goes wrong, open a dispute and we step in."
-    },
+    "heroTitle": "Buy game art, mods and music straight from the people who make them",
+    "heroSubtitle": "Pick a ready-made pack or commission something for your own game. Your payment is held until you approve the work.",
+    "heroCta": "Browse assets",
+    "heroSell": "Commission a creator",
     "bestSellers": "Best sellers",
-    "deals": "Today's deals",
-    "newArrivals": "New arrivals",
-    "topRated": "Top rated",
-    "stores": "Featured stores",
-    "shopByCategory": "Shop by category",
+    "deals": "On sale",
+    "newArrivals": "Newest work",
+    "stores": "Creators",
+    "shopByCategory": "What are you making?",
     "seeAll": "See all",
-    "products": "{count} products",
+    "products": "{count, plural, one {# listing} other {# listings}}",
     "forYou": "Picked for you",
-    "stats": {
-      "products": "products",
-      "stores": "verified stores",
-      "categories": "categories"
-    }
+    "trade": {
+      "label": "How a purchase works, using a real listing",
+      "you": "You pay",
+      "creator": "You get",
+      "held": "Held by Arcedia",
+      "status": "Payment held until you approve",
+      "after": "{store} is paid once you approve the work."
+    },
+    "commissions": "Open for commissions",
+    "commissionsText": "Describe what you need. The creator makes it for you.",
+    "games": "Mods for approved games",
+    "gamesText": "We only list mods for games whose publisher allows paid mods. The games here are invented for this demo."
   },
   "product": {
-    "off": "-{percent}%",
     "addToCart": "Add to cart",
     "added": "Added",
     "buyNow": "Buy now",
-    "outOfStock": "Out of stock",
-    "inStock": "{count, plural, one {# in stock} other {# in stock}}",
-    "lowStock": "Only {count} left!",
-    "ivaIncluded": "VAT included ({rate}%)",
-    "soldBy": "Sold by",
-    "visitStore": "Visit store",
+    "outOfStock": "Sold out",
+    "inStock": "{count, plural, one {# license left} other {# licenses left}}",
+    "soldBy": "Made by",
+    "visitStore": "See their work",
     "description": "Description",
-    "specs": "Specifications",
-    "weight": "Weight",
-    "dimensions": "Dimensions",
-    "warranty": "Warranty",
-    "shipping": "Shipping",
-    "returns": "Returns",
-    "related": "Related products",
+    "specs": "Details",
+    "related": "Similar work",
     "chooseOption": "Choose {name}",
     "sold": "{count, plural, one {# sold} other {# sold}}",
     "reviews": "{count, plural, =0 {No reviews} one {# review} other {# reviews}}",
-    "askSeller": "Ask the seller",
+    "askSeller": "Ask the creator",
     "wishlist": "Save to wishlist",
     "option": {
       "size": "size",
       "color": "color"
     },
     "saved": "Saved",
-    "askLabel": "Your question for the store",
-    "askPlaceholder": "Do you have other colours? How long does shipping to my city take?",
+    "askLabel": "Your question for the creator",
+    "askPlaceholder": "Does this work with Godot 4? Could you add a night version?",
     "askSend": "Send question",
-    "view": "View details",
-    "addedToast": "{quantity, plural, one {# item} other {# items}} added to your cart"
+    "addedToast": "Added to your cart",
+    "slots": "{count, plural, one {# open slot} other {# open slots}}",
+    "noSlots": "No open slots",
+    "orderNow": "Commission this",
+    "protected": "Arcedia holds your payment until you approve the work.",
+    "briefLater": "You describe what you want at checkout.",
+    "type": "Type",
+    "types": {
+      "asset": "Ready-made asset",
+      "commission": "Commission"
+    },
+    "commission": "Commission",
+    "license": "License",
+    "licenses": {
+      "personal": "Personal use",
+      "commercial": "Commercial use"
+    },
+    "licenseText": {
+      "personal": "For your own projects that you do not sell.",
+      "commercial": "You may use it in games that you sell."
+    },
+    "engines": "Works with",
+    "formats": "Files",
+    "aiUse": "AI use",
+    "aiUses": {
+      "none": "Made without AI",
+      "assisted": "AI helped with part of it",
+      "generated": "Mostly made with AI"
+    },
+    "game": "Made for",
+    "delivery": "Delivery",
+    "deliveryDays": "{count, plural, one {# day} other {# days}}",
+    "revisions": "Changes included",
+    "revisionCount": "{count, plural, =0 {None} one {# round} other {# rounds}}",
+    "storeRating": "{avg} from {count, plural, one {# review} other {# reviews}}"
   },
   "search": {
-    "title": "Results",
+    "title": "All listings",
     "resultsFor": "Results for “{q}”",
-    "count": "{count, plural, =0 {No results} one {# product} other {# products}}",
+    "count": "{count, plural, =0 {No results} one {# listing} other {# listings}}",
     "filters": "Filters",
     "category": "Category",
-    "brand": "Brand",
     "price": "Price",
     "min": "Min",
     "max": "Max",
     "apply": "Apply",
     "onSale": "On sale",
-    "inStock": "In stock",
+    "inStock": "Available now",
     "clear": "Clear filters",
     "sort": "Sort by",
     "sorts": {
@@ -109,18 +129,25 @@
       "price_desc": "Price: high to low",
       "rating": "Top rated"
     },
-    "noResults": "No products match these filters.",
+    "noResults": "Nothing matches these filters. Remove one to see more.",
     "prev": "Previous",
     "next": "Next",
     "page": "Page {page} of {pages}",
-    "semanticTitle": "You might be interested in",
-    "semanticText": "Products related to the meaning of your search (AI semantic search)."
+    "semanticTitle": "Close to what you asked for",
+    "semanticText": "Found by meaning, not by exact words.",
+    "type": "Type",
+    "rating": "Rating",
+    "stars": "{n} stars and up",
+    "engine": "Engine",
+    "game": "Mod for",
+    "license": "License",
+    "showFilters": "Filters"
   },
   "store": {
-    "since": "On Arcedia since {date}",
-    "products": "Products from this store",
-    "by": "A store by {name}",
-    "replyRate": "Replies to {percent}% of reviews"
+    "products": "Work by {name}",
+    "by": "Run by {name}",
+    "replyRate": "Replies to {percent}% of reviews",
+    "byFrom": "Run by {name} from {city}"
   },
   "auth": {
     "loginTitle": "Sign in to your account",
@@ -203,24 +230,25 @@
     "photoSaved": "Profile photo updated!",
     "photoRemoved": "Profile photo removed",
     "photoType": "Choose an image file.",
-    "photoSize": "The image is larger than 10 MB."
+    "photoSize": "The image is larger than 10 MB.",
+    "name": "Name"
   },
   "sell": {
-    "title": "Open your store on Arcedia",
-    "subtitle": "Create your store in a minute, list products with AI help and get paid directly.",
+    "title": "Sell your game work",
+    "subtitle": "Open a store, publish ready-made assets or take commissions. You can only sell work that you made yourself.",
     "storeName": "Store name",
     "city": "City",
     "description": "Description",
-    "accent": "Brand colour",
-    "submit": "Create my store",
+    "accent": "Store color",
+    "submit": "Open my store",
     "loginFirst": "Sign in or create an account to open your store."
   },
   "seller": {
-    "title": "Seller center",
+    "title": "Creator center",
     "dashboard": "Overview",
-    "products": "Products",
-    "newProduct": "New product",
-    "editProduct": "Edit product",
+    "products": "Listings",
+    "newProduct": "New listing",
+    "editProduct": "Edit listing",
     "viewStore": "View my store",
     "status": {
       "draft": "Draft",
@@ -228,62 +256,80 @@
       "archived": "Archived",
       "blocked": "Blocked"
     },
-    "stock": "Stock",
+    "stock": "Left",
     "sales": "Sales",
     "price": "Price",
-    "lowStock": "Low stock",
-    "empty": "No products yet. Publish your first one!",
+    "lowStock": "Almost sold out",
+    "empty": "You have no listings yet. Publish your first one.",
     "fields": {
       "title": "Title",
       "description": "Description",
-      "brand": "Brand",
       "category": "Category",
-      "images": "Images (one URL per line)",
+      "images": "Pictures",
       "upload": "Upload image",
-      "price": "Price (VAT included)",
+      "price": "Price",
       "compareAt": "Previous price (optional)",
       "currency": "Currency",
-      "variants": "Variants and stock",
-      "optionName": "Option (e.g. size)",
-      "optionValues": "Comma-separated values (e.g. S, M, L)",
-      "noVariants": "No variants",
-      "addOption": "Use variants",
-      "weight": "Weight (grams)",
+      "variants": "Versions and how many you sell",
+      "optionName": "What differs (for example, size)",
+      "optionValues": "Versions, separated by commas (for example, 16 px, 32 px)",
+      "noVariants": "Standard",
+      "addOption": "Use versions",
       "publish": "Publish",
       "saveDraft": "Save draft",
-      "save": "Save"
+      "save": "Save",
+      "type": "What are you selling?",
+      "types": {
+        "asset": "Ready-made asset",
+        "commission": "Commission"
+      },
+      "typeHelp": {
+        "asset": "Files that are finished and ready to deliver.",
+        "commission": "Custom work that you make after someone orders it."
+      },
+      "license": "What may the buyer do with it?",
+      "engines": "Works with",
+      "formats": "File types, separated by commas",
+      "aiUse": "Did you use AI tools?",
+      "game": "Which game is it for?",
+      "gameHelp": "Mods can only be sold for games on this list.",
+      "chooseGame": "Choose a game",
+      "deliveryDays": "Days to deliver",
+      "revisions": "Rounds of changes included",
+      "ownWork": "I made this work and I have the right to sell it.",
+      "imageAddress": "Or paste an image address",
+      "addImage": "Add",
+      "removeImage": "Remove picture",
+      "needImage": "Add at least one picture, or pick a plain cover.",
+      "plainCovers": "No picture yet? Pick a plain cover and change it later.",
+      "useCover": "Use plain cover {n}"
     },
     "stats": {
-      "products": "Products",
+      "products": "Listings",
       "active": "Published",
-      "units": "Units in stock",
-      "sold": "Units sold"
+      "units": "Copies and slots left",
+      "sold": "Sold"
     },
     "orders": "Orders",
     "payouts": "Payouts",
     "disputes": "Cases",
-    "accept": "Accept order",
-    "ship": "Print label",
-    "express": "Express",
     "sales30": "Sales (30 days)",
     "orders30": "Orders (30 days)",
-    "toShip": "To ship",
-    "held": "Held until delivery",
-    "released": "Released",
+    "held": "Held until approval",
+    "released": "Paid to you",
     "commission": "Arcedia fee",
     "payoutsOn": "Payouts enabled",
     "connect": "Connect payout account",
     "transfers": "Transfers",
     "noOrders": "No orders yet.",
-    "buyerCity": "Customer in {city}",
     "reviews": "Reviews",
     "messages": "Messages",
     "ai": {
       "open": "Write with AI",
       "title": "AI copywriter",
-      "help": "Fill in the title, brand and category, add your notes and the AI drafts the description. Review it before publishing.",
-      "notes": "Product notes",
-      "notesPlaceholder": "Materials, size, what is included, who it is for…",
+      "help": "Fill in the title and category, add your notes, and the AI drafts the description. Check it before publishing.",
+      "notes": "Notes about your work",
+      "notesPlaceholder": "What is included, sizes, style, who it is for",
       "tone": "Tone",
       "tones": {
         "professional": "Professional",
@@ -292,9 +338,23 @@
       },
       "write": "Generate copy",
       "writing": "Writing…",
-      "needTitle": "Write the product title first.",
+      "needTitle": "Write the title first.",
       "doneGemini": "Done: title and description filled in with Gemini. Review them before publishing.",
       "doneLocal": "Done: we drafted it from a template (Gemini is not configured in this demo)."
+    },
+    "deliver": "Open and deliver",
+    "toDeliver": "To deliver",
+    "deliverTo": "Contact: {email}. Ordered {date}",
+    "brief": "What the buyer wants",
+    "openTrade": "Open trade",
+    "dueBy": "Due by {date}",
+    "refundedPart": "{amount} refunded",
+    "transfer": {
+      "held": "Held",
+      "releasing": "Being paid",
+      "refunding": "Being refunded",
+      "released": "Paid",
+      "reversed": "Refunded"
     }
   },
   "admin": {
@@ -319,7 +379,7 @@
     "commission": "Fees"
   },
   "footer": {
-    "tagline": "The marketplace for gamers, with protected trades.",
+    "tagline": "Game assets, mods and commissions from the people who make them.",
     "source": "Source code",
     "docs": "API",
     "by": "A GED 1005 student project",
@@ -338,35 +398,29 @@
   "cart": {
     "title": "Your cart",
     "empty": "Your cart is empty.",
-    "keepShopping": "Keep shopping",
-    "soldBy": "Sold by {store}",
+    "keepShopping": "Browse listings",
+    "soldBy": "From {store}",
     "remove": "Remove",
     "subtotal": "Subtotal",
-    "ivaIncluded": "VAT included: {amount}",
     "checkout": "Checkout",
-    "unavailable": "Some items no longer have enough stock."
+    "unavailable": "Something in your cart is no longer available. Remove it to continue.",
+    "left": "{count, plural, =0 {Sold out} one {Only # left} other {Only # left}}",
+    "commission": "Commission, one per order",
+    "protected": "Your payment is held until you approve the work."
   },
   "checkout": {
     "title": "Checkout",
-    "address": "Shipping address",
-    "newAddress": "New address",
-    "label": "Name (e.g. Home)",
-    "fullName": "Recipient",
-    "phone": "Phone",
-    "line1": "Address",
-    "line2": "Apartment, suite (optional)",
-    "city": "City",
-    "department": "Department",
-    "save": "Save address",
     "summary": "Summary",
-    "shipping": "Shipping",
-    "free": "Free",
-    "eta": "Arrives in ~{days} days",
     "total": "Total",
     "place": "Place order",
     "placing": "Placing order…",
     "loginFirst": "Sign in to check out.",
-    "chooseAddress": "Choose or add an address."
+    "delivery": "Where should we deliver?",
+    "email": "Delivery email",
+    "emailHelp": "Your files and updates are linked to this address.",
+    "brief": "What should the creator make?",
+    "briefHelp": "Say what it is, the style, the size and what it is for. The creator reads this before starting.",
+    "briefPlaceholder": "A lighthouse keeper with a lantern and a yellow coat, 64 px tall, facing four directions."
   },
   "pay": {
     "title": "Payment for order #{number}",
@@ -382,7 +436,7 @@
     "insufficient": "insufficient funds",
     "success": "Payment approved! Your order is confirmed.",
     "failed": "The payment was declined: {reason}. You can try another card.",
-    "expiresIn": "Your order is held for 30 minutes.",
+    "expiresIn": "Your order is reserved for 30 minutes.",
     "viewOrder": "View my order",
     "stripeNote": "Payments processed by Stripe in test mode.",
     "processing": "We're processing your payment",
@@ -391,11 +445,11 @@
       "bank": "Contacting your bank…",
       "confirming": "Confirming the payment…"
     },
-    "secure": "End-to-end encrypted payment",
-    "protected": "Your money is protected until you receive your order.",
+    "secure": "Test payments only. No real money moves.",
+    "protected": "Arcedia holds your money until you approve the work.",
     "approvedTitle": "Done! Payment approved",
-    "approvedText": "You paid {amount}. The seller has been notified.",
-    "keepShopping": "Keep shopping",
+    "approvedText": "You paid {amount}. The creator has been told.",
+    "keepShopping": "Keep browsing",
     "declinedTitle": "We couldn't process your payment",
     "tryAgain": "Try again",
     "reasons": {
@@ -423,56 +477,44 @@
     "status": {
       "pending_payment": "Awaiting payment",
       "paid": "Paid",
-      "processing": "Being prepared",
-      "shipped": "Shipped",
-      "delivered": "Delivered",
       "completed": "Completed",
       "cancelled": "Cancelled",
       "partially_refunded": "Partially refunded",
-      "refunded": "Refunded"
+      "refunded": "Refunded",
+      "awaiting_payment": "Awaiting payment",
+      "in_progress": "In progress",
+      "reviewing": "Ready to check",
+      "disputed": "Problem reported"
     },
     "payNow": "Pay now",
     "cancel": "Cancel order",
-    "tracking": "Tracking",
-    "trackingNumber": "Tracking {number}",
     "openDispute": "Report a problem",
-    "dispute": "Return or dispute case",
+    "dispute": "Problem with this trade",
     "reason": "Reason",
     "reasons": {
-      "not_received": "Not received",
-      "damaged": "Arrived damaged",
-      "not_as_described": "Not as described",
-      "wrong_item": "Wrong item",
-      "return": "I want to return it"
+      "not_received": "I never received it",
+      "not_as_described": "It is not as described",
+      "late": "It is late",
+      "files_broken": "Files are missing or do not open",
+      "copied_work": "It copies someone else’s work"
     },
     "describe": "Tell us what happened",
-    "amount": "Amount to refund (optional)",
+    "amount": "Amount to refund (leave empty for all)",
     "submitDispute": "Open case",
     "history": "History",
-    "shippingTo": "Ship to",
     "items": "Items",
-    "paymentMethod": "Paid with {brand} •••• {last4}"
-  },
-  "tracking": {
-    "title": "Shipment tracking",
-    "carrier": "Carrier",
-    "from": "From",
-    "to": "To",
-    "estimated": "Estimated delivery",
-    "steps": {
-      "label_created": "Label created",
-      "in_transit": "In transit",
-      "out_for_delivery": "Out for delivery",
-      "delivered": "Delivered"
-    },
-    "notFound": "We could not find that tracking number."
+    "paymentMethod": "Paid with {brand} •••• {last4}",
+    "deliveredTo": "Contact email",
+    "brief": "What you asked for",
+    "openTrade": "Open trade",
+    "checkWork": "Check the work"
   },
   "disputes": {
     "title": "Cases and disputes",
     "empty": "No cases.",
     "status": {
-      "open": "Waiting for the seller",
-      "seller_rejected": "Rejected by the seller",
+      "open": "Waiting for the creator",
+      "seller_rejected": "Rejected by the creator",
       "escalated": "Under Arcedia review",
       "resolved": "Resolved"
     },
@@ -489,13 +531,14 @@
     "accept": "Accept and refund",
     "reject": "Reject",
     "resolve": "Resolve",
-    "deadline": "The seller must answer before {date}",
+    "deadline": "The creator must answer before {date}",
     "roles": {
       "buyer": "Buyer",
-      "seller": "Seller",
+      "seller": "Creator",
       "admin": "Arcedia",
       "system": "System"
-    }
+    },
+    "backToTrade": "Back to the trade"
   },
   "reviews": {
     "title": "Customer reviews",
@@ -503,10 +546,10 @@
     "count": "{count, plural, =0 {No reviews} one {# review} other {# reviews}}",
     "yourRating": "Your rating",
     "titlePlaceholder": "Title (optional)",
-    "commentPlaceholder": "Tell other shoppers what you think (at least 10 characters)",
+    "commentPlaceholder": "What was it like to use? At least 10 characters",
     "publish": "Post review",
-    "onlyBuyers": "You can only review products you bought and received.",
-    "already": "You already reviewed this product.",
+    "onlyBuyers": "You can only review work that you bought and received.",
+    "already": "You already reviewed this listing.",
     "sortBy": "Sort by",
     "sorts": {
       "recent": "Most recent",
@@ -515,7 +558,7 @@
     },
     "empty": "No reviews yet. Be the first!",
     "verified": "Verified purchase",
-    "sellerReply": "Store's reply",
+    "sellerReply": "Reply from the creator",
     "helpful": "Helpful ({count})",
     "more": "More reviews",
     "sellerTitle": "Your store reviews",
@@ -534,16 +577,17 @@
     "types": {
       "welcome": "Welcome to Arcedia, {name}!",
       "order_paid": "Payment confirmed for order #{number}.",
-      "new_sale": "New sale! Order #{number} is ready to prepare.",
-      "order_shipped": "{store} shipped your order #{number} (tracking {tracking}).",
-      "out_for_delivery": "Your order #{number} is out for delivery.",
-      "order_delivered": "Your order #{number} was delivered. Tell us what you think!",
+      "new_sale": "You sold “{title}”. The payment is held.",
       "order_cancelled": "Order #{number} was cancelled.",
       "refund": "We processed a refund for order #{number}.",
-      "dispute_opened": "A buyer opened a case. You have 72 hours to respond.",
+      "dispute_opened": "A buyer reported a problem. Answer before the deadline.",
       "dispute_resolved": "Your case was resolved: {resolution, select, refund {full refund} partial_refund {partial refund} other {rejected}}.",
-      "price_drop": "Price drop! {title} is cheaper than when you saved it.",
-      "new_message": "New message from {from}."
+      "price_drop": "{title} is now cheaper than when you saved it.",
+      "new_message": "New message from {from}.",
+      "work_ready": "“{title}” is ready. Check it before the review ends.",
+      "changes_requested": "The buyer asked for changes to “{title}”.",
+      "trade_completed": "“{title}” is completed. Your payment is on its way.",
+      "trade_refunded": "The payment for “{title}” goes back to the buyer."
     }
   },
   "messages": {
@@ -559,23 +603,23 @@
   },
   "wishlist": {
     "title": "Wishlist",
-    "count": "{count, plural, =0 {Nothing saved} one {# saved product} other {# saved products}}",
+    "count": "{count, plural, =0 {Nothing saved} one {# saved listing} other {# saved listings}}",
     "drops": "{count, plural, one {# price drop} other {# price drops}}",
-    "empty": "Save products with the heart and we will tell you when they get cheaper.",
-    "explore": "Explore products",
+    "empty": "Save listings with the heart and we will tell you when they get cheaper.",
+    "explore": "Browse listings",
     "dropped": "{percent}% off",
     "remove": "Remove from wishlist"
   },
   "assistant": {
     "open": "AI assistant",
     "close": "Close",
-    "title": "Shopping assistant",
-    "subtitle": "I help you find products, compare and follow your orders",
-    "welcome": "Hi! Tell me what you are looking for, who it is for and your budget. I can also tell you how your order is doing.",
+    "title": "Arcedia assistant",
+    "subtitle": "Finds assets, compares them and checks your orders",
+    "welcome": "Tell me what your game needs and your budget. I can also check on your orders.",
     "suggestions": {
-      "s1": "Wireless earbuds under 200 mil",
-      "s2": "A gift for my mom",
-      "s3": "Something for the kitchen",
+      "s1": "Boss battle music under $100",
+      "s2": "A forest tileset for Godot",
+      "s3": "Someone to draw my main character",
       "s4": "How are my orders doing?"
     },
     "placeholder": "Type your question…",
@@ -584,7 +628,7 @@
     "thinking": "Thinking…",
     "error": "I couldn't answer right now. Please try again.",
     "limited": "You sent many messages in a row. Please wait a few minutes.",
-    "disclaimer": "Answers are AI-generated and may contain mistakes. Prices and stock come from the catalog."
+    "disclaimer": "Answers are written by AI and can be wrong. Prices come from the catalog."
   },
   "methods": {
     "title": "Payment methods",
@@ -609,6 +653,96 @@
       "expired_card": "The card has expired.",
       "incorrect_cvc": "The security code is incorrect.",
       "invalid_number": "The card number is not valid."
+    }
+  },
+  "tracking": {
+    "title": "Trade status",
+    "deadline": "Current deadline: {date}",
+    "notFound": "We could not find that trade number."
+  },
+  "trade": {
+    "window": "What is being traded",
+    "yourSide": "You",
+    "types": {
+      "asset": "Ready-made asset",
+      "commission": "Commission"
+    },
+    "deliverBy": "Work is due in",
+    "reviewUntil": "Review ends in",
+    "left": {
+      "days": "{a, plural, one {# day} other {# days}} {b} h",
+      "hours": "{a} h {b} min",
+      "minutes": "{a} min {b} s",
+      "over": "a moment"
+    },
+    "state": {
+      "awaiting_payment": "Waiting for payment",
+      "in_progress": "{role, select, seller {Your turn to make the work} other {{store} is working on it}}",
+      "reviewing": "{role, select, buyer {Your turn to check the work} other {{buyer} is checking the work}}",
+      "disputed": "A problem is being settled",
+      "completed": "Trade completed",
+      "refunded": "Trade refunded",
+      "cancelled": "Order cancelled"
+    },
+    "money": {
+      "awaiting_payment": "Nothing paid yet",
+      "in_progress": "Payment held by Arcedia",
+      "reviewing": "Payment held by Arcedia",
+      "disputed": "Payment frozen",
+      "completed": "Creator paid",
+      "completed_moving": "Paying the creator",
+      "refunded": "Buyer refunded",
+      "refunded_moving": "Refunding the buyer",
+      "cancelled": "Nothing was charged",
+      "split": "{amount} back to the buyer, the rest to the creator"
+    },
+    "next": "What happens now",
+    "explain": {
+      "awaiting_payment": "The trade starts when the order is paid.",
+      "in_progress": "{role, select, seller {Tell the buyer when the work is ready. If you miss the deadline, the buyer gets the money back.} buyer {{store} tells you when the work is ready. If they miss the deadline, you get your money back automatically.} other {If the creator misses the deadline, the buyer is refunded automatically.}}",
+      "reviewing": "{role, select, buyer {Check the work. Approve it to pay {store}, or report a problem to freeze the payment. If you do nothing before the review ends, {store} is paid.} seller {You are paid when {buyer} approves, or when the review ends without a problem.} other {The creator is paid when the buyer approves, or when the review ends without a problem.}}",
+      "disputed": "Nobody is paid until the problem is settled. {role, select, buyer {{store} can refund you, or Arcedia decides.} seller {Answer in the case. You can refund the buyer, or Arcedia decides.} other {The creator can refund the buyer, or Arcedia decides.}}",
+      "completed": "{role, select, seller {The money for this trade is yours, minus the Arcedia fee. This is final.} other {The creator receives the money for this trade. This is final.}}",
+      "refunded": "{role, select, buyer {The full price goes back to the card you paid with. This is final.} other {The full price goes back to the buyer. This is final.}}",
+      "cancelled": "The order was cancelled before it was paid."
+    },
+    "partial": "The problem was settled halfway: {amount} goes back to the buyer and the creator receives the rest, minus the Arcedia fee. This is final.",
+    "noFiles": "Sending files through Arcedia is not built yet. For now, the two of you agree on the handover in the messages.",
+    "openCase": "Open the case",
+    "openOrder": "Order #{number}",
+    "openSales": "All my orders",
+    "brief": "What the buyer asked for",
+    "timeline": "Timeline",
+    "moves": {
+      "placed": "Order placed",
+      "cancel": "Order cancelled",
+      "fund_commission": "Payment held, work started",
+      "fund_asset": "Payment held, ready to check",
+      "deliver": "Work marked as ready",
+      "request_changes": "Changes requested",
+      "approve": "Work approved",
+      "review_ended": "Review ended without a problem",
+      "deadline_missed": "Deadline missed, buyer refunded",
+      "dispute": "Problem reported",
+      "decide_creator": "Problem settled, creator paid",
+      "decide_buyer": "Problem settled, buyer refunded"
+    },
+    "actors": {
+      "buyer": "Buyer",
+      "seller": "Creator",
+      "admin": "Arcedia",
+      "system": "Automatic"
+    },
+    "actions": {
+      "deliver": "Mark as ready",
+      "deliverMessage": "What did you make, and how can the buyer check it?",
+      "approve": "Approve the work",
+      "approveConfirm": "This pays the creator and cannot be undone.",
+      "approveNow": "Approve and pay",
+      "changes": "Ask for changes ({count} left)",
+      "changesMessage": "What should change?",
+      "changesSend": "Send request",
+      "back": "Go back"
     }
   }
 }

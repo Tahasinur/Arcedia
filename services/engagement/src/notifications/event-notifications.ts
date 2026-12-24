@@ -1,8 +1,10 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
+import type { TradeEvent } from '@arcedia/contracts';
 import { EventBus } from '@arcedia/service-kit';
 import { ServiceClients } from '../clients/clients.js';
+import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { StoreOwner, WishlistItem } from '../schemas.js';
 import { NotificationsService } from './notifications.service.js';
 
@@ -13,6 +15,7 @@ export class EventNotifications implements OnModuleInit {
     private readonly bus: EventBus,
     private readonly notifications: NotificationsService,
     private readonly clients: ServiceClients,
+    private readonly realtime: RealtimeGateway,
     @InjectModel(StoreOwner.name) private readonly stores: Model<StoreOwner>,
     @InjectModel(WishlistItem.name) private readonly wishlist: Model<WishlistItem>,
   ) {}
@@ -50,38 +53,47 @@ export class EventNotifications implements OnModuleInit {
       );
     });
 
-    this.bus.on('seller_order.status_changed', async ({ data }) => {
-      if (data.status !== 'paid') return;
-      const owner = await this.ownerOf(data.storeId);
-      const order = await this.clients.order(data.orderId);
+    // Open trade pages of both sides refresh as soon as anything changes.
+    for (const type of [
+      'trade.funded',
+      'trade.delivered',
+      'trade.changes_requested',
+      'trade.disputed',
+      'trade.completed',
+      'trade.refund_due',
+      'trade.settled',
+    ] as const)
+      this.bus.on(type, async ({ data }) => {
+        this.realtime.toUser(data.buyerId, 'trade', { tradeId: data.tradeId });
+        this.realtime.toStore(data.storeId, 'trade', { tradeId: data.tradeId });
+      });
+
+    const tradeLink = (id: string) => `/trades/${id}`;
+    const tellCreator = async (trade: TradeEvent, type: string) => {
+      const owner = trade.repeat ? null : await this.ownerOf(trade.storeId);
       if (owner)
         await this.notifications.notify(
           owner,
-          'new_sale',
-          { number: order?.number ?? '' },
-          '/seller/orders',
+          type,
+          { title: trade.title },
+          tradeLink(trade.tradeId),
+          true,
         );
-    });
+    };
 
-    this.bus.on('shipment.status_changed', async ({ data }) => {
-      if (!['in_transit', 'out_for_delivery', 'delivered'].includes(data.status)) return;
-      const order = await this.clients.order(data.orderId);
-      const store =
-        order?.sellers.find((s) => s.sellerOrderId === data.sellerOrderId)?.storeName ?? '';
-      const type =
-        data.status === 'delivered'
-          ? 'order_delivered'
-          : data.status === 'in_transit'
-            ? 'order_shipped'
-            : 'out_for_delivery';
-      await this.notifications.notify(
+    this.bus.on('trade.funded', ({ data }) => tellCreator(data, 'new_sale'));
+    this.bus.on('trade.changes_requested', ({ data }) => tellCreator(data, 'changes_requested'));
+    this.bus.on('trade.completed', ({ data }) => tellCreator(data, 'trade_completed'));
+    this.bus.on('trade.refund_due', ({ data }) => tellCreator(data, 'trade_refunded'));
+    this.bus.on('trade.delivered', ({ data }) =>
+      this.notifications.notify(
         data.buyerId,
-        type,
-        { number: order?.number ?? '', store, tracking: data.trackingNumber },
-        orderLink(data.orderId),
-        type !== 'out_for_delivery',
-      );
-    });
+        'work_ready',
+        { title: data.title },
+        tradeLink(data.tradeId),
+        true,
+      ),
+    );
 
     this.bus.on('order.cancelled', async ({ data }) => {
       const order = await this.clients.order(data.orderId);
@@ -95,6 +107,7 @@ export class EventNotifications implements OnModuleInit {
     });
 
     this.bus.on('refund.succeeded', async ({ data }) => {
+      if (data.repeat) return;
       const order = await this.clients.order(data.orderId);
       if (order)
         await this.notifications.notify(

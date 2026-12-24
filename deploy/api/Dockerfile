@@ -8,14 +8,14 @@ COPY . .
 RUN npm ci --no-audit --no-fund --include-workspace-root \
       -w @arcedia/contracts -w @arcedia/service-kit -w @arcedia/demo-data \
       -w @arcedia/identity -w @arcedia/catalog -w @arcedia/orders -w @arcedia/payments \
-      -w @arcedia/fulfillment -w @arcedia/engagement -w @arcedia/gateway \
+      -w @arcedia/trades -w @arcedia/engagement -w @arcedia/gateway \
  && npm run build:packages \
- && for s in identity catalog orders payments fulfillment engagement gateway; do \
+ && for s in identity catalog orders payments trades engagement gateway; do \
       npm run build -w @arcedia/$s || exit 1; done \
  && npm prune --omit=dev \
       -w @arcedia/contracts -w @arcedia/service-kit -w @arcedia/demo-data \
       -w @arcedia/identity -w @arcedia/catalog -w @arcedia/orders -w @arcedia/payments \
-      -w @arcedia/fulfillment -w @arcedia/engagement -w @arcedia/gateway \
+      -w @arcedia/trades -w @arcedia/engagement -w @arcedia/gateway \
  && rm -rf apps services/ai services/*/src services/*/test packages/*/src scripts
 
 FROM node:22-alpine

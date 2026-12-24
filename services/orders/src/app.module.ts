@@ -5,7 +5,6 @@ import { CartService } from './cart/cart.service.js';
 import { CheckoutController } from './checkout/checkout.controller.js';
 import { CheckoutService } from './checkout/checkout.service.js';
 import { CatalogClient } from './clients/catalog.client.js';
-import { FulfillmentClient } from './clients/fulfillment.client.js';
 import { config } from './config.js';
 import { ConfigModule } from './config.module.js';
 import { DatabaseModule } from './db/database.module.js';
@@ -30,14 +29,6 @@ const settings = config();
     DatabaseModule,
   ],
   controllers: [CartController, CheckoutController, OrdersController],
-  providers: [
-    CartService,
-    CheckoutService,
-    OrdersService,
-    CatalogClient,
-    FulfillmentClient,
-    OrderSaga,
-    SeedService,
-  ],
+  providers: [CartService, CheckoutService, OrdersService, CatalogClient, OrderSaga, SeedService],
 })
 export class AppModule {}

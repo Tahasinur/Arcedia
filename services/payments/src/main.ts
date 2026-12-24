@@ -11,8 +11,8 @@ export function startPayments() {
     title: 'Payments service',
     description:
       'Stripe PaymentIntents with Connect (separate charges and transfers) or a simulated processor ' +
-      "with Stripe's test cards. Seller shares are held in escrow and released on delivery; refunds " +
-      'come from cancellations and resolved disputes.',
+      "with Stripe's test cards. Money is held until a trade is completed, then paid out once; refunds " +
+      'come from cancelled orders and refunded trades.',
   });
 }
 

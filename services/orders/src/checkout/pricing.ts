@@ -1,4 +1,10 @@
-import { ivaRate, priceFromUsd, splitTax, type Currency } from '@arcedia/contracts';
+import {
+  priceFromUsd,
+  splitTax,
+  TAX_RATE,
+  type Currency,
+  type ListingType,
+} from '@arcedia/contracts';
 import type { QuoteLine } from '../clients/catalog.client.js';
 
 export interface PricedLine {
@@ -8,12 +14,14 @@ export interface PricedLine {
   image: string | null;
   options: Record<string, string>;
   category: string;
+  listingType: ListingType;
+  deliveryDays: number | null;
+  revisions: number | null;
   quantity: number;
   unitPrice: number;
   unitPriceUsd: number;
   taxRate: number;
   total: number;
-  weightGrams: number;
   available: boolean;
   stock: number;
 }
@@ -23,16 +31,14 @@ export interface StoreGroup {
   storeName: string;
   lines: PricedLine[];
   subtotal: number;
-  subtotalUsd: number;
   tax: number;
-  weightGrams: number;
 }
 
 /**
- * Prices every line in the buyer's currency (IVA included) and groups them by store,
- * since each store becomes its own seller order.
+ * Prices every line in the buyer's currency and groups them by store for the cart and checkout
+ * pages. Each line then becomes its own seller order.
  */
-export function priceLines(quote: QuoteLine[], currency: Currency, usdToCop: number) {
+export function priceLines(quote: QuoteLine[], currency: Currency, usdToBdt: number) {
   const groups = new Map<string, StoreGroup>();
   const unavailable: { productId: string; sku: string; reason: string }[] = [];
   for (const q of quote) {
@@ -40,8 +46,10 @@ export function priceLines(quote: QuoteLine[], currency: Currency, usdToCop: num
       unavailable.push({ productId: q.productId, sku: q.sku, reason: q.reason ?? 'not_found' });
       continue;
     }
-    const unitPrice = priceFromUsd(q.unitPriceUsd, currency, usdToCop);
-    const taxRate = ivaRate(q.category!);
+    const unitPrice =
+      currency === 'BDT' && q.unitPriceBdt
+        ? q.unitPriceBdt
+        : priceFromUsd(q.unitPriceUsd, currency, usdToBdt);
     const total = unitPrice * q.quantity;
     const line: PricedLine = {
       productId: q.productId,
@@ -50,12 +58,14 @@ export function priceLines(quote: QuoteLine[], currency: Currency, usdToCop: num
       image: q.image ?? null,
       options: q.options ?? {},
       category: q.category!,
+      listingType: q.listingType ?? 'asset',
+      deliveryDays: q.deliveryDays ?? null,
+      revisions: q.revisions ?? null,
       quantity: q.quantity,
       unitPrice,
       unitPriceUsd: q.unitPriceUsd,
-      taxRate,
+      taxRate: TAX_RATE,
       total,
-      weightGrams: (q.weightGrams ?? 500) * q.quantity,
       available: q.available,
       stock: q.stock ?? 0,
     };
@@ -70,15 +80,11 @@ export function priceLines(quote: QuoteLine[], currency: Currency, usdToCop: num
       storeName: q.storeName!,
       lines: [],
       subtotal: 0,
-      subtotalUsd: 0,
       tax: 0,
-      weightGrams: 0,
     };
     group.lines.push(line);
     group.subtotal += total;
-    group.subtotalUsd += q.unitPriceUsd * q.quantity;
-    group.tax += splitTax(total, taxRate).tax;
-    group.weightGrams += line.weightGrams;
+    group.tax += splitTax(total, TAX_RATE).tax;
     groups.set(q.storeId!, group);
   }
   const stores = [...groups.values()];
@@ -87,6 +93,8 @@ export function priceLines(quote: QuoteLine[], currency: Currency, usdToCop: num
     unavailable,
     subtotal: stores.reduce((n, g) => n + g.subtotal, 0),
     tax: stores.reduce((n, g) => n + g.tax, 0),
+    /** Commissions need a brief from the buyer at checkout. */
+    needsBrief: stores.some((g) => g.lines.some((l) => l.listingType === 'commission')),
     count: stores.reduce((n, g) => n + g.lines.reduce((m, l) => m + l.quantity, 0), 0),
   };
 }

@@ -18,154 +18,127 @@ export interface DemoStore {
   name: string;
   city: string;
   description: { en: string; es: string };
-  /** DummyJSON categories this store sells. */
-  sources: string[];
   accent: string;
 }
 
-const user = (
-  key: string,
-  name: string,
-  roles: DemoUser['roles'],
-  locale: 'es' | 'en' = 'es',
-): DemoUser => ({
+const user = (key: string, name: string, roles: DemoUser['roles']): DemoUser => ({
   id: demoId('user', key),
   email: `${key}@arcedia.dev`,
   name,
   roles,
-  locale,
+  locale: 'en',
 });
 
-export const ADMIN = user('admin', 'Admin Arcedia', ['buyer', 'admin']);
+export const ADMIN = user('admin', 'Arcedia Admin', ['buyer', 'admin']);
 export const BUYERS = [
-  user('laura', 'Laura Gómez', ['buyer']),
-  user('andres', 'Andrés Pérez', ['buyer']),
-  user('sofia', 'Sofía Martínez', ['buyer'], 'en'),
+  user('maya', 'Maya Chen', ['buyer']),
+  user('leo', 'Leo Martins', ['buyer']),
+  user('sofia', 'Sofia Reyes', ['buyer']),
 ];
 
-const store = (
+const creator = (
   slug: string,
   name: string,
-  owner: string,
+  [ownerKey, ownerName]: [string, string],
   city: string,
-  sources: string[],
   accent: string,
   en: string,
   es: string,
 ) => ({
   store: {
     id: demoId('store', slug),
-    ownerId: demoId('user', owner),
+    ownerId: demoId('user', ownerKey),
     slug,
     name,
     city,
-    sources,
     accent,
     description: { en, es },
   } satisfies DemoStore,
-  owner: user(owner, ownerName[owner], ['buyer', 'seller']),
+  owner: user(ownerKey, ownerName, ['buyer', 'seller']),
 });
 
-const ownerName: Record<string, string> = {
-  camilo: 'Camilo Restrepo',
-  valentina: 'Valentina Ríos',
-  mariana: 'Mariana Ospina',
-  daniel: 'Daniel Herrera',
-  julian: 'Julián Castro',
-  isabela: 'Isabela Vargas',
-  rosa: 'Rosa Montoya',
-  santiago: 'Santiago Mejía',
-};
-
-const DEFINITIONS = [
-  store(
-    'tecnonova',
-    'TecnoNova',
-    'camilo',
-    'Bogotá',
-    ['smartphones', 'laptops', 'tablets', 'mobile-accessories'],
-    '#6366f1',
-    'Phones, laptops and the accessories that go with them.',
-    'Celulares, portátiles y todos sus accesorios.',
+/** Invented creators; any resemblance to a real studio is accidental. */
+const CREATORS = [
+  creator(
+    'pixel-foundry',
+    'Pixel Foundry',
+    ['nora', 'Nora Lindqvist'],
+    'Gothenburg',
+    '#8246c1',
+    'Hand-placed pixel art: tilesets, sprites and icons that share one palette.',
+    'Pixel art hecho a mano: tilesets, sprites e iconos con una misma paleta.',
   ),
-  store(
-    'casa-viva',
-    'Casa Viva',
-    'valentina',
-    'Medellín',
-    ['furniture', 'home-decoration', 'kitchen-accessories'],
-    '#f97316',
-    'Furniture, decor and kitchenware for every room.',
-    'Muebles, decoración y cocina para cada rincón de tu casa.',
+  creator(
+    'forge-and-fable',
+    'Forge & Fable',
+    ['omar', 'Omar Haddad'],
+    'Amman',
+    '#c2410c',
+    'Mods that add new things to do, tested against the current game version.',
+    'Mods con contenido nuevo, probados con la versión actual del juego.',
   ),
-  store(
-    'belleza-pura',
-    'Belleza Pura',
-    'mariana',
-    'Cali',
-    ['beauty', 'skin-care', 'fragrances'],
-    '#ec4899',
-    'Makeup, skin care and fragrances from brands you trust.',
-    'Maquillaje, cuidado de la piel y perfumes de marcas reconocidas.',
+  creator(
+    'mapwright',
+    'Mapwright',
+    ['elena', 'Elena Petrova'],
+    'Sofia',
+    '#15803d',
+    'Levels and world maps, playtested with real players before release.',
+    'Niveles y mapas probados con jugadores antes de publicarse.',
   ),
-  store(
-    'urbano-moda',
-    'Urbano Moda',
-    'daniel',
-    'Barranquilla',
-    ['mens-shirts', 'tops', 'womens-dresses', 'womens-bags'],
-    '#14b8a6',
-    'Everyday clothing and bags with a Caribbean touch.',
-    'Ropa y bolsos para el día a día con toque caribeño.',
+  creator(
+    'inkwell-portraits',
+    'Inkwell Portraits',
+    ['priya', 'Priya Nair'],
+    'Kochi',
+    '#be185d',
+    'Character portraits and painted backgrounds for story games.',
+    'Retratos y fondos pintados para juegos narrativos.',
   ),
-  store(
-    'paso-firme',
-    'Paso Firme',
-    'julian',
-    'Bucaramanga',
-    ['mens-shoes', 'womens-shoes'],
+  creator(
+    'low-tide-studio',
+    'Low Tide Studio',
+    ['kofi', 'Kofi Mensah'],
+    'Accra',
+    '#1e86ae',
+    'Low-poly models with clean topology and one shared texture.',
+    'Modelos low-poly con topología limpia y una sola textura.',
+  ),
+  creator(
+    'chiptune-harbor',
+    'Chiptune Harbor',
+    ['yuki', 'Yuki Tanabe'],
+    'Kobe',
+    '#4f46e5',
+    'Game music and sound effects, recorded and mixed to loop cleanly.',
+    'Música y efectos de sonido que se repiten sin cortes.',
+  ),
+  creator(
+    'glass-button',
+    'Glass Button',
+    ['tomas', 'Tomás Rivera'],
+    'Valparaíso',
+    '#0f766e',
+    'Menus and in-game displays that stay readable on small screens.',
+    'Menús e interfaces legibles también en pantallas pequeñas.',
+  ),
+  creator(
+    'tiny-scripts',
+    'Tiny Scripts',
+    ['hannah', 'Hannah Weiss'],
+    'Leipzig',
     '#a16207',
-    'Shoes made to walk: sneakers, boots and heels.',
-    'Calzado para caminar: tenis, botas y tacones.',
-  ),
-  store(
-    'tiempo-y-estilo',
-    'Tiempo & Estilo',
-    'isabela',
-    'Cartagena',
-    ['mens-watches', 'womens-watches', 'womens-jewellery', 'sunglasses'],
-    '#eab308',
-    'Watches, jewellery and sunglasses.',
-    'Relojes, joyería y gafas de sol.',
-  ),
-  store(
-    'mercado-fresco',
-    'Mercado Fresco',
-    'rosa',
-    'Bogotá',
-    ['groceries'],
-    '#22c55e',
-    'Fresh groceries delivered to your door.',
-    'Mercado fresco directo a tu puerta.',
-  ),
-  store(
-    'deporte-total',
-    'Deporte Total',
-    'santiago',
-    'Pereira',
-    ['sports-accessories', 'motorcycle', 'vehicle'],
-    '#ef4444',
-    'Sports gear, motorcycles and vehicles.',
-    'Artículos deportivos, motos y vehículos.',
+    'Small, documented scripts and shaders. Every one ships with an example scene.',
+    'Scripts y shaders pequeños y documentados, con escena de ejemplo.',
   ),
 ];
 
-export const STORES: DemoStore[] = DEFINITIONS.map((d) => d.store);
-export const SELLERS: DemoUser[] = DEFINITIONS.map((d) => d.owner);
+export const STORES: DemoStore[] = CREATORS.map((c) => c.store);
+export const SELLERS: DemoUser[] = CREATORS.map((c) => c.owner);
 export const USERS: DemoUser[] = [ADMIN, ...BUYERS, ...SELLERS];
 
-export function storeForSource(source: string): DemoStore {
-  const found = STORES.find((s) => s.sources.includes(source));
-  if (!found) throw new Error(`No store sells ${source}`);
+export function storeBySlug(slug: string): DemoStore {
+  const found = STORES.find((s) => s.slug === slug);
+  if (!found) throw new Error(`Unknown store ${slug}`);
   return found;
 }

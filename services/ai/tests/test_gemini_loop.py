@@ -17,7 +17,7 @@ class ScriptedModel:
         self.requests.append(list(contents))
         if len(self.requests) == 1:
             call = types.FunctionCall(
-                name="search_products", args={"query": "wireless earbuds", "max_price": 300000}
+                name="search_products", args={"query": "menu sound effects", "max_price": 20}
             )
             content = types.Content(role="model", parts=[types.Part(function_call=call)])
             return SimpleNamespace(
@@ -34,10 +34,10 @@ class FakeTools:
 
     async def call(self, ctx, name, args):
         self.calls.append((name, args))
-        product = {"id": "p1", "title": "Beats Flex", "price": 1, "currency": "COP"}
+        product = {"id": "p1", "title": "Menu Chimes", "price": 1200, "currency": "USD"}
         ctx.products["p1"] = product
         ctx.tools_used.append(name)
-        return {"results": [{"id": "p1", "title": "Beats Flex", "price": "$ 199.960"}]}
+        return {"results": [{"id": "p1", "title": "Menu Chimes", "price": "$12.00"}]}
 
 
 async def test_gemini_calls_tools_and_answers_with_their_results():
@@ -48,15 +48,15 @@ async def test_gemini_calls_tools_and_answers_with_their_results():
 
     res = await assistant.reply(
         [Turn("user", "hola"), Turn("assistant", "¡Hola! ¿Qué buscas?")],
-        "audífonos por menos de 300 mil",
+        "efectos de sonido por menos de $20",
         None,
-        "COP",
+        "USD",
         "es",
     )
 
     assert res["provider"] == "gemini"
-    assert res["reply"] == "Te recomiendo Beats Flex."
-    assert tools.calls == [("search_products", {"query": "wireless earbuds", "max_price": 300000})]
+    assert res["reply"] == "Te recomiendo Menu Chimes."
+    assert tools.calls == [("search_products", {"query": "menu sound effects", "max_price": 20})]
     assert [p["id"] for p in res["products"]] == ["p1"]
     # History + message, then the model's call and our function response.
     first, second = model.requests
@@ -71,7 +71,7 @@ async def test_gemini_failure_falls_back_to_the_local_assistant():
 
     assistant = Assistant(FakeTools(), "", "gemini-test")
     assistant.client = SimpleNamespace(aio=SimpleNamespace(models=Broken()))
-    res = await assistant.reply([], "hola", None, "COP", "es")
+    res = await assistant.reply([], "hola", None, "USD", "es")
     assert res["provider"] == "local"
     assert res["reply"].startswith("¡Hola!")
 
@@ -90,6 +90,6 @@ async def test_an_overloaded_model_falls_back_to_the_second_one():
     models = Overloaded()
     assistant = Assistant(FakeTools(), "", "busy-model", "spare-model")
     assistant.client = SimpleNamespace(aio=SimpleNamespace(models=models))
-    res = await assistant.reply([], "hola", None, "COP", "es")
+    res = await assistant.reply([], "hola", None, "USD", "es")
     assert res["provider"] == "gemini"
     assert models.models == ["busy-model", "spare-model"]

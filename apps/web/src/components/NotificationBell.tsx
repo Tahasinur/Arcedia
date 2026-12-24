@@ -21,9 +21,10 @@ const KNOWN = new Set([
   'welcome',
   'order_paid',
   'new_sale',
-  'order_shipped',
-  'out_for_delivery',
-  'order_delivered',
+  'work_ready',
+  'changes_requested',
+  'trade_completed',
+  'trade_refunded',
   'order_cancelled',
   'refund',
   'dispute_opened',
@@ -76,7 +77,7 @@ export function NotificationBell({ initialUnread }: { initialUnread: number }) {
       <button
         type="button"
         onClick={toggle}
-        className="relative rounded-full p-2 hover:bg-stone-100"
+        className="relative rounded-lg p-2 hover:bg-white/15"
         aria-label={t('title')}
         aria-expanded={open}
       >
@@ -88,7 +89,7 @@ export function NotificationBell({ initialUnread }: { initialUnread: number }) {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-stone-200">
+        <div className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl bg-white text-ink shadow-xl ring-1 ring-stone-200">
           <p className="border-b border-stone-100 px-4 py-3 text-sm font-semibold">{t('title')}</p>
           <div className="max-h-96 overflow-y-auto">
             {items === null ? (

@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Minus, Plus, ShoppingCart } from 'lucide-react';
+import { Check, ShieldCheck, ShoppingCart } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { useRouter } from '@/i18n/navigation';
@@ -12,10 +12,11 @@ interface Props {
   productId: string;
   options: { name: string; values: string[] }[];
   variants: Variant[];
+  commission: boolean;
 }
 
-/** Variant picker + quantity + add to cart (the cart lives in the orders service). */
-export function ProductPurchase({ productId, options, variants }: Props) {
+/** Version picker and add to cart (the cart lives in the orders service). */
+export function ProductPurchase({ productId, options, variants, commission }: Props) {
   const t = useTranslations('product');
   const router = useRouter();
   const [selected, setSelected] = useState<Record<string, string>>(() =>
@@ -26,7 +27,6 @@ export function ProductPurchase({ productId, options, variants }: Props) {
       ]),
     ),
   );
-  const [quantity, setQuantity] = useState(1);
   const [state, setState] = useState<'idle' | 'busy' | 'added' | 'error'>('idle');
   const [error, setError] = useState('');
 
@@ -46,7 +46,7 @@ export function ProductPurchase({ productId, options, variants }: Props) {
     const res = await fetch('/api/bff/cart/items', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ productId, sku: variant.sku, quantity }),
+      body: JSON.stringify({ productId, sku: variant.sku, quantity: 1 }),
     });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
@@ -55,7 +55,7 @@ export function ProductPurchase({ productId, options, variants }: Props) {
       return;
     }
     setState('added');
-    if (!goToCart) toast.success(t('addedToast', { quantity }));
+    if (!goToCart) toast.success(t('addedToast'));
     router.refresh();
     if (goToCart) router.push('/cart');
     else setTimeout(() => setState('idle'), 2000);
@@ -94,54 +94,25 @@ export function ProductPurchase({ productId, options, variants }: Props) {
         </fieldset>
       ))}
 
-      <p
-        className={`text-sm font-medium ${stock === 0 ? 'text-rose-600' : stock <= 5 ? 'text-amber-600' : 'text-emerald-700'}`}
-      >
+      <p className={`text-sm font-medium ${stock === 0 ? 'text-rose-700' : 'text-stone-600'}`}>
         {stock === 0
-          ? t('outOfStock')
-          : stock <= 5
-            ? t('lowStock', { count: stock })
-            : t('inStock', { count: stock })}
+          ? t(commission ? 'noSlots' : 'outOfStock')
+          : t(commission ? 'slots' : 'inStock', { count: stock })}
       </p>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center rounded-full border border-stone-300 bg-white">
-          <button
-            type="button"
-            aria-label="-"
-            className="p-3"
-            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-          >
-            <Minus className="h-4 w-4" />
-          </button>
-          <span
-            key={quantity}
-            className="w-8 animate-pop text-center font-semibold"
-            aria-live="polite"
-          >
-            {quantity}
-          </span>
-          <button
-            type="button"
-            aria-label="+"
-            className="p-3"
-            onClick={() => setQuantity((q) => Math.min(Math.max(1, stock), q + 1))}
-          >
-            <Plus className="h-4 w-4" />
-          </button>
-        </div>
         <button
           type="button"
           disabled={stock === 0 || state === 'busy'}
           onClick={() => add(false)}
-          className={`btn-primary group flex-1 py-3 ${state === 'added' ? '!bg-emerald-600' : ''}`}
+          className={`btn-outline flex-1 py-3 ${state === 'added' ? '!text-emerald-700' : ''}`}
         >
           {state === 'busy' ? (
             <Spinner />
           ) : state === 'added' ? (
             <Check className="h-4 w-4 animate-pop" />
           ) : (
-            <ShoppingCart className="h-4 w-4 transition-transform group-hover:-rotate-12" />
+            <ShoppingCart className="h-4 w-4" />
           )}
           {state === 'added' ? t('added') : t('addToCart')}
         </button>
@@ -149,11 +120,14 @@ export function ProductPurchase({ productId, options, variants }: Props) {
           type="button"
           disabled={stock === 0 || state === 'busy'}
           onClick={() => add(true)}
-          className="btn-accent py-3"
+          className="btn-accent flex-1 py-3"
         >
-          {t('buyNow')}
+          {t(commission ? 'orderNow' : 'buyNow')}
         </button>
       </div>
+      <p className="flex items-start gap-2 text-sm text-stone-600">
+        <ShieldCheck className="h-5 w-5 shrink-0 text-teal" /> {t('protected')}
+      </p>
       {state === 'error' && <p className="animate-shake text-sm text-rose-600">{error}</p>}
     </div>
   );

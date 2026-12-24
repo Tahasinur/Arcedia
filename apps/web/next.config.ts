@@ -9,7 +9,6 @@ const nextConfig: NextConfig = {
   transpilePackages: ['@arcedia/contracts'],
   images: {
     remotePatterns: [
-      { protocol: 'https', hostname: 'cdn.dummyjson.com' },
       { protocol: 'https', hostname: 'res.cloudinary.com' },
       { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
     ],

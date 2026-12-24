@@ -16,15 +16,9 @@ export default async function SellPage() {
         {user ? (
           <OpenStoreForm />
         ) : (
-          <p className="text-stone-600">
-            {t('loginFirst')}{' '}
-            <Link
-              href="/login?next=/sell"
-              className="font-semibold text-accent-600 hover:underline"
-            >
-              →
-            </Link>
-          </p>
+          <Link href="/login?next=/sell" className="font-semibold text-accent-600 hover:underline">
+            {t('loginFirst')}
+          </Link>
         )}
       </div>
     </div>

@@ -43,7 +43,7 @@ export class SeedService implements OnApplicationBootstrap {
         createdAt: new Date(r.createdAt),
       })),
     );
-    // One conversation between the demo buyer and TecnoNova about a phone.
+    // One conversation between the demo buyer and Pixel Foundry about a tileset.
     const buyer = BUYERS[0];
     const store = STORES[0];
     const product = demoProducts().find((p) => p.storeId === store.id)!;
@@ -55,7 +55,7 @@ export class SeedService implements OnApplicationBootstrap {
       productId: product.id,
       productTitle: product.title,
       productImage: product.images[0],
-      lastMessage: '¡Hola Laura! Sí, viene con cargador original y garantía de 1 año.',
+      lastMessage: 'Hi Maya! Yes, the Godot project file is included and the autotiles are set up.',
       unreadBuyer: 1,
     });
     await this.messages.insertMany([
@@ -63,13 +63,13 @@ export class SeedService implements OnApplicationBootstrap {
         conversationId: conversation._id,
         senderId: buyer.id,
         senderRole: 'buyer',
-        text: `Hola, ¿el ${product.title} trae cargador y garantía?`,
+        text: `Hi! Does the ${product.title} work with autotiles in Godot?`,
       },
       {
         conversationId: conversation._id,
         senderId: store.ownerId,
         senderRole: 'seller',
-        text: '¡Hola Laura! Sí, viene con cargador original y garantía de 1 año.',
+        text: 'Hi Maya! Yes, the Godot project file is included and the autotiles are set up.',
       },
     ]);
     await this.notifications.create({

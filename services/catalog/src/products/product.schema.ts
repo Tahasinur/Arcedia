@@ -1,6 +1,16 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { randomUUID } from 'node:crypto';
 import type { HydratedDocument } from 'mongoose';
+import {
+  AI_USES,
+  LICENSES,
+  LISTING_TYPES,
+  type AiUse,
+  type Engine,
+  type License,
+  type ListingDetails,
+  type ListingType,
+} from '@arcedia/contracts';
 
 export const PRODUCT_STATUSES = ['draft', 'active', 'archived', 'blocked'] as const;
 export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
@@ -28,25 +38,31 @@ export class ProductOption {
 }
 
 @Schema({ _id: false })
-export class Specs {
-  @Prop({ default: 500 })
-  weightGrams: number;
+export class Details implements ListingDetails {
+  @Prop({ type: String, enum: LICENSES, required: true })
+  license: License;
 
-  @Prop({ type: Object })
-  dimensionsCm?: { width: number; height: number; depth: number };
+  @Prop({ type: [String], default: ['any'] })
+  engines: Engine[];
 
-  @Prop()
-  warranty?: string;
+  @Prop({ type: [String], default: [] })
+  formats: string[];
 
-  @Prop()
-  shipping?: string;
+  @Prop({ type: String, enum: AI_USES, required: true })
+  aiUse: AiUse;
 
-  @Prop()
-  returnPolicy?: string;
+  @Prop({ type: String, default: null })
+  game: string | null;
+
+  @Prop({ type: Number, default: null })
+  deliveryDays: number | null;
+
+  @Prop({ type: Number, default: null })
+  revisions: number | null;
 }
 
 /**
- * Prices are stored once, in USD cents (tax included), and converted to the shopper's
+ * Prices are stored once, in USD cents, and converted to the shopper's
  * currency at read time with the current rate.
  */
 @Schema({ collection: 'products', timestamps: true })
@@ -72,8 +88,11 @@ export class Product {
   @Prop({ default: '' })
   description: string;
 
-  @Prop({ type: String, default: null, index: true })
-  brand: string | null;
+  @Prop({ type: String, enum: LISTING_TYPES, required: true, index: true })
+  listingType: ListingType;
+
+  @Prop({ type: Details, required: true })
+  details: Details;
 
   @Prop({ required: true, index: true })
   category: string;
@@ -93,18 +112,25 @@ export class Product {
   @Prop({ type: Number, default: null })
   compareAtUsd: number | null;
 
+  /**
+   * Set when the creator priced the listing in taka, so buyers see exactly that amount instead
+   * of one converted through whole US cents. Dollars stay the common base for sorting and filters.
+   */
+  @Prop({ type: Number, default: null })
+  priceBdt: number | null;
+
+  @Prop({ type: Number, default: null })
+  compareAtBdt: number | null;
+
   @Prop({ type: [ProductOption], default: [] })
   options: ProductOption[];
 
   @Prop({ type: [Variant], default: [] })
   variants: Variant[];
 
-  /** Sum of variant stock, kept in sync for fast "in stock" filters. */
+  /** Licenses for sale or open commission slots; kept in sync for fast "available" filters. */
   @Prop({ default: 0, index: true })
   totalStock: number;
-
-  @Prop({ type: Specs, default: {} })
-  specs: Specs;
 
   @Prop({ type: String, enum: PRODUCT_STATUSES, default: 'draft', index: true })
   status: ProductStatus;
@@ -127,8 +153,9 @@ export const ProductSchema = SchemaFactory.createForClass(Product);
 ProductSchema.index({ 'variants.sku': 1 }, { unique: true });
 ProductSchema.index({ status: 1, category: 1, priceUsd: 1 });
 ProductSchema.index({ status: 1, createdAt: -1 });
+ProductSchema.index({ status: 1, 'details.game': 1 });
 // Fallback full-text index when Atlas Search is not available.
 ProductSchema.index(
-  { title: 'text', brand: 'text', tags: 'text', description: 'text' },
-  { weights: { title: 8, brand: 5, tags: 3, description: 1 }, name: 'products_text' },
+  { title: 'text', storeName: 'text', tags: 'text', description: 'text' },
+  { weights: { title: 8, storeName: 5, tags: 3, description: 1 }, name: 'products_text' },
 );

@@ -9,7 +9,6 @@ export const config = () => ({
   internalKey: serviceEnv(S, 'INTERNAL_API_KEY', 'dev-internal-key'),
   jwksUrl: serviceEnv(S, 'JWKS_URL', 'http://localhost:4001/.well-known/jwks.json'),
   catalogUrl: serviceEnv(S, 'CATALOG_URL', 'http://localhost:4002'),
-  fulfillmentUrl: serviceEnv(S, 'FULFILLMENT_URL', 'http://localhost:4005'),
   /** Marketplace commission on each seller's subtotal. */
   commissionRate: Number(serviceEnv(S, 'COMMISSION_RATE', '0.08')),
   /** Unpaid orders are cancelled (and their stock released) after this many minutes. */

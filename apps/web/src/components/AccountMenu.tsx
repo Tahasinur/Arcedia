@@ -49,7 +49,7 @@ export function AccountMenu({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium hover:bg-stone-100"
+        className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-white/15"
         aria-expanded={open}
       >
         <Avatar name={name} src={picture} size={28} />
@@ -58,7 +58,7 @@ export function AccountMenu({
       </button>
       {open && (
         <div
-          className="absolute right-0 z-40 mt-2 w-60 origin-top-right animate-scale-in overflow-hidden rounded-2xl bg-white py-1 shadow-xl ring-1 ring-stone-200"
+          className="absolute right-0 z-40 mt-2 w-60 origin-top-right animate-scale-in overflow-hidden rounded-2xl bg-white py-1 text-ink shadow-xl ring-1 ring-stone-200"
           onClick={() => setOpen(false)}
         >
           <div className="flex items-center gap-3 border-b border-stone-100 px-4 py-3">

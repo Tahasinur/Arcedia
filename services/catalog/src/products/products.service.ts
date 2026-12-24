@@ -11,7 +11,14 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model, PipelineStage, QueryFilter } from 'mongoose';
 import { randomBytes } from 'node:crypto';
-import { ivaRate, type Currency } from '@arcedia/contracts';
+import {
+  listingProblem,
+  TAX_RATE,
+  type Currency,
+  type ListingDetails,
+  type ListingType,
+  type Money,
+} from '@arcedia/contracts';
 import { CATEGORIES, SUBCATEGORY_NAMES } from '@arcedia/demo-data';
 import { EventBus, type AuthUser } from '@arcedia/service-kit';
 import { CONFIG, type CatalogConfig } from '../config.js';
@@ -32,8 +39,11 @@ export interface SearchResult {
   pages: number;
   currency: Currency;
   facets: {
-    brands: { name: string; count: number }[];
     categories: { slug: string; count: number }[];
+    types: { slug: string; count: number }[];
+    engines: { slug: string; count: number }[];
+    games: { slug: string; count: number }[];
+    licenses: { slug: string; count: number }[];
     price: { min: number | null; max: number | null } | null;
   };
 }
@@ -86,7 +96,7 @@ export class ProductsService implements OnModuleInit {
               dynamic: false,
               fields: {
                 title: [{ type: 'string' }, { type: 'autocomplete', tokenization: 'edgeGram' }],
-                brand: { type: 'string' },
+                storeName: { type: 'string' },
                 tags: { type: 'string' },
                 description: { type: 'string' },
               },
@@ -103,8 +113,23 @@ export class ProductsService implements OnModuleInit {
 
   // ---------- shaping ----------
 
-  private money(amountUsd: number | null, currency: Currency) {
-    return amountUsd === null ? null : this.rates.fromUsd(amountUsd, currency);
+  private money(amountUsd: number | null, amountBdt: number | null, currency: Currency) {
+    if (amountUsd === null) return null;
+    if (currency === 'BDT' && amountBdt) return amountBdt;
+    return this.rates.fromUsd(amountUsd, currency);
+  }
+
+  /** What is stored for a price the creator typed. */
+  private stored(price: Money | null | undefined) {
+    return {
+      usd: price ? this.rates.toUsd(price.amount, price.currency) : null,
+      bdt: price?.currency === 'BDT' ? price.amount : null,
+    };
+  }
+
+  /** The currency the creator chose for this listing. */
+  private ownCurrency(p: Product): Currency {
+    return p.priceBdt ? 'BDT' : 'USD';
   }
 
   summary(p: Product, currency: Currency) {
@@ -112,11 +137,12 @@ export class ProductsService implements OnModuleInit {
       id: p._id,
       slug: p.slug,
       title: p.title,
-      brand: p.brand,
+      listingType: p.listingType,
+      details: p.details,
       category: p.category,
       image: p.images[0] ?? null,
-      price: this.money(p.priceUsd, currency),
-      compareAt: this.money(p.compareAtUsd, currency),
+      price: this.money(p.priceUsd, p.priceBdt, currency),
+      compareAt: this.money(p.compareAtUsd, p.compareAtBdt, currency),
       currency,
       rating: { avg: p.ratingAvg, count: p.ratingCount },
       store: { id: p.storeId, name: p.storeName, slug: p.storeSlug },
@@ -133,8 +159,7 @@ export class ProductsService implements OnModuleInit {
       images: p.images,
       options: p.options,
       variants: p.variants.map((v) => ({ sku: v.sku, options: v.options, stock: v.stock })),
-      specs: p.specs,
-      taxRate: ivaRate(p.category),
+      taxRate: TAX_RATE,
       priceUsd: p.priceUsd,
       status: p.status,
       salesCount: p.salesCount,
@@ -163,7 +188,7 @@ export class ProductsService implements OnModuleInit {
             name: c.name,
             icon: c.icon,
             count: subs.reduce((n, r) => n + r.count, 0),
-            subcategories: c.sources
+            subcategories: c.subcategories
               .map((s) => ({
                 slug: s,
                 name: SUBCATEGORY_NAMES[s] ?? { en: s, es: s },
@@ -176,7 +201,7 @@ export class ProductsService implements OnModuleInit {
   }
 
   async search(query: ProductQueryDto): Promise<SearchResult> {
-    const currency = query.currency ?? 'COP';
+    const currency = query.currency ?? 'USD';
     const page = query.page ?? 1;
     const limit = query.limit ?? 24;
 
@@ -184,7 +209,12 @@ export class ProductsService implements OnModuleInit {
     if (query.category) filter.category = query.category;
     if (query.subcategory) filter.subcategory = query.subcategory;
     if (query.store) filter.storeSlug = query.store;
-    if (query.brand) filter.brand = { $in: query.brand.split(',').map((b) => b.trim()) };
+    if (query.type) filter.listingType = query.type;
+    if (query.engine)
+      filter['details.engines'] = query.engine === 'any' ? 'any' : { $in: [query.engine, 'any'] };
+    if (query.game) filter['details.game'] = query.game;
+    if (query.license) filter['details.license'] = query.license;
+    if (query.minRating) filter.ratingAvg = { $gte: query.minRating };
     if (query.inStock) filter.totalStock = { $gt: 0 };
     if (query.onSale) filter.compareAtUsd = { $ne: null };
     if (query.minPrice !== undefined || query.maxPrice !== undefined) {
@@ -210,7 +240,7 @@ export class ProductsService implements OnModuleInit {
               {
                 text: {
                   query: text,
-                  path: ['title', 'brand', 'tags', 'description'],
+                  path: ['title', 'storeName', 'tags', 'description'],
                   fuzzy: { maxEdits: 1, prefixLength: 2 },
                 },
               },
@@ -235,20 +265,21 @@ export class ProductsService implements OnModuleInit {
       bestselling: { salesCount: -1 as const },
     }[sortBy];
 
+    const countBy = (field: string) => [
+      { $match: { [field]: { $ne: null } } },
+      { $unwind: `$${field}` },
+      { $group: { _id: `$${field}`, count: { $sum: 1 } } },
+      { $sort: { count: -1 as const, _id: 1 as const } },
+    ];
     pipeline.push({
       $facet: {
         items: [{ $sort: { ...sort, _id: 1 } }, { $skip: (page - 1) * limit }, { $limit: limit }],
         total: [{ $count: 'n' }],
-        brands: [
-          { $match: { brand: { $ne: null } } },
-          { $group: { _id: '$brand', count: { $sum: 1 } } },
-          { $sort: { count: -1 } },
-          { $limit: 20 },
-        ],
-        categories: [
-          { $group: { _id: '$category', count: { $sum: 1 } } },
-          { $sort: { count: -1 } },
-        ],
+        categories: countBy('category'),
+        types: countBy('listingType'),
+        engines: countBy('details.engines'),
+        games: countBy('details.game'),
+        licenses: countBy('details.license'),
         price: [{ $group: { _id: null, min: { $min: '$priceUsd' }, max: { $max: '$priceUsd' } } }],
       },
     });
@@ -256,10 +287,11 @@ export class ProductsService implements OnModuleInit {
     let result: {
       items: Product[];
       total: { n: number }[];
-      brands: { _id: string; count: number }[];
-      categories: { _id: string; count: number }[];
       price: { min: number; max: number }[];
-    };
+    } & Record<
+      'categories' | 'types' | 'engines' | 'games' | 'licenses',
+      { _id: string; count: number }[]
+    >;
     try {
       [result] = await this.products.aggregate(pipeline);
     } catch (error) {
@@ -272,6 +304,8 @@ export class ProductsService implements OnModuleInit {
       return this.search(query);
     }
 
+    const facet = (rows: { _id: string; count: number }[]) =>
+      rows.map((r) => ({ slug: r._id, count: r.count }));
     const total = result.total[0]?.n ?? 0;
     return {
       items: result.items.map((p) => this.summary(p, currency)),
@@ -280,12 +314,15 @@ export class ProductsService implements OnModuleInit {
       pages: Math.max(1, Math.ceil(total / limit)),
       currency,
       facets: {
-        brands: result.brands.map((b) => ({ name: b._id, count: b.count })),
-        categories: result.categories.map((c) => ({ slug: c._id, count: c.count })),
+        categories: facet(result.categories),
+        types: facet(result.types),
+        engines: facet(result.engines),
+        games: facet(result.games),
+        licenses: facet(result.licenses),
         price: result.price[0]
           ? {
-              min: this.money(result.price[0].min, currency),
-              max: this.money(result.price[0].max, currency),
+              min: this.money(result.price[0].min, null, currency),
+              max: this.money(result.price[0].max, null, currency),
             }
           : null,
       },
@@ -350,7 +387,7 @@ export class ProductsService implements OnModuleInit {
     const product = await this.products.findOne({ slug }).lean();
     if (!product) throw new NotFoundException();
     const items = await this.products
-      .find({ _id: { $ne: product._id }, status: 'active', subcategory: product.subcategory })
+      .find({ _id: { $ne: product._id }, status: 'active', category: product.category })
       .sort({ salesCount: -1 })
       .limit(8)
       .lean();
@@ -369,7 +406,8 @@ export class ProductsService implements OnModuleInit {
         slug: 1,
         title: 1,
         description: 1,
-        brand: 1,
+        listingType: 1,
+        details: 1,
         category: 1,
         subcategory: 1,
         tags: 1,
@@ -396,10 +434,18 @@ export class ProductsService implements OnModuleInit {
       if (!product || !variant || product.status !== 'active') {
         return { ...item, available: false, reason: 'not_found' as const };
       }
+      // Each commission is its own piece of work, so it is ordered one at a time.
+      const reason =
+        product.listingType === 'commission' && item.quantity > 1
+          ? ('one_per_order' as const)
+          : variant.stock < item.quantity
+            ? ('insufficient_stock' as const)
+            : null;
       return {
         ...item,
-        available: variant.stock >= item.quantity,
-        reason: variant.stock >= item.quantity ? null : ('insufficient_stock' as const),
+        available: reason === null,
+        reason,
+        listingType: product.listingType,
         stock: variant.stock,
         title: product.title,
         image: product.images[0] ?? null,
@@ -407,8 +453,10 @@ export class ProductsService implements OnModuleInit {
         storeId: product.storeId,
         storeName: product.storeName,
         category: product.category,
+        deliveryDays: product.details.deliveryDays,
+        revisions: product.details.revisions,
         unitPriceUsd: product.priceUsd,
-        weightGrams: product.specs?.weightGrams ?? 500,
+        unitPriceBdt: product.priceBdt ?? null,
       };
     });
   }
@@ -421,6 +469,11 @@ export class ProductsService implements OnModuleInit {
     const isAdmin = user.roles.includes('admin');
     if (product.storeId !== user.storeId && !isAdmin) throw new ForbiddenException();
     return product;
+  }
+
+  private checkRules(type: ListingType, category: string, details: ListingDetails) {
+    const problem = listingProblem(type, category, details);
+    if (problem) throw new BadRequestException(problem);
   }
 
   private async uniqueSlug(title: string) {
@@ -453,7 +506,7 @@ export class ProductsService implements OnModuleInit {
     if (status) filter.status = status;
     const items = await this.products.find(filter).sort({ updatedAt: -1 }).limit(200).lean();
     return items.map((p) => ({
-      ...this.summary(p, 'COP'),
+      ...this.summary(p, this.ownCurrency(p)),
       status: p.status,
       totalStock: p.totalStock,
       salesCount: p.salesCount,
@@ -464,15 +517,19 @@ export class ProductsService implements OnModuleInit {
   }
 
   async sellerGet(id: string, user: AuthUser) {
-    return this.detail(await this.owned(id, user), 'COP');
+    const product = await this.owned(id, user);
+    return this.detail(product, this.ownCurrency(product));
   }
 
   async create(dto: CreateProductDto, user: AuthUser) {
     if (!user.storeId) throw new ForbiddenException('Open a store first');
+    this.checkRules(dto.listingType, dto.category, dto.details);
     const store = await this.stores.findById(user.storeId).lean();
     if (!store) throw new ConflictException('Store is not ready yet, try again in a few seconds');
     const slug = await this.uniqueSlug(dto.title);
     const variants = this.normaliseVariants(dto.variants, slug);
+    const price = this.stored(dto.price);
+    const compareAt = this.stored(dto.compareAt);
     try {
       const product = await this.products.create({
         storeId: store._id,
@@ -481,23 +538,23 @@ export class ProductsService implements OnModuleInit {
         slug,
         title: dto.title,
         description: dto.description,
-        brand: dto.brand ?? null,
+        listingType: dto.listingType,
+        details: dto.details,
         category: dto.category,
         subcategory: dto.subcategory,
         tags: dto.tags ?? [],
         images: dto.images,
-        priceUsd: this.rates.toUsd(dto.price.amount, dto.price.currency),
-        compareAtUsd: dto.compareAt
-          ? this.rates.toUsd(dto.compareAt.amount, dto.compareAt.currency)
-          : null,
+        priceUsd: price.usd!,
+        priceBdt: price.bdt,
+        compareAtUsd: compareAt.usd,
+        compareAtBdt: compareAt.bdt,
         options: dto.options ?? [],
         variants,
         totalStock: variants.reduce((n, v) => n + v.stock, 0),
-        specs: { weightGrams: dto.weightGrams ?? 500 },
         status: dto.status ?? 'draft',
       });
       if (product.status === 'active') await this.publishPublished(product);
-      return this.detail(product.toObject(), 'COP');
+      return this.detail(product.toObject(), this.ownCurrency(product));
     } catch (error) {
       if (String(error).includes('E11000'))
         throw new ConflictException('A variant SKU is already in use');
@@ -512,23 +569,27 @@ export class ProductsService implements OnModuleInit {
     const wasActive = product.status === 'active';
     const oldPrice = product.priceUsd;
 
-    const { price, compareAt, variants, weightGrams, ...rest } = dto;
+    const { price, compareAt, variants, ...rest } = dto;
     // DTO class fields exist even when omitted; only apply what the client actually sent.
     Object.assign(
       product,
       Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)),
     );
-    if (price) product.priceUsd = this.rates.toUsd(price.amount, price.currency);
+    if (price) {
+      const next = this.stored(price);
+      product.priceUsd = next.usd!;
+      product.priceBdt = next.bdt;
+    }
     if (compareAt !== undefined) {
-      product.compareAtUsd = compareAt
-        ? this.rates.toUsd(compareAt.amount, compareAt.currency)
-        : null;
+      const next = this.stored(compareAt);
+      product.compareAtUsd = next.usd;
+      product.compareAtBdt = next.bdt;
     }
     if (variants) {
       product.variants = this.normaliseVariants(variants, product.slug) as never;
       product.totalStock = variants.reduce((n, v) => n + v.stock, 0);
     }
-    if (weightGrams) product.specs = { ...product.specs, weightGrams };
+    this.checkRules(product.listingType, product.category, product.details);
     try {
       await product.save();
     } catch (error) {
@@ -560,7 +621,7 @@ export class ProductsService implements OnModuleInit {
         newPriceUsd: product.priceUsd,
       });
     }
-    return this.detail(product.toObject(), 'COP');
+    return this.detail(product.toObject(), this.ownCurrency(product));
   }
 
   private publishPublished(product: Product) {

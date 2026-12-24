@@ -1,4 +1,5 @@
 import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import type { ListingType } from '@arcedia/contracts';
 import { CONFIG, type OrdersConfig } from '../config.js';
 
 export interface QuoteLine {
@@ -6,7 +7,7 @@ export interface QuoteLine {
   sku: string;
   quantity: number;
   available: boolean;
-  reason: 'not_found' | 'insufficient_stock' | null;
+  reason: 'not_found' | 'insufficient_stock' | 'one_per_order' | null;
   stock?: number;
   title?: string;
   image?: string | null;
@@ -14,8 +15,12 @@ export interface QuoteLine {
   storeId?: string;
   storeName?: string;
   category?: string;
+  listingType?: ListingType;
+  deliveryDays?: number | null;
+  revisions?: number | null;
   unitPriceUsd?: number;
-  weightGrams?: number;
+  /** The creator's own taka price, when they set one. */
+  unitPriceBdt?: number | null;
 }
 
 /** Synchronous calls to the catalog: authoritative prices, stock and exchange rate. */
@@ -49,8 +54,8 @@ export class CatalogClient {
     return this.request('/internal/quote', { method: 'POST', body: JSON.stringify(body) });
   }
 
-  async usdToCop(): Promise<number> {
-    const body = await this.request<{ rates: { COP: number } }>('/currency/rates');
-    return body.rates.COP;
+  async usdToBdt(): Promise<number> {
+    const body = await this.request<{ rates: { BDT: number } }>('/currency/rates');
+    return body.rates.BDT;
   }
 }

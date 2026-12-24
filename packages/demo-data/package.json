@@ -2,7 +2,7 @@
   "name": "@arcedia/demo-data",
   "version": "0.1.0",
   "private": true,
-  "description": "Deterministic demo data shared by every service's seed (users, stores, products, reviews)",
+  "description": "Deterministic demo data shared by every service seed (users, stores, listings, reviews, orders)",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -12,9 +12,12 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist", "data"],
+  "files": ["dist"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@arcedia/contracts": "^0.1.0"
   }
 }

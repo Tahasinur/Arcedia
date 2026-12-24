@@ -8,6 +8,27 @@
       "when": 1790628598862,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798103106311,
+      "tag": "0001_creator_listings",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798105440802,
+      "tag": "0002_trade_states",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798105442551,
+      "tag": "0003_drop_tracking_number",
+      "breakpoints": true
     }
   ]
 }

@@ -1,14 +1,11 @@
 {
   "meta": {
-    "title": "Arcedia · Marketplace de cuentas de juegos",
-    "description": "Compra y vende cuentas de juegos en Arcedia, con pagos retenidos hasta completar el intercambio."
+    "title": "Arcedia: recursos, mods y encargos para juegos",
+    "description": "Compra recursos y mods aprobados a quienes los crean, o encarga trabajo a medida. El pago queda retenido hasta que apruebes el trabajo."
   },
   "nav": {
-    "search": "Buscar productos, marcas y tiendas…",
-    "categories": "Categorías",
-    "stores": "Tiendas",
-    "deals": "Ofertas",
-    "sell": "Vende en Arcedia",
+    "search": "Buscar recursos, mods y encargos",
+    "sell": "Vende tu trabajo",
     "account": "Mi cuenta",
     "orders": "Mis compras",
     "sellerCenter": "Centro del vendedor",
@@ -21,84 +18,107 @@
     "language": "English",
     "messages": "Mensajes",
     "wishlist": "Favoritos",
-    "paymentMethods": "Métodos de pago"
+    "paymentMethods": "Métodos de pago",
+    "commissions": "Encargos"
   },
   "home": {
-    "heroTitle": "Todo lo que buscas, de tiendas que conoces",
-    "heroSubtitle": "Compra a vendedores de todo el país con pagos protegidos, seguimiento de envíos y un asistente con IA que te ayuda a elegir.",
-    "heroCta": "Explorar productos",
-    "heroSell": "Quiero vender",
-    "perks": {
-      "secure": "Pago protegido",
-      "secureText": "Tu dinero llega al vendedor solo cuando la compra avanza.",
-      "shipping": "Envíos rastreables",
-      "shippingText": "Sigue cada paquete desde la tienda hasta tu puerta.",
-      "returns": "Devoluciones fáciles",
-      "returnsText": "Si algo sale mal, abrimos una disputa y te ayudamos."
-    },
+    "heroTitle": "Compra arte, mods y música para juegos a quienes los crean",
+    "heroSubtitle": "Elige un paquete listo o encarga algo para tu propio juego. Tu pago queda retenido hasta que apruebes el trabajo.",
+    "heroCta": "Ver recursos",
+    "heroSell": "Hacer un encargo",
     "bestSellers": "Lo más vendido",
-    "deals": "Ofertas del día",
-    "newArrivals": "Novedades",
-    "topRated": "Mejor calificados",
-    "stores": "Tiendas destacadas",
-    "shopByCategory": "Compra por categoría",
+    "deals": "En oferta",
+    "newArrivals": "Lo más nuevo",
+    "stores": "Creadores",
+    "shopByCategory": "¿Qué estás creando?",
     "seeAll": "Ver todo",
-    "products": "{count} productos",
+    "products": "{count, plural, one {# anuncio} other {# anuncios}}",
     "forYou": "Recomendado para ti",
-    "stats": {
-      "products": "productos",
-      "stores": "tiendas verificadas",
-      "categories": "categorías"
-    }
+    "trade": {
+      "label": "Cómo funciona una compra, con un anuncio real",
+      "you": "Tú pagas",
+      "creator": "Tú recibes",
+      "held": "Retenido por Arcedia",
+      "status": "Pago retenido hasta que apruebes",
+      "after": "{store} cobra cuando apruebes el trabajo."
+    },
+    "commissions": "Aceptan encargos",
+    "commissionsText": "Describe lo que necesitas y el creador lo hace para ti.",
+    "games": "Mods para juegos aprobados",
+    "gamesText": "Solo publicamos mods de juegos cuyo editor permite mods de pago. Los juegos de esta demo son inventados."
   },
   "product": {
-    "off": "-{percent}%",
     "addToCart": "Agregar al carrito",
     "added": "Agregado",
     "buyNow": "Comprar ahora",
     "outOfStock": "Agotado",
-    "inStock": "{count, plural, one {# disponible} other {# disponibles}}",
-    "lowStock": "¡Solo quedan {count}!",
-    "ivaIncluded": "IVA incluido ({rate}%)",
-    "soldBy": "Vendido por",
-    "visitStore": "Ver tienda",
+    "inStock": "{count, plural, one {queda # licencia} other {quedan # licencias}}",
+    "soldBy": "Creado por",
+    "visitStore": "Ver su trabajo",
     "description": "Descripción",
-    "specs": "Especificaciones",
-    "weight": "Peso",
-    "dimensions": "Dimensiones",
-    "warranty": "Garantía",
-    "shipping": "Envío",
-    "returns": "Devoluciones",
-    "related": "Productos relacionados",
+    "specs": "Detalles",
+    "related": "Trabajos parecidos",
     "chooseOption": "Elige {name}",
     "sold": "{count, plural, one {# vendido} other {# vendidos}}",
     "reviews": "{count, plural, =0 {Sin reseñas} one {# reseña} other {# reseñas}}",
-    "askSeller": "Preguntar al vendedor",
+    "askSeller": "Preguntar al creador",
     "wishlist": "Guardar en favoritos",
     "option": {
       "size": "talla",
       "color": "color"
     },
     "saved": "En favoritos",
-    "askLabel": "Tu pregunta para la tienda",
-    "askPlaceholder": "¿Tienen otros colores? ¿Cuánto tarda el envío a mi ciudad?",
+    "askLabel": "Tu pregunta para el creador",
+    "askPlaceholder": "¿Funciona con Godot 4? ¿Podrías añadir una versión nocturna?",
     "askSend": "Enviar pregunta",
-    "view": "Ver detalles",
-    "addedToast": "{quantity, plural, one {Se agregó # unidad} other {Se agregaron # unidades}} al carrito"
+    "addedToast": "Agregado al carrito",
+    "slots": "{count, plural, one {# cupo abierto} other {# cupos abiertos}}",
+    "noSlots": "Sin cupos",
+    "orderNow": "Encargar",
+    "protected": "Arcedia retiene tu pago hasta que apruebes el trabajo.",
+    "briefLater": "Describes lo que quieres al pagar.",
+    "type": "Tipo",
+    "types": {
+      "asset": "Recurso listo",
+      "commission": "Encargo"
+    },
+    "commission": "Encargo",
+    "license": "Licencia",
+    "licenses": {
+      "personal": "Uso personal",
+      "commercial": "Uso comercial"
+    },
+    "licenseText": {
+      "personal": "Para proyectos propios que no vendes.",
+      "commercial": "Puedes usarlo en juegos que vendes."
+    },
+    "engines": "Funciona con",
+    "formats": "Archivos",
+    "aiUse": "Uso de IA",
+    "aiUses": {
+      "none": "Hecho sin IA",
+      "assisted": "La IA ayudó en una parte",
+      "generated": "Hecho sobre todo con IA"
+    },
+    "game": "Hecho para",
+    "delivery": "Entrega",
+    "deliveryDays": "{count, plural, one {# día} other {# días}}",
+    "revisions": "Cambios incluidos",
+    "revisionCount": "{count, plural, =0 {Ninguno} one {# ronda} other {# rondas}}",
+    "storeRating": "{avg} de {count, plural, one {# reseña} other {# reseñas}}"
   },
   "search": {
-    "title": "Resultados",
+    "title": "Todos los anuncios",
     "resultsFor": "Resultados para “{q}”",
-    "count": "{count, plural, =0 {Sin resultados} one {# producto} other {# productos}}",
+    "count": "{count, plural, =0 {Sin resultados} one {# anuncio} other {# anuncios}}",
     "filters": "Filtros",
     "category": "Categoría",
-    "brand": "Marca",
     "price": "Precio",
     "min": "Mín.",
     "max": "Máx.",
     "apply": "Aplicar",
     "onSale": "En oferta",
-    "inStock": "Con stock",
+    "inStock": "Disponible ahora",
     "clear": "Limpiar filtros",
     "sort": "Ordenar por",
     "sorts": {
@@ -109,18 +129,25 @@
       "price_desc": "Mayor precio",
       "rating": "Mejor calificados"
     },
-    "noResults": "No encontramos productos con esos filtros.",
+    "noResults": "Nada coincide con estos filtros. Quita uno para ver más.",
     "prev": "Anterior",
     "next": "Siguiente",
     "page": "Página {page} de {pages}",
-    "semanticTitle": "Quizás te interese",
-    "semanticText": "Productos relacionados con el significado de tu búsqueda (búsqueda semántica con IA)."
+    "semanticTitle": "Parecido a lo que pediste",
+    "semanticText": "Encontrado por significado, no por palabras exactas.",
+    "type": "Tipo",
+    "rating": "Calificación",
+    "stars": "{n} estrellas o más",
+    "engine": "Motor",
+    "game": "Mod para",
+    "license": "Licencia",
+    "showFilters": "Filtros"
   },
   "store": {
-    "since": "En Arcedia desde {date}",
-    "products": "Productos de la tienda",
-    "by": "Tienda de {name}",
-    "replyRate": "Responde el {percent}% de las reseñas"
+    "products": "Trabajos de {name}",
+    "by": "Dirigida por {name}",
+    "replyRate": "Responde el {percent}% de las reseñas",
+    "byFrom": "Dirigida por {name} desde {city}"
   },
   "auth": {
     "loginTitle": "Ingresa a tu cuenta",
@@ -203,24 +230,25 @@
     "photoSaved": "¡Foto de perfil actualizada!",
     "photoRemoved": "Foto de perfil eliminada",
     "photoType": "Elige un archivo de imagen.",
-    "photoSize": "La imagen supera los 10 MB."
+    "photoSize": "La imagen supera los 10 MB.",
+    "name": "Nombre"
   },
   "sell": {
-    "title": "Abre tu tienda en Arcedia",
-    "subtitle": "Crea tu tienda en un minuto, publica productos con ayuda de la IA y recibe tus pagos directamente.",
+    "title": "Vende tu trabajo para juegos",
+    "subtitle": "Abre una tienda, publica recursos listos o acepta encargos. Solo puedes vender trabajo que hiciste tú.",
     "storeName": "Nombre de la tienda",
     "city": "Ciudad",
     "description": "Descripción",
-    "accent": "Color de la marca",
-    "submit": "Crear mi tienda",
+    "accent": "Color de la tienda",
+    "submit": "Abrir mi tienda",
     "loginFirst": "Ingresa o crea una cuenta para abrir tu tienda."
   },
   "seller": {
-    "title": "Centro del vendedor",
+    "title": "Centro del creador",
     "dashboard": "Resumen",
-    "products": "Productos",
-    "newProduct": "Nuevo producto",
-    "editProduct": "Editar producto",
+    "products": "Anuncios",
+    "newProduct": "Nuevo anuncio",
+    "editProduct": "Editar anuncio",
     "viewStore": "Ver mi tienda",
     "status": {
       "draft": "Borrador",
@@ -228,62 +256,80 @@
       "archived": "Archivado",
       "blocked": "Bloqueado"
     },
-    "stock": "Stock",
+    "stock": "Quedan",
     "sales": "Ventas",
     "price": "Precio",
-    "lowStock": "Stock bajo",
-    "empty": "Aún no tienes productos. ¡Publica el primero!",
+    "lowStock": "Casi agotado",
+    "empty": "Aún no tienes anuncios. Publica el primero.",
     "fields": {
       "title": "Título",
       "description": "Descripción",
-      "brand": "Marca",
       "category": "Categoría",
-      "images": "Imágenes (una URL por línea)",
+      "images": "Imágenes",
       "upload": "Subir imagen",
-      "price": "Precio (IVA incluido)",
+      "price": "Precio",
       "compareAt": "Precio anterior (opcional)",
       "currency": "Moneda",
-      "variants": "Variantes y stock",
-      "optionName": "Opción (ej. talla)",
-      "optionValues": "Valores separados por coma (ej. S, M, L)",
-      "noVariants": "Sin variantes",
-      "addOption": "Usar variantes",
-      "weight": "Peso (gramos)",
+      "variants": "Versiones y cuántas vendes",
+      "optionName": "Qué cambia (por ejemplo, tamaño)",
+      "optionValues": "Versiones separadas por comas (por ejemplo, 16 px, 32 px)",
+      "noVariants": "Estándar",
+      "addOption": "Usar versiones",
       "publish": "Publicar",
       "saveDraft": "Guardar borrador",
-      "save": "Guardar"
+      "save": "Guardar",
+      "type": "¿Qué vendes?",
+      "types": {
+        "asset": "Recurso listo",
+        "commission": "Encargo"
+      },
+      "typeHelp": {
+        "asset": "Archivos terminados y listos para entregar.",
+        "commission": "Trabajo a medida que haces después del pedido."
+      },
+      "license": "¿Qué puede hacer el comprador?",
+      "engines": "Funciona con",
+      "formats": "Tipos de archivo separados por comas",
+      "aiUse": "¿Usaste herramientas de IA?",
+      "game": "¿Para qué juego es?",
+      "gameHelp": "Solo se venden mods de los juegos de esta lista.",
+      "chooseGame": "Elige un juego",
+      "deliveryDays": "Días para entregar",
+      "revisions": "Rondas de cambios incluidas",
+      "ownWork": "Hice este trabajo y tengo derecho a venderlo.",
+      "imageAddress": "O pega la dirección de una imagen",
+      "addImage": "Agregar",
+      "removeImage": "Quitar imagen",
+      "needImage": "Agrega al menos una imagen o elige una portada simple.",
+      "plainCovers": "¿Aún no tienes imagen? Elige una portada simple y cámbiala después.",
+      "useCover": "Usar la portada simple {n}"
     },
     "stats": {
-      "products": "Productos",
+      "products": "Anuncios",
       "active": "Publicados",
-      "units": "Unidades en stock",
-      "sold": "Unidades vendidas"
+      "units": "Copias y cupos",
+      "sold": "Vendidos"
     },
     "orders": "Pedidos",
     "payouts": "Pagos",
     "disputes": "Casos",
-    "accept": "Aceptar pedido",
-    "ship": "Generar guía",
-    "express": "Express",
     "sales30": "Ventas (30 días)",
     "orders30": "Pedidos (30 días)",
-    "toShip": "Por despachar",
-    "held": "Retenido hasta la entrega",
-    "released": "Liberado",
+    "held": "Retenido hasta la aprobación",
+    "released": "Pagado a ti",
     "commission": "Comisión Arcedia",
     "payoutsOn": "Pagos activos",
     "connect": "Conectar cuenta de pagos",
     "transfers": "Transferencias",
     "noOrders": "Aún no tienes pedidos.",
-    "buyerCity": "Cliente en {city}",
     "reviews": "Reseñas",
     "messages": "Mensajes",
     "ai": {
       "open": "Escribir con IA",
       "title": "Redactor con IA",
-      "help": "Escribe el título, la marca y la categoría, agrega tus notas y la IA arma la descripción. Revísala antes de publicar.",
-      "notes": "Notas del producto",
-      "notesPlaceholder": "Materiales, medidas, qué incluye, para quién es…",
+      "help": "Completa el título y la categoría, agrega tus notas y la IA redacta la descripción. Revísala antes de publicar.",
+      "notes": "Notas sobre tu trabajo",
+      "notesPlaceholder": "Qué incluye, tamaños, estilo, para quién es",
       "tone": "Tono",
       "tones": {
         "professional": "Profesional",
@@ -292,9 +338,23 @@
       },
       "write": "Generar texto",
       "writing": "Escribiendo…",
-      "needTitle": "Primero escribe el título del producto.",
+      "needTitle": "Primero escribe el título.",
       "doneGemini": "Listo: completamos el título y la descripción con Gemini. Revísalos antes de publicar.",
       "doneLocal": "Listo: generamos un borrador con plantilla (la IA de Gemini no está configurada en esta demo)."
+    },
+    "deliver": "Abrir y entregar",
+    "toDeliver": "Por entregar",
+    "deliverTo": "Contacto: {email}. Pedido el {date}",
+    "brief": "Lo que quiere el comprador",
+    "openTrade": "Abrir trato",
+    "dueBy": "Entrega antes del {date}",
+    "refundedPart": "{amount} reembolsado",
+    "transfer": {
+      "held": "Retenido",
+      "releasing": "Pagando",
+      "refunding": "Reembolsando",
+      "released": "Pagado",
+      "reversed": "Reembolsado"
     }
   },
   "admin": {
@@ -319,7 +379,7 @@
     "commission": "Comisiones"
   },
   "footer": {
-    "tagline": "El marketplace para gamers, con intercambios protegidos.",
+    "tagline": "Recursos, mods y encargos para juegos, de quienes los crean.",
     "source": "Código fuente",
     "docs": "API",
     "by": "Proyecto estudiantil GED 1005",
@@ -338,35 +398,29 @@
   "cart": {
     "title": "Tu carrito",
     "empty": "Tu carrito está vacío.",
-    "keepShopping": "Seguir comprando",
-    "soldBy": "Vendido por {store}",
+    "keepShopping": "Ver anuncios",
+    "soldBy": "De {store}",
     "remove": "Quitar",
     "subtotal": "Subtotal",
-    "ivaIncluded": "IVA incluido: {amount}",
     "checkout": "Ir a pagar",
-    "unavailable": "Algunos productos ya no tienen stock suficiente."
+    "unavailable": "Algo de tu carrito ya no está disponible. Quítalo para continuar.",
+    "left": "{count, plural, =0 {Agotado} one {Solo queda #} other {Solo quedan #}}",
+    "commission": "Encargo, uno por pedido",
+    "protected": "Tu pago queda retenido hasta que apruebes el trabajo."
   },
   "checkout": {
     "title": "Finalizar compra",
-    "address": "Dirección de envío",
-    "newAddress": "Nueva dirección",
-    "label": "Nombre (ej. Casa)",
-    "fullName": "Quién recibe",
-    "phone": "Teléfono",
-    "line1": "Dirección",
-    "line2": "Apto, oficina (opcional)",
-    "city": "Ciudad",
-    "department": "Departamento",
-    "save": "Guardar dirección",
     "summary": "Resumen",
-    "shipping": "Envío",
-    "free": "Gratis",
-    "eta": "Llega en ~{days} días",
     "total": "Total",
     "place": "Confirmar pedido",
     "placing": "Creando pedido…",
     "loginFirst": "Ingresa para finalizar tu compra.",
-    "chooseAddress": "Elige o agrega una dirección."
+    "delivery": "¿Dónde lo entregamos?",
+    "email": "Correo de entrega",
+    "emailHelp": "Tus archivos y avisos quedan ligados a este correo.",
+    "brief": "¿Qué debe hacer el creador?",
+    "briefHelp": "Di qué es, el estilo, el tamaño y para qué lo quieres. El creador lo lee antes de empezar.",
+    "briefPlaceholder": "Un farero con linterna y abrigo amarillo, de 64 px, en cuatro direcciones."
   },
   "pay": {
     "title": "Pago del pedido #{number}",
@@ -382,7 +436,7 @@
     "insufficient": "fondos insuficientes",
     "success": "¡Pago aprobado! Tu pedido está confirmado.",
     "failed": "El pago fue rechazado: {reason}. Puedes intentar con otra tarjeta.",
-    "expiresIn": "Tu pedido se reserva durante 30 minutos.",
+    "expiresIn": "Tu pedido queda reservado 30 minutos.",
     "viewOrder": "Ver mi pedido",
     "stripeNote": "Pagos procesados por Stripe en modo de prueba.",
     "processing": "Estamos procesando tu pago",
@@ -391,11 +445,11 @@
       "bank": "Conectando con tu banco…",
       "confirming": "Confirmando el pago…"
     },
-    "secure": "Pago cifrado de extremo a extremo",
-    "protected": "Tu dinero queda protegido hasta que recibas tu pedido.",
+    "secure": "Solo pagos de prueba. No se mueve dinero real.",
+    "protected": "Arcedia retiene tu dinero hasta que apruebes el trabajo.",
     "approvedTitle": "¡Listo! Pago aprobado",
-    "approvedText": "Pagaste {amount}. Ya le avisamos al vendedor.",
-    "keepShopping": "Seguir comprando",
+    "approvedText": "Pagaste {amount}. Ya le avisamos al creador.",
+    "keepShopping": "Seguir viendo",
     "declinedTitle": "No pudimos procesar tu pago",
     "tryAgain": "Intentar de nuevo",
     "reasons": {
@@ -423,56 +477,44 @@
     "status": {
       "pending_payment": "Pendiente de pago",
       "paid": "Pagado",
-      "processing": "En preparación",
-      "shipped": "Enviado",
-      "delivered": "Entregado",
       "completed": "Completado",
       "cancelled": "Cancelado",
       "partially_refunded": "Reembolso parcial",
-      "refunded": "Reembolsado"
+      "refunded": "Reembolsado",
+      "awaiting_payment": "Pendiente de pago",
+      "in_progress": "En proceso",
+      "reviewing": "Listo para revisar",
+      "disputed": "Problema reportado"
     },
     "payNow": "Pagar ahora",
     "cancel": "Cancelar pedido",
-    "tracking": "Seguimiento",
-    "trackingNumber": "Guía {number}",
     "openDispute": "Tengo un problema",
-    "dispute": "Caso de devolución o disputa",
+    "dispute": "Problema con este trato",
     "reason": "Motivo",
     "reasons": {
-      "not_received": "No me llegó",
-      "damaged": "Llegó dañado",
-      "not_as_described": "No es como se describía",
-      "wrong_item": "Producto equivocado",
-      "return": "Quiero devolverlo"
+      "not_received": "Nunca lo recibí",
+      "not_as_described": "No es como se describió",
+      "late": "Está atrasado",
+      "files_broken": "Faltan archivos o no abren",
+      "copied_work": "Copia el trabajo de otra persona"
     },
     "describe": "Cuéntanos qué pasó",
-    "amount": "Monto a reembolsar (opcional)",
+    "amount": "Monto a reembolsar (vacío para todo)",
     "submitDispute": "Abrir caso",
     "history": "Historial",
-    "shippingTo": "Enviar a",
     "items": "Productos",
-    "paymentMethod": "Pagado con {brand} •••• {last4}"
-  },
-  "tracking": {
-    "title": "Seguimiento de envío",
-    "carrier": "Transportadora",
-    "from": "Desde",
-    "to": "Hasta",
-    "estimated": "Entrega estimada",
-    "steps": {
-      "label_created": "Guía creada",
-      "in_transit": "En tránsito",
-      "out_for_delivery": "En reparto",
-      "delivered": "Entregado"
-    },
-    "notFound": "No encontramos esa guía."
+    "paymentMethod": "Pagado con {brand} •••• {last4}",
+    "deliveredTo": "Correo de contacto",
+    "brief": "Lo que pediste",
+    "openTrade": "Abrir trato",
+    "checkWork": "Revisar el trabajo"
   },
   "disputes": {
     "title": "Casos y disputas",
     "empty": "No hay casos.",
     "status": {
-      "open": "Esperando al vendedor",
-      "seller_rejected": "Rechazado por el vendedor",
+      "open": "Esperando al creador",
+      "seller_rejected": "Rechazado por el creador",
       "escalated": "En revisión por Arcedia",
       "resolved": "Resuelto"
     },
@@ -489,13 +531,14 @@
     "accept": "Aceptar y reembolsar",
     "reject": "Rechazar",
     "resolve": "Resolver",
-    "deadline": "El vendedor debe responder antes del {date}",
+    "deadline": "El creador debe responder antes del {date}",
     "roles": {
       "buyer": "Comprador",
-      "seller": "Vendedor",
+      "seller": "Creador",
       "admin": "Arcedia",
       "system": "Sistema"
-    }
+    },
+    "backToTrade": "Volver al trato"
   },
   "reviews": {
     "title": "Opiniones de compradores",
@@ -503,10 +546,10 @@
     "count": "{count, plural, =0 {Sin reseñas} one {# reseña} other {# reseñas}}",
     "yourRating": "Tu calificación",
     "titlePlaceholder": "Título (opcional)",
-    "commentPlaceholder": "Cuéntale a otros compradores qué te pareció (mínimo 10 caracteres)",
+    "commentPlaceholder": "¿Qué tal fue usarlo? Al menos 10 caracteres",
     "publish": "Publicar reseña",
-    "onlyBuyers": "Solo puedes reseñar productos que compraste y recibiste.",
-    "already": "Ya publicaste una reseña de este producto.",
+    "onlyBuyers": "Solo puedes reseñar trabajos que compraste y recibiste.",
+    "already": "Ya reseñaste este anuncio.",
     "sortBy": "Ordenar por",
     "sorts": {
       "recent": "Más recientes",
@@ -515,7 +558,7 @@
     },
     "empty": "Aún no hay reseñas. ¡Sé el primero en opinar!",
     "verified": "Compra verificada",
-    "sellerReply": "Respuesta de la tienda",
+    "sellerReply": "Respuesta del creador",
     "helpful": "Útil ({count})",
     "more": "Ver más reseñas",
     "sellerTitle": "Reseñas de tu tienda",
@@ -534,16 +577,17 @@
     "types": {
       "welcome": "¡Bienvenido a Arcedia, {name}!",
       "order_paid": "Pago confirmado para tu pedido #{number}.",
-      "new_sale": "¡Nueva venta! Pedido #{number} listo para preparar.",
-      "order_shipped": "{store} despachó tu pedido #{number} (guía {tracking}).",
-      "out_for_delivery": "Tu pedido #{number} está en reparto.",
-      "order_delivered": "Tu pedido #{number} fue entregado. ¡Cuéntanos qué te pareció!",
+      "new_sale": "Vendiste «{title}». El pago está retenido.",
       "order_cancelled": "El pedido #{number} fue cancelado.",
       "refund": "Procesamos un reembolso del pedido #{number}.",
-      "dispute_opened": "Un comprador abrió un caso. Tienes 72 horas para responder.",
+      "dispute_opened": "Un comprador reportó un problema. Responde antes del plazo.",
       "dispute_resolved": "Tu caso fue resuelto: {resolution, select, refund {reembolso total} partial_refund {reembolso parcial} other {rechazado}}.",
-      "price_drop": "¡Bajó de precio! {title} está más barato que cuando lo guardaste.",
-      "new_message": "Nuevo mensaje de {from}."
+      "price_drop": "{title} está más barato que cuando lo guardaste.",
+      "new_message": "Nuevo mensaje de {from}.",
+      "work_ready": "«{title}» está listo. Revísalo antes de que termine el plazo.",
+      "changes_requested": "El comprador pidió cambios en «{title}».",
+      "trade_completed": "«{title}» está completado. Tu pago está en camino.",
+      "trade_refunded": "El pago de «{title}» vuelve al comprador."
     }
   },
   "messages": {
@@ -559,23 +603,23 @@
   },
   "wishlist": {
     "title": "Favoritos",
-    "count": "{count, plural, =0 {Sin productos guardados} one {# producto guardado} other {# productos guardados}}",
+    "count": "{count, plural, =0 {Nada guardado} one {# anuncio guardado} other {# anuncios guardados}}",
     "drops": "{count, plural, one {# bajó de precio} other {# bajaron de precio}}",
-    "empty": "Guarda productos con el corazón y te avisamos si bajan de precio.",
-    "explore": "Explorar productos",
+    "empty": "Guarda anuncios con el corazón y te avisamos si bajan de precio.",
+    "explore": "Ver anuncios",
     "dropped": "Bajó {percent}%",
     "remove": "Quitar de favoritos"
   },
   "assistant": {
     "open": "Asistente IA",
     "close": "Cerrar",
-    "title": "Asistente de compras",
-    "subtitle": "Te ayudo a encontrar productos, comparar y seguir tus pedidos",
-    "welcome": "¡Hola! Cuéntame qué buscas, para quién es y tu presupuesto. También puedo contarte cómo va tu pedido.",
+    "title": "Asistente de Arcedia",
+    "subtitle": "Busca recursos, los compara y revisa tus pedidos",
+    "welcome": "Cuéntame qué necesita tu juego y tu presupuesto. También puedo revisar tus pedidos.",
     "suggestions": {
-      "s1": "Audífonos inalámbricos por menos de 200 mil",
-      "s2": "Un regalo para mi mamá",
-      "s3": "Algo para la cocina",
+      "s1": "Música de batalla por menos de $100",
+      "s2": "Un tileset de bosque para Godot",
+      "s3": "Alguien que dibuje a mi protagonista",
       "s4": "¿Cómo van mis pedidos?"
     },
     "placeholder": "Escribe tu pregunta…",
@@ -584,7 +628,7 @@
     "thinking": "Pensando…",
     "error": "No pude responder en este momento. Intenta de nuevo.",
     "limited": "Has enviado muchos mensajes seguidos. Espera unos minutos, por favor.",
-    "disclaimer": "Las respuestas las genera una IA y pueden tener errores. Los precios y el stock salen del catálogo."
+    "disclaimer": "Las respuestas las escribe una IA y pueden fallar. Los precios vienen del catálogo."
   },
   "methods": {
     "title": "Métodos de pago",
@@ -609,6 +653,96 @@
       "expired_card": "La tarjeta está vencida.",
       "incorrect_cvc": "El código de seguridad no es correcto.",
       "invalid_number": "El número de tarjeta no es válido."
+    }
+  },
+  "tracking": {
+    "title": "Estado del trato",
+    "deadline": "Plazo actual: {date}",
+    "notFound": "No encontramos ese número de trato."
+  },
+  "trade": {
+    "window": "Lo que se intercambia",
+    "yourSide": "Tú",
+    "types": {
+      "asset": "Recurso listo",
+      "commission": "Encargo"
+    },
+    "deliverBy": "El trabajo se entrega en",
+    "reviewUntil": "La revisión termina en",
+    "left": {
+      "days": "{a, plural, one {# día} other {# días}} {b} h",
+      "hours": "{a} h {b} min",
+      "minutes": "{a} min {b} s",
+      "over": "un momento"
+    },
+    "state": {
+      "awaiting_payment": "Esperando el pago",
+      "in_progress": "{role, select, seller {Te toca hacer el trabajo} other {{store} está trabajando}}",
+      "reviewing": "{role, select, buyer {Te toca revisar el trabajo} other {{buyer} está revisando el trabajo}}",
+      "disputed": "Se está resolviendo un problema",
+      "completed": "Trato completado",
+      "refunded": "Trato reembolsado",
+      "cancelled": "Pedido cancelado"
+    },
+    "money": {
+      "awaiting_payment": "Aún no se ha pagado",
+      "in_progress": "Pago retenido por Arcedia",
+      "reviewing": "Pago retenido por Arcedia",
+      "disputed": "Pago congelado",
+      "completed": "Creador pagado",
+      "completed_moving": "Pagando al creador",
+      "refunded": "Comprador reembolsado",
+      "refunded_moving": "Reembolsando al comprador",
+      "cancelled": "No se cobró nada",
+      "split": "{amount} al comprador, el resto al creador"
+    },
+    "next": "Qué pasa ahora",
+    "explain": {
+      "awaiting_payment": "El trato empieza cuando se paga el pedido.",
+      "in_progress": "{role, select, seller {Avisa al comprador cuando el trabajo esté listo. Si se pasa el plazo, el comprador recupera el dinero.} buyer {{store} te avisa cuando el trabajo esté listo. Si se pasa el plazo, recuperas tu dinero automáticamente.} other {Si el creador se pasa del plazo, se reembolsa al comprador automáticamente.}}",
+      "reviewing": "{role, select, buyer {Revisa el trabajo. Apruébalo para pagar a {store}, o reporta un problema para congelar el pago. Si no haces nada antes de que termine la revisión, se paga a {store}.} seller {Cobras cuando {buyer} apruebe, o cuando la revisión termine sin problemas.} other {El creador cobra cuando el comprador apruebe, o cuando la revisión termine sin problemas.}}",
+      "disputed": "Nadie cobra hasta que se resuelva el problema. {role, select, buyer {{store} puede reembolsarte, o decide Arcedia.} seller {Responde en el caso. Puedes reembolsar al comprador, o decide Arcedia.} other {El creador puede reembolsar al comprador, o decide Arcedia.}}",
+      "completed": "{role, select, seller {El dinero de este trato es tuyo, menos la comisión de Arcedia. Es definitivo.} other {El creador recibe el dinero de este trato. Es definitivo.}}",
+      "refunded": "{role, select, buyer {El precio completo vuelve a la tarjeta con la que pagaste. Es definitivo.} other {El precio completo vuelve al comprador. Es definitivo.}}",
+      "cancelled": "El pedido se canceló antes de pagarse."
+    },
+    "partial": "El problema se resolvió a medias: {amount} vuelve al comprador y el creador recibe el resto, menos la comisión de Arcedia. Es definitivo.",
+    "noFiles": "Aún no se pueden enviar archivos por Arcedia. Por ahora, acuerden la entrega en los mensajes.",
+    "openCase": "Abrir el caso",
+    "openOrder": "Pedido #{number}",
+    "openSales": "Todos mis pedidos",
+    "brief": "Lo que pidió el comprador",
+    "timeline": "Historial",
+    "moves": {
+      "placed": "Pedido realizado",
+      "cancel": "Pedido cancelado",
+      "fund_commission": "Pago retenido, trabajo iniciado",
+      "fund_asset": "Pago retenido, listo para revisar",
+      "deliver": "Trabajo marcado como listo",
+      "request_changes": "Cambios pedidos",
+      "approve": "Trabajo aprobado",
+      "review_ended": "La revisión terminó sin problemas",
+      "deadline_missed": "Plazo vencido, comprador reembolsado",
+      "dispute": "Problema reportado",
+      "decide_creator": "Problema resuelto, creador pagado",
+      "decide_buyer": "Problema resuelto, comprador reembolsado"
+    },
+    "actors": {
+      "buyer": "Comprador",
+      "seller": "Creador",
+      "admin": "Arcedia",
+      "system": "Automático"
+    },
+    "actions": {
+      "deliver": "Marcar como listo",
+      "deliverMessage": "¿Qué hiciste y cómo puede revisarlo el comprador?",
+      "approve": "Aprobar el trabajo",
+      "approveConfirm": "Esto paga al creador y no se puede deshacer.",
+      "approveNow": "Aprobar y pagar",
+      "changes": "Pedir cambios (quedan {count})",
+      "changesMessage": "¿Qué debería cambiar?",
+      "changesSend": "Enviar solicitud",
+      "back": "Volver"
     }
   }
 }

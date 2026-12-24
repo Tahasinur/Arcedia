@@ -51,7 +51,7 @@ export function OpenStoreForm() {
             id="accentColor"
             name="accentColor"
             type="color"
-            defaultValue="#f97316"
+            defaultValue="#8246c1"
             className="h-11 w-20 rounded-xl border border-stone-300"
           />
         </div>

@@ -32,11 +32,11 @@ export class WishlistController {
 
   /** Saved products with their current price, and how much it dropped since they were saved. */
   @Get()
-  @ApiQuery({ name: 'currency', enum: ['COP', 'USD'], required: false })
+  @ApiQuery({ name: 'currency', enum: ['BDT', 'USD'], required: false })
   async list(@CurrentUser() user: AuthUser, @Query('currency') currency?: string) {
     const saved = await this.items.find({ userId: user.sub }).sort({ createdAt: -1 }).lean();
     const ids = saved.map((s) => s.productId);
-    const cur = currency === 'USD' ? 'USD' : 'COP';
+    const cur = currency === 'BDT' ? 'BDT' : 'USD';
     const [local, usd] = await Promise.all([
       this.clients.products(ids, cur),
       cur === 'USD' ? Promise.resolve(null) : this.clients.products(ids, 'USD'),

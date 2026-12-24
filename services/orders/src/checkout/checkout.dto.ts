@@ -1,28 +1,35 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsIn, IsOptional, IsString, Length, Matches, ValidateNested } from 'class-validator';
-import { CURRENCIES, type Currency } from '@arcedia/contracts';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsDefined,
+  IsEmail,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
+import { CURRENCIES, MAX_BRIEF_LENGTH, type Currency, type Delivery } from '@arcedia/contracts';
 
-export class AddressDto {
-  @ApiProperty({ example: 'Laura Gómez' }) @IsString() @Length(3, 120) fullName: string;
-  @ApiProperty({ example: '3001234567' }) @Matches(/^\+?[0-9 ]{7,15}$/) phone: string;
-  @ApiProperty({ example: 'Calle 72 # 10-34' }) @IsString() @Length(4, 160) line1: string;
-  @ApiPropertyOptional({ example: 'Apto 502' })
+export class DeliveryDto implements Delivery {
+  @ApiProperty({ example: 'maya@example.com' }) @IsEmail() @MaxLength(254) email: string;
+
+  @ApiPropertyOptional({ description: 'What to make. Required when the cart has a commission' })
   @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() || undefined : value))
   @IsString()
-  @Length(0, 160)
-  line2?: string;
-  @ApiProperty({ example: 'Bogotá' }) @IsString() @Length(2, 80) city: string;
-  @ApiProperty({ example: 'Cundinamarca' }) @IsString() @Length(2, 80) department: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() @Length(0, 12) postalCode?: string;
-  @ApiProperty({ example: 'CO' }) @IsIn(['CO']) country: string;
+  @MaxLength(MAX_BRIEF_LENGTH)
+  brief?: string;
 }
 
-export class CheckoutDto {
+export class CheckoutQuoteDto {
   @ApiProperty({ enum: CURRENCIES }) @IsIn(CURRENCIES) currency: Currency;
+}
 
-  @ApiProperty({ type: AddressDto })
+export class CheckoutDto extends CheckoutQuoteDto {
+  @ApiProperty({ type: DeliveryDto })
+  @IsDefined()
   @ValidateNested()
-  @Type(() => AddressDto)
-  address: AddressDto;
+  @Type(() => DeliveryDto)
+  delivery: DeliveryDto;
 }

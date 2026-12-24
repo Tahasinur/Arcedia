@@ -7,7 +7,7 @@ process.env.CATALOG_MONGODB_DB = 'catalog_test';
 process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/13';
 process.env.CONSUME_EVENTS = 'false';
 process.env.FETCH_FX_RATES = 'false';
-process.env.FX_USD_COP = '4000';
+process.env.FX_USD_BDT = '120';
 process.env.ATLAS_SEARCH = 'false';
 process.env.LOG_LEVEL = 'silent';
 
