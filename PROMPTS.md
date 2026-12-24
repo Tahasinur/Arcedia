@@ -126,3 +126,10 @@ Opus 5.6).
     Result: updated Next.js, added a build that packs the website for Cloudflare Pages and tested it in
     Cloudflare's local simulator. The build settings are in deploy/README.md. The API needs its own
     server.
+
+20. > Update packages
+    > Fix the known security problems and retest, before the API goes online
+
+    Result: updated the packages with known security problems. None are left in what the running app
+    uses; eight moderate warnings remain in build tools. All 200 tests, the trade walk-through and the
+    Cloudflare build pass.
