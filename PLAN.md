@@ -13,6 +13,17 @@ shown working. Phases marked with the same letter can be built at the same time.
 | 5 | Trust and chat safety | B |
 | 6 | Quality and launch | last |
 
+## Where we stopped (24 December 2026)
+Phases 1 and 2 are finished, on the branch `phase-2/trades`. Phase 3 has not been started. The work
+is paused here; the steps below are recorded so anyone on the team can pick them up.
+
+Before Phase 3:
+- [ ] Open a pull request from `phase-2/trades` to `main`, so the automatic checks run
+- [ ] A teammate reviews it and it is merged
+- [ ] Decide where files are stored: a private folder on the server, or cloud storage
+
+Then Phase 3, 4 and 6 in that order. Phase 5 does not depend on them and can start at any time.
+
 ## Phase 0: Foundation
 - [x] Runs locally without Docker (`node scripts/local.mjs`)
 - [x] Arcedia name and logo
@@ -42,27 +53,41 @@ Done when: tests prove a trade can never be both paid out and refunded, even whe
 attempted at once, and that a missed deadline refunds the buyer.
 
 ## Phase 3: Files and approval
-- Private file storage, previews and locked final files, download log
-- Buyer approves or uses a revision; approval unlocks the files and pays the creator in one step
+Today the creator can only write that the work is ready, and approval only moves the money.
+- [ ] Private file storage
+- [ ] Tables for deliveries, files and downloads in `services/trades`
+- [ ] Creator uploads a preview and the final files when the work is ready
+- [ ] Buyer sees the preview; the final files stay locked
+- [x] Buyer approves or uses a revision; approval pays the creator
+- [ ] Approval also unlocks the final files, in the same step
+- [ ] Every download checks the trade state and is written to a log
+- [ ] Test that tries to download a locked file
 
 Done when: a commission works end to end, and a test proves the final files cannot be downloaded
 before approval.
 
 ## Phase 4: Disputes
 - [x] Buyer reports a problem during work or review; the payment freezes; creator or admin decides
-- [ ] Creator can open a dispute; evidence images; list of open trades for admins
+- [ ] Creator can open a dispute
+- [ ] Evidence images, using the file storage from Phase 3
+- [ ] List of open trades for admins
 
 Done when: both the dishonest-buyer and the dishonest-creator story end correctly.
 
 ## Phase 5: Trust
-- Creator verification level and completed-trade count on profiles
-- Report a listing; admin takedown queue
-- Chat linked to the trade; warning when a message asks to pay outside Arcedia
+- [ ] Creator verification level and completed-trade count on profiles
+- [ ] Report a listing; admin takedown queue
+- [ ] Chat linked to the trade; warning when a message asks to pay outside Arcedia
+
+Done when: a creator's profile shows why a buyer can trust them.
 
 ## Phase 6: Quality and launch
-- Backup script and a tested restore
-- Load test with several simultaneous users, results recorded
-- Deploy with HTTPS; final README, prompts log and demo script
+- [ ] Backup script and a tested restore
+- [ ] Load test with several simultaneous users, results recorded
+- [ ] Deploy with HTTPS
+- [ ] Final README, prompts log and demo script
+
+Done when: pages load in under 2 seconds and a backup has been restored.
 
 ## Team workflow
 1. `main` always works. Nobody pushes to it directly after the first import.

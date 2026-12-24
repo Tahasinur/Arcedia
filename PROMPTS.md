@@ -103,3 +103,8 @@ Opus 5.6).
 
     Result: the new logo is on the sign-in pages, the footer, the README, the slides and the report.
     The header mark and the browser icons are cut from the same file.
+
+16. > Commit and push for now. Record the later steps we'll start them later.
+
+    Result: wrote the remaining steps for Phases 3 to 6 in PLAN.md, updated the team report and
+    pushed the branch. No code changed.
