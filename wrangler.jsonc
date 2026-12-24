@@ -8,5 +8,9 @@
   "vars": {
     // Cloudflare fills this header in itself, so visitors cannot fake their address.
     "CLIENT_IP_HEADER": "cf-connecting-ip",
+    // The API on Render: called by the site's server, and by the browser for live updates.
+    "GATEWAY_URL": "https://arcedia-api.onrender.com",
+    "PUBLIC_GATEWAY_URL": "https://arcedia-api.onrender.com",
+    "SITE_URL": "https://arcedia-7u3.pages.dev",
   },
 }

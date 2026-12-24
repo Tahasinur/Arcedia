@@ -63,11 +63,9 @@ services:
           name: arcedia-web
           type: web
           envVarKey: RENDER_EXTERNAL_URL
+      # The websites whose pages may call the API: this one, and the copy on Cloudflare Pages.
       - key: CORS_ORIGINS
-        fromService:
-          name: arcedia-web
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
+        value: https://arcedia-web.onrender.com,https://arcedia-7u3.pages.dev
 
   - type: web
     name: arcedia-ai

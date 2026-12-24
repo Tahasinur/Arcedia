@@ -76,9 +76,10 @@ for example the Render setup above, and the website needs the API's public addre
 | Root directory | empty (the repository root) |
 
 [`wrangler.jsonc`](../wrangler.jsonc) holds the runtime settings. Because that file exists, Pages reads
-plain variables from it, not from the dashboard. Add them under `"vars"` once the API is online:
-`GATEWAY_URL` and `PUBLIC_GATEWAY_URL` (the API's address) and `SITE_URL` (the Pages address). On the
-API, set `SITE_URL` and `CORS_ORIGINS` to the Pages address too.
+plain variables from it, not from the dashboard: `GATEWAY_URL` and `PUBLIC_GATEWAY_URL` (the API's
+address) and `SITE_URL` (the Pages address). Change them there if yours differ, and list the Pages
+address in the API's `CORS_ORIGINS` (in `render.yaml`). Links in emails use the API's `SITE_URL`,
+which stays the Render site.
 
 One value is a secret, so it goes in the dashboard instead (*Settings → Variables and Secrets*):
 `WEB_PROXY_KEY`, copied from the `arcedia-web-key` group on Render. Without it every visitor counts as

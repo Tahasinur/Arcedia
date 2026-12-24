@@ -153,3 +153,10 @@ Opus 5.6).
     database passwords were entered by hand and are not in the repository or in this log. Checked sign-in,
     listings, search, the assistant and a full SafeTrade purchase on the live site. Also stopped the
     services inside the API from opening ports that the host could mistake for the public one.
+
+24. > Push it
+    > Connect Cloudflare
+
+    Result: pushed the port fix and repeated the live checks. Pointed the Cloudflare Pages copy of the
+    website at the API on Render and let the API accept it. Checked the Cloudflare build on this
+    computer against the live API: listings, search, sign-in, orders and the seller pages.
