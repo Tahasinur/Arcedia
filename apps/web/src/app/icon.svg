@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Arcedia">
-  <rect width="64" height="64" rx="16" fill="#111827"/>
-  <path d="M32 9l19 7v15c0 12-8 20-19 24-11-4-19-12-19-24V16z" fill="#f97316"/>
-  <path d="M22 43l10-24 10 24M26 35h12" fill="none" stroke="#fff" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>

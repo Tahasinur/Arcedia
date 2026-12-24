@@ -26,8 +26,9 @@ export async function Header() {
       <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
         <Link href="/" className="flex shrink-0 items-center gap-2 font-display text-2xl">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.svg" alt="" className="h-9 w-9" />
-          <span className="hidden sm:inline">Arcedia</span>
+          <img src="/star.webp" alt="" className="h-10 w-10" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/wordmark.webp" alt="Arcedia" className="hidden h-9 w-auto sm:block" />
         </Link>
         <div className="flex-1">
           <SearchBox />

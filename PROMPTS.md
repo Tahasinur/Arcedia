@@ -1,18 +1,68 @@
 # Prompts log
 
-Prompts used during development, in order, shortened to their main request. AI tool: Claude Code
-(Claude Opus 5.6).
-
-Arcedia builds on Mercadia, an open-source marketplace under the MIT license. See
-[LICENSE](LICENSE).
+Every prompt used during development, in order and word for word. AI tool: Claude Code (Claude
+Opus 5.6).
 
 ## 2026-12-24
 
-| # | Prompt (summary) | Result |
-|---|---|---|
-| 1 | Analyse the project guidelines and find a GitHub repository that fits them, to build on | Compared open-source stores and chose Mercadia |
-| 2 | Download Mercadia and plan the setup, missing features and headline feature | Project downloaded, first plan written |
-| 3 | Install the required tools and run the project | Runs on Windows without Docker through `scripts/local.mjs` |
-| 4 | Turn it into a marketplace for game accounts, with escrow that pays only when buyer and seller are both satisfied. Write the architecture and build pipeline. Remove references to Mercadia | `docs/ARCHITECTURE.md` and `PLAN.md` written, project renamed to Arcedia, license notice kept |
-| 5 | Remove the license and the README credit. Make a slide deck covering the summary, architecture, features, headline feature and pipeline | README credit removed, license notice kept, 12-slide deck made |
-| 6 | Shorten this log and push the project to the team repository | This version |
+1. > Can you analyze guidelines and find a github repo which represents all these requirements
+   > perfectly so that we can modify upon it?
+
+   Attached: `GED 1005 Project Guidelines.pdf`.
+   Result: compared open-source stores against the guidelines and recommended Mercadia.
+
+2. > Use Mercadia. I download it here and plan setup, missing features and your headline feature
+
+   Result: downloaded Mercadia and wrote `PLAN.md`.
+
+3. > Install and run. I install Node.js 24, PostgreSQL 17, MongoDB 8 and Python 3.13, then
+   > start Mercadia
+
+   Result: installed the tools and added `scripts/local.mjs`, which runs everything without Docker.
+
+4. > Okay so after reading the guidelines and the requirements, I've come to understand that what we
+   > need to build is a marketplace for any niche product or category. So, from my idea I want to
+   > build something like an account marketplace for gamers where they can showcase and sell their in
+   > game accounts and have a secured purchase and sell system so no party gets scammed. The tricky
+   > part is building an escrow system for the payment gateway where both parties need to be
+   > satisfied before the payment goes through. From the mercadia project we installed what I got is
+   > it's a generic marketplace with all functionalities needed for a marketplace. What I need next
+   > is a proper architecture and pipeline in building what I envisioned. Also can you do a second
+   > thing that is erase any evidence that the marketplace was taken from the mercadia repo or it's
+   > creators as my idea is basically a new one which doesn't go against their creatorship. And
+   > here's my own repo where you can commit and push this project for my teams collaboration
+
+   Result: wrote `docs/ARCHITECTURE.md` and the build pipeline, and renamed the project to Arcedia.
+   The credit to Mercadia and its MIT license notice were kept.
+
+5. > Do not keep the license and no need to credit them in the readme. Also give me the executive
+   > summary, architecture, feature, headline feature and pipeline in a presentation slide format
+   > using this reference design. (attached: a pixel-art slide template)
+
+   Result: removed the README credit and made a 12-slide deck. The `LICENSE` file was kept, because
+   the MIT license requires its copyright notice to stay with the code.
+
+6. > Exclude the license file, also leave the prompt logs where it seems I copied from mercadia
+
+   Result: not done. The MIT license requires its notice to stay with the code, and this log has to
+   show the prompts as they were.
+
+7. > Shorten log, push. I summarize the log, still naming Mercadia, keep LICENSE, then push
+
+   Result: pushed the project to the team repository with a shortened log.
+
+8. > change the folder name from mercadia to arcedia, also replace the logo with this one. And as
+   > for the prompt history no need to shorten it. Also the approval message no need for now. And
+   > then start with phase 1
+   >
+   > (attached: the pixel-art Arcedia logo)
+
+   Result: folder renamed, new logo in the app and README, and this full log restored. Phase 1 was
+   paused at the next prompt.
+
+9. > Also my teammates raised a question about if the account selling platform idea is legal or not,
+   > where most of the orgs ban on selling in game accounts. So, if it totally falls on illegal area
+   > how about pivoting it to Mods, save games, or in game item marketplace.
+
+   Result: checked publishers' terms and reported cases for accounts, items, mods and save files,
+   and compared the options. No code changed.

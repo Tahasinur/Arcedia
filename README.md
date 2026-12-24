@@ -1,5 +1,7 @@
 # Arcedia
 
+<img src="docs/logo.png" alt="Arcedia logo" width="420">
+
 A marketplace where gamers sell game accounts and items, with the buyer's payment held until the
 trade is done. Built for GED 1005.
 
