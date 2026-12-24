@@ -84,7 +84,17 @@ describe('demo orders', () => {
     expect(orders.every((o) => o.lines.every((l) => created.get(l.productId)! < o.createdAt))).toBe(
       true,
     );
-    expect(new Set(orders.map((o) => o.status))).toEqual(new Set(['delivered', 'shipped', 'paid']));
+  });
+
+  it('gives every line its own trade and shows every state once paid', () => {
+    const lines = orders.flatMap((o) => o.lines);
+    expect(new Set(lines.map((l) => l.sellerOrderId)).size).toBe(lines.length);
+    expect(new Set(lines.map((l) => l.tradeReference)).size).toBe(lines.length);
+    expect(new Set(lines.map((l) => l.state))).toEqual(
+      new Set(['in_progress', 'reviewing', 'disputed', 'completed', 'refunded']),
+    );
+    // Assets are ready-made, so nobody waits for the creator to make them.
+    expect(lines.some((l) => l.listingType === 'asset' && l.state === 'in_progress')).toBe(false);
   });
 
   it('orders commissions once and with a brief', () => {

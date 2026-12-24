@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import request from 'supertest';
-import { catalogStock, resetDatabase, STORE_A, STORE_B, token } from './setup-env.js';
+import { catalogStock, resetDatabase, STORE_A, token } from './setup-env.js';
 
 const BUYER = '0f3a5c1e-1111-4a1b-8c1d-000000000001';
 const OTHER = '0f3a5c1e-2222-4a1b-8c1d-000000000002';
@@ -117,7 +117,7 @@ describe('Orders service (e2e)', () => {
       await http().post('/checkout').send({ currency: 'USD', delivery: DELIVERY }).expect(401);
     });
 
-    it('splits the order per creator, with the marketplace fee', async () => {
+    it('makes one seller order per line, with the marketplace fee', async () => {
       const order = await placeOrder(buyer);
       expect(order.status).toBe('pending_payment');
       expect(order.number).toBeGreaterThanOrEqual(5000);
@@ -130,6 +130,36 @@ describe('Orders service (e2e)', () => {
       expect(
         (await http().get('/cart/count').set('Authorization', `Bearer ${buyer}`)).body.count,
       ).toBe(0);
+    });
+
+    it('keeps two lines from the same creator apart, with what was agreed on each', async () => {
+      const auth = { Authorization: `Bearer ${buyer}` };
+      await addItem('TILES', 1, auth).expect(204);
+      await addItem('CUSTOM-HERO', 1, auth).expect(204);
+      const { body } = await http()
+        .post('/checkout')
+        .set(auth)
+        .send({
+          currency: 'USD',
+          delivery: { ...DELIVERY, brief: 'A lighthouse keeper with a lantern and a coat.' },
+        })
+        .expect(201);
+      expect(body.sellerOrders).toHaveLength(2);
+      for (const s of body.sellerOrders) expect(s.lines).toHaveLength(1);
+      const sum = body.sellerOrders.reduce((n: number, s: { total: number }) => n + s.total, 0);
+      expect(sum).toBe(body.total);
+      const internal = await http()
+        .get(`/internal/orders/${body.id}`)
+        .set('x-internal-key', 'dev-internal-key')
+        .expect(200);
+      expect(internal.body.brief).toMatch(/lighthouse/);
+      const lines = internal.body.sellers.map((s: { line: object }) => s.line);
+      expect(lines).toContainEqual(
+        expect.objectContaining({ listingType: 'commission', deliveryDays: 7, revisions: 2 }),
+      );
+      expect(lines).toContainEqual(
+        expect.objectContaining({ listingType: 'asset', deliveryDays: null, revisions: null }),
+      );
     });
 
     it('refuses to sell what is no longer in stock', async () => {
@@ -242,7 +272,7 @@ describe('Orders service (e2e)', () => {
     });
   });
 
-  describe('sellers, delivery and refunds', () => {
+  describe('sellers, trades and refunds', () => {
     let order: { id: string; sellerOrders: { id: string; storeId: string; total: number }[] };
     let sellerA: string;
 
@@ -266,35 +296,50 @@ describe('Orders service (e2e)', () => {
       expect(list.body[0].order.delivery.email).toBe(DELIVERY.email);
     });
 
-    it('lets the seller accept, then follows the delivery until the order completes', async () => {
-      const mine = order.sellerOrders.find((s) => s.storeId === STORE_A)!;
-      const theirs = order.sellerOrders.find((s) => s.storeId === STORE_B)!;
-      await http()
-        .post(`/seller/orders/${mine.id}/accept`)
-        .set('Authorization', `Bearer ${sellerA}`)
-        .expect(200);
-      await http()
-        .post(`/seller/orders/${theirs.id}/accept`)
-        .set('Authorization', `Bearer ${sellerA}`)
-        .expect(404);
+    it('follows each trade, ignores late news, and completes when all are over', async () => {
+      const [a, b] = order.sellerOrders;
+      const follow = (
+        s: { id: string; storeId: string },
+        state: 'in_progress' | 'reviewing' | 'completed',
+        version: number,
+      ) =>
+        orders.followTrade({
+          tradeId: s.id,
+          orderId: order.id,
+          sellerOrderId: s.id,
+          storeId: s.storeId,
+          buyerId: BUYER,
+          title: 'Tileset',
+          state,
+          reason: 'deliver',
+          version,
+        });
+      const read = async () =>
+        (await http().get(`/orders/${order.id}`).set('Authorization', `Bearer ${buyer}`)).body;
+      const statusOf = async (id: string) =>
+        (await read()).sellerOrders.find((s: { id: string }) => s.id === id).status;
 
-      await orders.setSellerStatus(mine.id, 'shipped', null, 'AR123');
-      await orders.setSellerStatus(mine.id, 'delivered', null);
-      let res = await http().get(`/orders/${order.id}`).set('Authorization', `Bearer ${buyer}`);
-      expect(res.body.status).toBe('paid');
-      await orders.setSellerStatus(theirs.id, 'delivered', null);
-      res = await http().get(`/orders/${order.id}`).set('Authorization', `Bearer ${buyer}`);
-      expect(res.body.status).toBe('completed');
-      expect(
-        res.body.sellerOrders.find((s: { id: string }) => s.id === mine.id).trackingNumber,
-      ).toBe('AR123');
+      await follow(a, 'reviewing', 3);
+      await follow(a, 'in_progress', 2);
+      expect(await statusOf(a.id)).toBe('reviewing');
+      await follow(a, 'completed', 4);
+      expect((await read()).status).toBe('paid');
+      await follow(b, 'reviewing', 2);
+      await Promise.all([follow(b, 'completed', 3), follow(b, 'completed', 3)]);
+      const done = await read();
+      expect(done.status).toBe('completed');
+      const types = await outboxTypes(order.id);
+      // Two when paid, then one for each change that counted.
+      expect(types.filter((t) => t === 'seller_order.status_changed')).toHaveLength(6);
     });
 
     it('tracks partial and full refunds', async () => {
       const so = order.sellerOrders[0];
       await orders.applyRefund(so.id, 100);
+      await orders.applyRefund(so.id, 100);
       let res = await http().get(`/orders/${order.id}`).set('Authorization', `Bearer ${buyer}`);
       expect(res.body.status).toBe('partially_refunded');
+      expect(res.body.sellerOrders.find((s: { id: string }) => s.id === so.id).refunded).toBe(100);
       for (const s of order.sellerOrders) await orders.applyRefund(s.id, s.total);
       res = await http().get(`/orders/${order.id}`).set('Authorization', `Bearer ${buyer}`);
       expect(res.body.status).toBe('refunded');

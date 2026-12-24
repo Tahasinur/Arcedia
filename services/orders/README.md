@@ -7,13 +7,13 @@ NestJS + PostgreSQL (Drizzle). Owns carts, checkout and the order lifecycle.
 | Port | 4003 |
 | Database | PostgreSQL `orders` |
 | Publishes (outbox) | `order.placed`, `order.paid`, `order.cancelled`, `seller_order.status_changed` |
-| Consumes | `stock.rejected`, `payment.succeeded`, `shipment.status_changed`, `refund.succeeded` |
+| Consumes | `stock.rejected`, `payment.succeeded`, `trade.*`, `refund.succeeded` |
 | Calls | catalog (authoritative prices, stock, exchange rate) |
 
 ## Model
 
-One checkout creates **one order** (one payment) split into **one seller order per store**:
-each creator delivers, is paid and can be disputed independently. Every seller order records the
+One checkout creates **one order** (one payment) split into **one seller order per line**:
+each one is a trade that is delivered, approved, paid or refunded on its own. Every seller order records the
 marketplace **commission** (8 % by default) that payments retains from the payout.
 
 ```
@@ -21,7 +21,7 @@ cart ──checkout──▶ order (pending_payment) ──order.placed──▶
                      │                                         ├─ stock.rejected ─▶ cancelled
                      │◀──────────── payment.succeeded ─────────┘
                      ▼
-                   paid ─▶ seller orders: paid → processing → shipped → delivered ─▶ completed
+                   paid ─▶ seller orders: paid → in_progress ⇄ reviewing → completed ─▶ completed
                      └─ refund.succeeded ─▶ partially_refunded / refunded
 ```
 
@@ -50,5 +50,5 @@ cart ──checkout──▶ order (pending_payment) ──order.placed──▶
 | GET | `/internal/orders/:id`, `/internal/purchases` | Payments and reviews |
 
 ```bash
-npm test -w @arcedia/orders   # 21 tests (real Postgres, fake catalog and JWKS)
+npm test -w @arcedia/orders   # 22 tests (real Postgres, fake catalog and JWKS)
 ```

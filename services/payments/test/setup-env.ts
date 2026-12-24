@@ -38,7 +38,7 @@ const server = createServer((req, res) => {
         buyerEmail: 'b@example.com',
         status: orderState.status,
         currency: 'BDT',
-        fxRate: 4000,
+        fxRate: 122,
         total: 30_000_000,
         paymentDeadline: new Date().toISOString(),
         sellers: [

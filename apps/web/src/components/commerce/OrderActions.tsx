@@ -30,7 +30,7 @@ const REASONS = [
   'copied_work',
 ] as const;
 
-export function DisputeForm({ sellerOrderId }: { sellerOrderId: string }) {
+export function DisputeForm({ tradeId }: { tradeId: string }) {
   const t = useTranslations('orders');
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -55,7 +55,7 @@ export function DisputeForm({ sellerOrderId }: { sellerOrderId: string }) {
         try {
           const dispute = await call<{ id: string }>('/api/bff/disputes', {
             body: {
-              sellerOrderId,
+              tradeId,
               reason: form.reason,
               description: form.description,
               ...(form.amount ? { amount: Math.round(Number(form.amount) * 100) } : {}),

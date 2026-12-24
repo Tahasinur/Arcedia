@@ -70,14 +70,14 @@ export class SeedService implements OnApplicationBootstrap {
       }
       const brands = ['visa', 'mastercard', 'amex'];
       for (const [index, o] of demoOrders().entries()) {
-        const byStore = new Map<string, number>();
-        for (const l of o.lines)
-          byStore.set(l.storeId, (byStore.get(l.storeId) ?? 0) + l.unitPriceUsd * l.quantity);
-        const total = [...byStore.values()].reduce((a, b) => a + b, 0);
+        const total = o.lines.reduce((n, l) => n + l.unitPriceUsd * l.quantity, 0);
+        const refunded = o.lines
+          .filter((l) => l.state === 'refunded')
+          .reduce((n, l) => n + l.unitPriceUsd * l.quantity, 0);
         const paymentId = demoId('payment', o.id);
         await client.query(
-          `INSERT INTO payments (id, order_id, buyer_id, provider, provider_ref, amount, currency, status, card_brand, card_last4, created_at, updated_at)
-           VALUES ($1,$2,$3,'mock',$4,$5,'USD','succeeded',$6,$7,$8,$8)`,
+          `INSERT INTO payments (id, order_id, buyer_id, provider, provider_ref, amount, currency, status, card_brand, card_last4, created_at, updated_at, refunded)
+           VALUES ($1,$2,$3,'mock',$4,$5,'USD',$9,$6,$7,$8,$8,$10)`,
           [
             paymentId,
             o.id,
@@ -87,31 +87,48 @@ export class SeedService implements OnApplicationBootstrap {
             brands[index % 3],
             ['4242', '4444', '0005'][index % 3],
             o.createdAt,
+            !refunded ? 'succeeded' : refunded === total ? 'refunded' : 'partially_refunded',
+            refunded,
           ],
         );
-        let i = 0;
-        for (const [storeId, gross] of byStore) {
-          const commission = Math.round(gross * COMMISSION);
-          const released = o.status === 'delivered';
+        for (const [i, l] of o.lines.entries()) {
+          const gross = l.unitPriceUsd * l.quantity;
+          const back = l.state === 'refunded';
+          const released = l.state === 'completed';
+          const commission = back ? 0 : Math.round(gross * COMMISSION);
           await client.query(
-            `INSERT INTO transfers (payment_id, order_id, seller_order_id, store_id, store_name, gross, commission, amount, currency, status, provider_ref, created_at, released_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'USD',$9,$10,$11,$12)`,
+            `INSERT INTO transfers (payment_id, order_id, seller_order_id, store_id, store_name, gross, commission, amount, refunded, currency, status, payout_due, provider_ref, created_at, released_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'USD',$10,$11,$12,$13,$14)`,
             [
               paymentId,
               o.id,
-              demoId('seller-order', `${o.id}-${i}`),
-              storeId,
-              names.get(storeId),
+              l.sellerOrderId,
+              l.storeId,
+              names.get(l.storeId),
               gross,
               commission,
-              gross - commission,
-              released ? 'released' : 'held',
+              back ? 0 : gross - commission,
+              back ? gross : 0,
+              back ? 'reversed' : released ? 'released' : 'held',
+              released,
               released ? `mock_tr_${o.number}_${i}` : null,
               o.createdAt,
               released ? o.createdAt : null,
             ],
           );
-          i += 1;
+          if (back)
+            await client.query(
+              `INSERT INTO refunds (payment_id, seller_order_id, amount, reason, provider_ref, source_id, status, created_at)
+               VALUES ($1,$2,$3,'trade_refunded',$4,$5,'succeeded',$6)`,
+              [
+                paymentId,
+                l.sellerOrderId,
+                gross,
+                `mock_re_${o.number}_${i}`,
+                `trade:${l.tradeId}`,
+                o.createdAt,
+              ],
+            );
         }
       }
       await client.query('COMMIT');

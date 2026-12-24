@@ -1,4 +1,13 @@
-import type { Currency, Delivery, ListingDetails, ListingType, Role } from '@arcedia/contracts';
+import type {
+  Currency,
+  Delivery,
+  ListingDetails,
+  ListingType,
+  Role,
+  TradeActor,
+  TradeMove,
+  TradeState,
+} from '@arcedia/contracts';
 
 export type Localized = { en: string; es: string };
 
@@ -150,7 +159,6 @@ export interface SellerOrderView {
   total: number;
   commission: number;
   refunded: number;
-  trackingNumber: string | null;
   lines: OrderLineView[];
 }
 
@@ -175,19 +183,56 @@ export interface OrderView {
   }[];
 }
 
+export interface TradeEventView {
+  reason: TradeMove;
+  actor: TradeActor;
+  at: string;
+  note?: string | null;
+}
+
+export type TradeAction = 'deliver' | 'request_changes' | 'approve' | 'dispute';
+
+export interface TradeView {
+  id: string;
+  reference: string;
+  orderId: string;
+  orderNumber: number;
+  sellerOrderId: string;
+  title: string;
+  image: string | null;
+  quantity: number;
+  type: ListingType;
+  buyerName: string;
+  storeName: string;
+  amount: number;
+  refundAmount: number;
+  currency: 'BDT' | 'USD';
+  state: TradeState;
+  brief: string | null;
+  revisionsLeft: number;
+  deliverBy: string | null;
+  reviewUntil: string | null;
+  settledAt: string | null;
+}
+
+export interface TradeDetail extends TradeView {
+  viewerRole: 'buyer' | 'seller' | 'admin';
+  allowed: TradeAction[];
+  disputeId: string | null;
+  events: TradeEventView[];
+}
+
 export interface TrackingView {
-  trackingNumber: string;
-  carrier: string;
-  status: string;
-  origin: string;
-  estimatedDelivery: string;
-  deliveredAt: string | null;
-  events: { status: string; location: string; at: string }[];
-  sellerOrderId?: string;
+  reference: string;
+  storeName: string;
+  state: TradeState;
+  deadline: string | null;
+  events: TradeEventView[];
 }
 
 export interface DisputeView {
   id: string;
+  tradeId: string;
   orderId: string;
   sellerOrderId: string;
   reason: string;

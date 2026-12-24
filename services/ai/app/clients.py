@@ -118,7 +118,5 @@ class Services:
     async def wishlist_ids(self, token: str) -> list[str]:
         return await self._get(f"{self.cfg.engagement_url}/wishlist/ids", token=token) or []
 
-    async def track(self, tracking_number: str) -> dict | None:
-        return await self._get(
-            f"{self.cfg.fulfillment_url}/shipments/track/{tracking_number.strip().upper()}"
-        )
+    async def track(self, reference: str) -> dict | None:
+        return await self._get(f"{self.cfg.trades_url}/trades/track/{reference.strip().upper()}")

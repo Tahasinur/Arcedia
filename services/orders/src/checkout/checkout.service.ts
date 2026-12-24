@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
 import type pg from 'pg';
-import { MIN_BRIEF_LENGTH, type Currency, type Delivery } from '@arcedia/contracts';
+import { MIN_BRIEF_LENGTH, splitTax, type Currency, type Delivery } from '@arcedia/contracts';
 import { EventBus, type AuthUser } from '@arcedia/service-kit';
 import { CartService } from '../cart/cart.service.js';
 import { CatalogClient } from '../clients/catalog.client.js';
@@ -42,7 +42,7 @@ export class CheckoutService {
   }
 
   /**
-   * Places the order: one transaction writes the order, one seller order per store, the lines,
+   * Places the order: one transaction writes the order, one seller order per line, the lines,
    * the history and the `order.placed` event (outbox). Stock is reserved asynchronously by
    * the catalog; payment starts right after.
    */
@@ -84,24 +84,23 @@ export class CheckoutService {
       orderId = rows[0].id;
       const eventLines = [];
       for (const store of quote.stores) {
-        const commission = Math.round(store.subtotal * this.config.commissionRate);
-        const { rows: so } = await client.query<{ id: string }>(
-          `INSERT INTO seller_orders (order_id, store_id, store_name, subtotal, tax, total, commission)
-           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-          [
-            orderId,
-            store.storeId,
-            store.storeName,
-            store.subtotal,
-            store.tax,
-            store.total,
-            commission,
-          ],
-        );
         for (const line of store.lines) {
+          const { tax } = splitTax(line.total, line.taxRate);
+          const { rows: so } = await client.query<{ id: string }>(
+            `INSERT INTO seller_orders (order_id, store_id, store_name, subtotal, tax, total, commission)
+             VALUES ($1, $2, $3, $4, $5, $4, $6) RETURNING id`,
+            [
+              orderId,
+              store.storeId,
+              store.storeName,
+              line.total,
+              tax,
+              Math.round(line.total * this.config.commissionRate),
+            ],
+          );
           await client.query(
-            `INSERT INTO order_lines (order_id, seller_order_id, product_id, sku, title, image, options, quantity, unit_price, tax_rate, total)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+            `INSERT INTO order_lines (order_id, seller_order_id, product_id, sku, title, image, options, quantity, unit_price, tax_rate, total, listing_type, delivery_days, revisions)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
             [
               orderId,
               so[0].id,
@@ -114,6 +113,9 @@ export class CheckoutService {
               line.unitPrice,
               line.taxRate,
               line.total,
+              line.listingType,
+              line.deliveryDays,
+              line.revisions,
             ],
           );
           eventLines.push({

@@ -1,7 +1,7 @@
 """Shopping assistant.
 
 With a Gemini key it is an LLM agent with function calling: the model decides when to search
-the catalog, open a product, find similar items, list the user's orders or track a shipment,
+the catalog, open a product, find similar items, list the user's orders or check a trade,
 and it may only recommend products that a tool returned. Without a key (or if Gemini fails)
 a rule-based assistant answers the same intents with the same tools, so the demo always works.
 """
@@ -22,6 +22,26 @@ from .search import SearchService
 log = logging.getLogger("ai.assistant")
 
 MAX_ROUNDS = 4
+TRADE_STATES = {
+    "en": {
+        "awaiting_payment": "waiting for payment",
+        "in_progress": "the creator is working on it",
+        "reviewing": "ready for the buyer to check",
+        "disputed": "a problem is being settled, and the payment is frozen",
+        "completed": "completed, and the creator is paid",
+        "refunded": "refunded to the buyer",
+        "cancelled": "cancelled",
+    },
+    "es": {
+        "awaiting_payment": "esperando el pago",
+        "in_progress": "el creador está trabajando",
+        "reviewing": "listo para que el comprador lo revise",
+        "disputed": "se resuelve un problema y el pago está congelado",
+        "completed": "completado, y se paga al creador",
+        "refunded": "reembolsado al comprador",
+        "cancelled": "cancelado",
+    },
+}
 TRACKING = re.compile(r"\b(AR\d{8,12})\b", re.IGNORECASE)
 ORDER_WORDS = re.compile(
     r"\b(pedido|pedidos|compra|compras|orden|ordenes|order|orders|purchase|purchases|envio|envios|"
@@ -139,18 +159,16 @@ class Tools:
             ]
         }
 
-    async def track_shipment(self, ctx: Context, tracking_number: str) -> dict:
-        t = await self.services.track(tracking_number)
+    async def track_trade(self, ctx: Context, reference: str) -> dict:
+        t = await self.services.track(reference)
         if not t:
-            return {"error": "tracking number not found"}
+            return {"error": "trade number not found"}
         ctx.tracking = t
-        events = t.get("events", [])
         return {
-            "trackingNumber": t.get("trackingNumber"),
-            "carrier": t.get("carrier"),
-            "status": t.get("status"),
-            "estimatedDelivery": str(t.get("estimatedDelivery", ""))[:10],
-            "lastEvent": events[-1] if events else None,
+            "reference": t.get("reference"),
+            "creator": t.get("storeName"),
+            "state": t.get("state"),
+            "deadline": str(t.get("deadline") or "")[:10],
         }
 
     async def call(self, ctx: Context, name: str, args: dict[str, Any]) -> dict:
@@ -160,7 +178,7 @@ class Tools:
             "get_product_details": self.get_product_details,
             "similar_products": self.similar_products,
             "my_orders": self.my_orders,
-            "track_shipment": self.track_shipment,
+            "track_trade": self.track_trade,
         }.get(name)
         if not fn:
             return {"error": f"unknown tool {name}"}
@@ -213,12 +231,12 @@ FUNCTIONS = [
         "parameters": {"type": "object", "properties": {}},
     },
     {
-        "name": "track_shipment",
-        "description": "Status of a delivery by tracking number (e.g. AR0951562065).",
+        "name": "track_trade",
+        "description": "Status of a trade by its number (e.g. AR0951562065).",
         "parameters": {
             "type": "object",
-            "properties": {"tracking_number": {"type": "string"}},
-            "required": ["tracking_number"],
+            "properties": {"reference": {"type": "string"}},
+            "required": ["reference"],
         },
     },
 ]
@@ -362,24 +380,20 @@ class Assistant:
         text = normalize(message).strip()
 
         if match := TRACKING.search(message):
-            t = await self.tools.call(ctx, "track_shipment", {"tracking_number": match.group(1)})
+            t = await self.tools.call(ctx, "track_trade", {"reference": match.group(1)})
             if "error" in t:
                 return (
-                    "No encontré esa entrega. Revisa el número en el detalle de tu pedido."
+                    "No encontré ese número. Revísalo en el detalle de tu pedido."
                     if es
-                    else "I couldn't find that tracking number. Check it on your order page."
+                    else "I couldn't find that number. Check it on your order page."
                 )
-            last = (t.get("lastEvent") or {}).get("location", "")
-            return (
-                f"Tu entrega {t['trackingNumber']} está en estado "
-                f"«{t['status'].replace('_', ' ')}»{f' (último paso: {last})' if last else ''}. "
-                f"Entrega estimada: {t['estimatedDelivery']}."
-                if es
-                else f"Delivery {t['trackingNumber']} is "
-                f"'{t['status'].replace('_', ' ')}'"
-                f"{f' (last update from {last})' if last else ''}. "
-                f"Estimated delivery: {t['estimatedDelivery']}."
-            )
+            state = TRADE_STATES["es" if es else "en"].get(t["state"], t["state"])
+            reply = f"{t['reference']} ({t['creator']}): {state}."
+            if t["deadline"]:
+                reply += (
+                    f" Fecha límite: {t['deadline']}." if es else f" Deadline: {t['deadline']}."
+                )
+            return reply
 
         if ORDER_WORDS.search(text) and not re.search(r"\b(busco|quiero|recomienda)\b", text):
             res = await self.tools.call(ctx, "my_orders", {})

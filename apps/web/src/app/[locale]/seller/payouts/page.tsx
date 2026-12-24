@@ -1,6 +1,6 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { Currency } from '@arcedia/contracts';
-import { ConnectPayouts } from '@/components/seller/SellerOrderActions';
+import { ConnectPayouts } from '@/components/seller/ConnectPayouts';
 import { api } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
 
@@ -13,9 +13,10 @@ interface Payouts {
     storeName: string;
     gross: number;
     commission: number;
+    refunded: number;
     amount: number;
     currency: Currency;
-    status: string;
+    status: 'held' | 'releasing' | 'refunding' | 'released' | 'reversed';
     createdAt: string;
     orderId: string;
   }[];
@@ -58,16 +59,16 @@ export default async function SellerPayouts() {
                 <td className="p-3 text-stone-500">{dateTime(tr.createdAt, locale)}</td>
                 <td className="p-3">{money(tr.gross, tr.currency, locale)}</td>
                 <td className="p-3 text-stone-500">-{money(tr.commission, tr.currency, locale)}</td>
+                <td className="p-3 text-stone-500">
+                  {tr.refunded > 0 &&
+                    t('refundedPart', { amount: money(tr.refunded, tr.currency, locale) })}
+                </td>
                 <td className="p-3 font-semibold">{money(tr.amount, tr.currency, locale)}</td>
                 <td className="p-3">
                   <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tr.status === 'released' ? 'bg-emerald-50 text-emerald-700' : tr.status === 'held' ? 'bg-amber-50 text-amber-700' : 'bg-stone-100 text-stone-500'}`}
+                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tr.status === 'released' ? 'bg-emerald-50 text-emerald-700' : tr.status !== 'reversed' ? 'bg-amber-50 text-amber-700' : 'bg-stone-100 text-stone-500'}`}
                   >
-                    {tr.status === 'held'
-                      ? t('held')
-                      : tr.status === 'released'
-                        ? t('released')
-                        : tr.status}
+                    {t(`transfer.${tr.status}`)}
                   </span>
                 </td>
               </tr>

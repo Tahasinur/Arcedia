@@ -3,6 +3,7 @@
  * Runs Arcedia locally without Docker (Windows friendly).
  *   node scripts/local.mjs          databases + API + AI service + website
  *   node scripts/local.mjs --db     only the databases (for running the tests)
+ *   node scripts/local.mjs --demo-timers   everything, with SafeTrade deadlines in minutes
  *
  * Databases live in `.local/` and listen on localhost only: PostgreSQL on 5433 and MongoDB on
  * 27018 (a one-node replica set, because stock reservations use transactions). Redis is off.
@@ -19,6 +20,7 @@ const local = join(root, '.local');
 const windows = process.platform === 'win32';
 const exe = (name) => (windows ? `${name}.exe` : name);
 const dbOnly = process.argv.includes('--db');
+if (process.argv.includes('--demo-timers')) process.env.TRADES_DEMO_TIMERS = 'true';
 
 /** Newest `C:\Program Files\<vendor>\...\<version>\bin`, or '' to use PATH. */
 function findBin(override, base, tool) {
@@ -206,7 +208,7 @@ try {
             JWKS_URL: 'http://127.0.0.1:4101/.well-known/jwks.json',
             CATALOG_URL: 'http://127.0.0.1:4102',
             ORDERS_URL: 'http://127.0.0.1:4103',
-            FULFILLMENT_URL: 'http://127.0.0.1:4105',
+            TRADES_URL: 'http://127.0.0.1:4105',
             ENGAGEMENT_URL: 'http://127.0.0.1:4106',
           },
         },

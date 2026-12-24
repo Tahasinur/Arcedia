@@ -3,7 +3,7 @@
 <img src="docs/logo.png" alt="Arcedia logo" width="420">
 
 A marketplace where creators sell their own game work: ready-made assets, mods for approved games,
-and custom commissions. The buyer's payment is held until the order is delivered. Built for GED 1005.
+and custom commissions. The buyer's payment is held until they approve the work. Built for GED 1005.
 
 It does not sell game accounts, in-game items or save files, because many publishers forbid it.
 
@@ -18,9 +18,11 @@ Buying custom work online means one side has to trust the other first. With Safe
 
 If something goes wrong, the buyer opens a dispute and the money stays frozen until it is settled.
 
-> **Status:** SafeTrade is designed and not built yet. Today Arcedia holds the payment until
-> delivery, and delivery is simulated: no files are sent. See the [build pipeline](PLAN.md) for
-> progress and the [architecture](docs/ARCHITECTURE.md) for the design.
+> **Status:** the money part works: one held payment per item, deadlines, changes, approval, automatic
+> refunds and disputes. The file part (steps 2 and 4) is not built yet: the creator can only write that
+> the work is ready, and nothing is uploaded or unlocked. All payments are simulated or in test mode.
+> See the [build pipeline](PLAN.md) for progress and the [architecture](docs/ARCHITECTURE.md) for the
+> design.
 
 ## What works today
 
@@ -29,7 +31,9 @@ If something goes wrong, the buyer opens a dispute and the money stays frozen un
 - Search by category, price, rating, type, engine, game and license
 - Prices in US dollars or Bangladeshi taka, in English or Spanish
 - Checkout with a delivery email, and a written brief for commissions; simulated card payments
-- Order tracking and problem reports, settled by the creator or an admin
+- SafeTrade: a page for each trade with a countdown, a live timeline and the buttons for each side
+- Automatic refund when a creator misses the deadline; the creator is paid when a review ends
+- Problem reports that freeze the payment, settled by the creator or an admin
 - Creator center with listings, orders, sales and payouts
 - Accounts for buyers, creators and admins, with optional two-factor sign-in
 - Real-time chat, live notifications, reviews and wishlist
@@ -65,6 +69,12 @@ py -3.13 -m venv .venv
 Open http://localhost:3000/en and use the Buyer, Seller or Admin demo buttons on the sign-in page. To
 pay, use the test card `4242 4242 4242 4242` with any future date and any CVC. The script creates its
 own databases in `.local/` and does not touch other databases on your computer.
+
+To see a whole trade in a few minutes, start with short deadlines (2 to 5 minutes instead of days):
+
+```powershell
+node scripts/local.mjs --demo-timers
+```
 
 Uploading pictures needs a free Cloudinary account (its address goes in the `CLOUDINARY_URL` setting). Without one, paste an image
 address or pick one of the plain covers in the listing form.

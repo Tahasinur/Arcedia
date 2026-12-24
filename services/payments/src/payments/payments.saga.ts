@@ -1,9 +1,13 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { EventBus } from '@arcedia/service-kit';
 import { PaymentsService } from './payments.service.js';
 
+/** Payments never decides who gets the money: it follows orders and trades. */
 @Injectable()
-export class PaymentsSaga implements OnModuleInit {
+export class PaymentsSaga implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(PaymentsSaga.name);
+  private timer?: NodeJS.Timeout;
+
   constructor(
     private readonly bus: EventBus,
     private readonly payments: PaymentsService,
@@ -11,9 +15,18 @@ export class PaymentsSaga implements OnModuleInit {
 
   onModuleInit() {
     this.bus.on('order.cancelled', ({ data }) => this.payments.onOrderCancelled(data.orderId));
-    this.bus.on('dispute.resolved', ({ data }) => this.payments.onDisputeResolved(data));
-    this.bus.on('seller_order.status_changed', async ({ data }) => {
-      if (data.status === 'delivered') await this.payments.release(data.sellerOrderId);
-    });
+    this.bus.on('trade.completed', ({ data }) => this.payments.onTradeCompleted(data));
+    this.bus.on('trade.refund_due', ({ data }) => this.payments.onRefundDue(data));
+    this.timer = setInterval(
+      () =>
+        void this.payments
+          .finishInterrupted()
+          .catch((error) => this.logger.error(`recovery failed: ${String(error)}`)),
+      30_000,
+    );
+  }
+
+  onModuleDestroy() {
+    clearInterval(this.timer);
   }
 }

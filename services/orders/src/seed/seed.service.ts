@@ -2,15 +2,16 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/comm
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { splitTax, TAX_RATE, type Delivery } from '@arcedia/contracts';
-import { demoId, demoOrders, STORES } from '@arcedia/demo-data';
+import { demoOrders, STORES } from '@arcedia/demo-data';
 import { CONFIG, type OrdersConfig } from '../config.js';
 import { DB, POOL, type Database } from '../db/database.module.js';
 import { orders } from '../db/schema.js';
 
-const DEMO_RATE = 4000;
+/** BDT per USD on the demo orders. */
+const DEMO_RATE = 122;
 
 /**
- * Loads 80 historical orders (deterministic, shared with payments and fulfillment through
+ * Loads 80 historical orders (deterministic, shared with payments and trades through
  * packages/demo-data) so dashboards and reviews have data. No events are published: the
  * other services seed their own side of the same history.
  */
@@ -36,36 +37,12 @@ export class SeedService implements OnApplicationBootstrap {
     try {
       await client.query('BEGIN');
       for (const o of demoOrders()) {
-        const byStore = new Map<string, typeof o.lines>();
-        for (const l of o.lines) byStore.set(l.storeId, [...(byStore.get(l.storeId) ?? []), l]);
-        let subtotal = 0;
-        let tax = 0;
-        const sellerRows = [...byStore].map(([storeId, lines], i) => {
-          const priced = lines.map((l) => {
-            const unit = l.unitPriceUsd;
-            const total = unit * l.quantity;
-            return {
-              ...l,
-              unit,
-              total,
-              taxRate: TAX_RATE,
-              tax: splitTax(total, TAX_RATE).tax,
-            };
-          });
-          const storeSubtotal = priced.reduce((s, l) => s + l.total, 0);
-          const storeTax = priced.reduce((s, l) => s + l.tax, 0);
-          subtotal += storeSubtotal;
-          tax += storeTax;
-          return {
-            id: demoId('seller-order', `${o.id}-${i}`),
-            storeId,
-            priced,
-            storeSubtotal,
-            storeTax,
-          };
+        const priced = o.lines.map((l) => {
+          const total = l.unitPriceUsd * l.quantity;
+          return { ...l, total, tax: splitTax(total, TAX_RATE).tax };
         });
-        const sellerStatus = o.status;
-        const orderStatus = o.status === 'delivered' ? 'completed' : 'paid';
+        const subtotal = priced.reduce((n, l) => n + l.total, 0);
+        const tax = priced.reduce((n, l) => n + l.tax, 0);
         const delivery: Delivery = { email: o.buyerEmail, ...(o.brief && { brief: o.brief }) };
         await client.query(
           `INSERT INTO orders (id, number, buyer_id, buyer_email, buyer_name, currency, fx_rate, subtotal, tax_total, total, status, shipping_address, payment_deadline, paid_at, created_at, updated_at)
@@ -80,50 +57,48 @@ export class SeedService implements OnApplicationBootstrap {
             subtotal,
             tax,
             subtotal,
-            orderStatus,
+            o.status,
             JSON.stringify(delivery),
             o.createdAt,
           ],
         );
-        for (const s of sellerRows) {
+        for (const l of priced) {
           await client.query(
-            `INSERT INTO seller_orders (id, order_id, store_id, store_name, status, subtotal, tax, total, commission, tracking_number, updated_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+            `INSERT INTO seller_orders (id, order_id, store_id, store_name, status, subtotal, tax, total, commission, refunded, trade_version, updated_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$6,$8,$9,1,$10)`,
             [
-              s.id,
+              l.sellerOrderId,
               o.id,
-              s.storeId,
-              stores.get(s.storeId) ?? 'Store',
-              sellerStatus,
-              s.storeSubtotal,
-              s.storeTax,
-              s.storeSubtotal,
-              Math.round(s.storeSubtotal * this.config.commissionRate),
-              sellerStatus === 'paid'
-                ? null
-                : `AR${o.number}${s.storeId.slice(0, 4).toUpperCase()}`,
+              l.storeId,
+              stores.get(l.storeId) ?? 'Store',
+              l.state,
+              l.total,
+              l.tax,
+              Math.round(l.total * this.config.commissionRate),
+              l.state === 'refunded' ? l.total : 0,
               o.createdAt,
             ],
           );
-          for (const l of s.priced) {
-            await client.query(
-              `INSERT INTO order_lines (order_id, seller_order_id, product_id, sku, title, image, options, quantity, unit_price, tax_rate, total)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-              [
-                o.id,
-                s.id,
-                l.productId,
-                l.sku,
-                l.title,
-                l.image,
-                JSON.stringify(l.options),
-                l.quantity,
-                l.unit,
-                l.taxRate,
-                l.total,
-              ],
-            );
-          }
+          await client.query(
+            `INSERT INTO order_lines (order_id, seller_order_id, product_id, sku, title, image, options, quantity, unit_price, tax_rate, total, listing_type, delivery_days, revisions)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+            [
+              o.id,
+              l.sellerOrderId,
+              l.productId,
+              l.sku,
+              l.title,
+              l.image,
+              JSON.stringify(l.options),
+              l.quantity,
+              l.unitPriceUsd,
+              TAX_RATE,
+              l.total,
+              l.listingType,
+              l.deliveryDays,
+              l.revisions,
+            ],
+          );
         }
         await client.query(
           `INSERT INTO status_history (order_id, status, note, at) VALUES ($1,'paid','Payment captured',$2)`,

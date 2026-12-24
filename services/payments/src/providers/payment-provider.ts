@@ -40,7 +40,14 @@ export abstract class PaymentProvider {
   ): Promise<{ ref: string; clientSecret: string | null }>;
   abstract clientSecret(ref: string): Promise<string | null>;
   abstract cancelIntent(ref: string): Promise<void>;
-  abstract refund(ref: string, amount: number, reason: string): Promise<{ ref: string }>;
+  /** The same `idempotencyKey` never refunds twice, so an interrupted refund can be retried. */
+  abstract refund(
+    ref: string,
+    amount: number,
+    reason: string,
+    idempotencyKey: string,
+  ): Promise<{ ref: string }>;
+  /** Paid at most once per `sellerOrderId`, so an interrupted payout can be retried. */
   abstract transfer(request: TransferRequest): Promise<{ ref: string }>;
   abstract onboarding(
     storeId: string,

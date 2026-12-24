@@ -16,6 +16,8 @@ export interface QuoteLine {
   storeName?: string;
   category?: string;
   listingType?: ListingType;
+  deliveryDays?: number | null;
+  revisions?: number | null;
   unitPriceUsd?: number;
   /** The creator's own taka price, when they set one. */
   unitPriceBdt?: number | null;

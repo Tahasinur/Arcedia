@@ -57,7 +57,7 @@ describe('Payments service (e2e)', () => {
       .expect(403);
   });
 
-  it('declines, then accepts a retry, holding each seller share in escrow', async () => {
+  it('declines, then accepts a retry, holding the money of each trade', async () => {
     const intent = await http()
       .post('/payments/intents')
       .set('Authorization', `Bearer ${buyer}`)
@@ -119,12 +119,30 @@ describe('Payments service (e2e)', () => {
       .expect(409);
   });
 
-  it("releases a seller's money only when their shipment is delivered", async () => {
+  const trade = (sellerOrderId: string, tradeId: string) => ({
+    tradeId,
+    orderId: ORDER_ID,
+    sellerOrderId,
+    storeId: STORE_A,
+    buyerId: BUYER,
+    title: 'Custom character',
+    version: 4,
+  });
+
+  it('pays a creator only when their trade is completed', async () => {
     await service.release(SELLER_ORDER_A);
-    const { rows } = await db.query(
-      `SELECT seller_order_id, status FROM transfers ORDER BY gross DESC`,
-    );
-    expect(rows.map((r) => r.status)).toEqual(['released', 'held']);
+    const statuses = async () =>
+      (await db.query('SELECT status FROM transfers ORDER BY gross DESC')).rows.map(
+        (r) => r.status,
+      );
+    expect(await statuses()).toEqual(['held', 'held']);
+    await service.onTradeCompleted({
+      ...trade(SELLER_ORDER_A, 't-a'),
+      state: 'completed',
+      reason: 'approve',
+      refundAmount: 0,
+    });
+    expect(await statuses()).toEqual(['released', 'held']);
     const seller = await token(
       '0f3a5c1e-4444-4a1b-8c1d-000000000004',
       ['buyer', 'seller'],
@@ -137,50 +155,23 @@ describe('Payments service (e2e)', () => {
     expect(payouts.body.totals).toMatchObject([{ currency: 'BDT', released: 18_400_000, held: 0 }]);
   });
 
-  it('refunds a resolved dispute once and takes it from the held share', async () => {
-    const dispute = {
-      disputeId: 'd-1',
-      orderId: ORDER_ID,
-      sellerOrderId: SELLER_ORDER_B,
-      resolution: 'partial_refund' as const,
-      refundAmount: 2_000_000,
-      currency: 'BDT' as const,
-    };
-    await service.onDisputeResolved(dispute);
-    await service.onDisputeResolved(dispute);
-    expect(await events('refund.succeeded')).toEqual([
-      { orderId: ORDER_ID, sellerOrderId: SELLER_ORDER_B, amount: 2_000_000, currency: 'BDT' },
-    ]);
-    const { rows } = await db.query(`SELECT amount FROM transfers WHERE seller_order_id = $1`, [
-      SELLER_ORDER_B,
-    ]);
-    expect(rows[0].amount).toBe(7_200_000);
-    const payment = await http()
-      .get(`/payments/orders/${ORDER_ID}`)
-      .set('Authorization', `Bearer ${buyer}`);
-    expect(payment.body).toMatchObject({ status: 'partially_refunded', refunded: 2_000_000 });
-  });
-
-  it('ignores rejected disputes', async () => {
-    await service.onDisputeResolved({
-      disputeId: 'd-2',
-      orderId: ORDER_ID,
-      sellerOrderId: SELLER_ORDER_A,
-      resolution: 'rejected',
-      refundAmount: 0,
-      currency: 'BDT',
-    });
-    expect(await events('refund.succeeded')).toHaveLength(1);
-  });
-
-  it('refunds what is left when a paid order gets cancelled', async () => {
+  it('refunds only what is still held when a paid order gets cancelled', async () => {
     orderState.status = 'cancelled';
     await service.onOrderCancelled(ORDER_ID);
+    await service.onOrderCancelled(ORDER_ID);
+    expect(await events('refund.succeeded')).toEqual([
+      {
+        orderId: ORDER_ID,
+        sellerOrderId: SELLER_ORDER_B,
+        amount: 10_000_000,
+        refundedTotal: 10_000_000,
+        currency: 'BDT',
+      },
+    ]);
     const payment = await http()
       .get(`/payments/orders/${ORDER_ID}`)
       .set('Authorization', `Bearer ${buyer}`);
-    expect(payment.body.status).toBe('refunded');
-    expect(payment.body.refunded).toBe(30_000_000);
+    expect(payment.body).toMatchObject({ status: 'partially_refunded', refunded: 10_000_000 });
   });
 
   it('enables payouts for sellers in simulated mode', async () => {

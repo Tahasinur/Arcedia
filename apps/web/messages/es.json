@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Arcedia: recursos, mods y encargos para juegos",
-    "description": "Compra recursos y mods aprobados a quienes los crean, o encarga trabajo a medida. El pago queda retenido hasta la entrega."
+    "description": "Compra recursos y mods aprobados a quienes los crean, o encarga trabajo a medida. El pago queda retenido hasta que apruebes el trabajo."
   },
   "nav": {
     "search": "Buscar recursos, mods y encargos",
@@ -23,7 +23,7 @@
   },
   "home": {
     "heroTitle": "Compra arte, mods y música para juegos a quienes los crean",
-    "heroSubtitle": "Elige un paquete listo o encarga algo para tu propio juego. Tu pago queda retenido hasta la entrega.",
+    "heroSubtitle": "Elige un paquete listo o encarga algo para tu propio juego. Tu pago queda retenido hasta que apruebes el trabajo.",
     "heroCta": "Ver recursos",
     "heroSell": "Hacer un encargo",
     "bestSellers": "Lo más vendido",
@@ -39,8 +39,8 @@
       "you": "Tú pagas",
       "creator": "Tú recibes",
       "held": "Retenido por Arcedia",
-      "status": "Pago retenido hasta la entrega",
-      "after": "{store} cobra cuando tienes tu pedido."
+      "status": "Pago retenido hasta que apruebes",
+      "after": "{store} cobra cuando apruebes el trabajo."
     },
     "commissions": "Aceptan encargos",
     "commissionsText": "Describe lo que necesitas y el creador lo hace para ti.",
@@ -75,7 +75,7 @@
     "slots": "{count, plural, one {# cupo abierto} other {# cupos abiertos}}",
     "noSlots": "Sin cupos",
     "orderNow": "Encargar",
-    "protected": "Arcedia retiene tu pago hasta que se entregue el pedido.",
+    "protected": "Arcedia retiene tu pago hasta que apruebes el trabajo.",
     "briefLater": "Describes lo que quieres al pagar.",
     "type": "Tipo",
     "types": {
@@ -313,11 +313,10 @@
     "orders": "Pedidos",
     "payouts": "Pagos",
     "disputes": "Casos",
-    "accept": "Aceptar pedido",
     "sales30": "Ventas (30 días)",
     "orders30": "Pedidos (30 días)",
-    "held": "Retenido hasta la entrega",
-    "released": "Liberado",
+    "held": "Retenido hasta la aprobación",
+    "released": "Pagado a ti",
     "commission": "Comisión Arcedia",
     "payoutsOn": "Pagos activos",
     "connect": "Conectar cuenta de pagos",
@@ -343,10 +342,20 @@
       "doneGemini": "Listo: completamos el título y la descripción con Gemini. Revísalos antes de publicar.",
       "doneLocal": "Listo: generamos un borrador con plantilla (la IA de Gemini no está configurada en esta demo)."
     },
-    "deliver": "Iniciar entrega",
+    "deliver": "Abrir y entregar",
     "toDeliver": "Por entregar",
-    "deliverTo": "Entregar a {email}. Pedido el {date}",
-    "brief": "Lo que quiere el comprador"
+    "deliverTo": "Contacto: {email}. Pedido el {date}",
+    "brief": "Lo que quiere el comprador",
+    "openTrade": "Abrir trato",
+    "dueBy": "Entrega antes del {date}",
+    "refundedPart": "{amount} reembolsado",
+    "transfer": {
+      "held": "Retenido",
+      "releasing": "Pagando",
+      "refunding": "Reembolsando",
+      "released": "Pagado",
+      "reversed": "Reembolsado"
+    }
   },
   "admin": {
     "title": "Administración",
@@ -397,7 +406,7 @@
     "unavailable": "Algo de tu carrito ya no está disponible. Quítalo para continuar.",
     "left": "{count, plural, =0 {Agotado} one {Solo queda #} other {Solo quedan #}}",
     "commission": "Encargo, uno por pedido",
-    "protected": "Tu pago queda retenido hasta la entrega."
+    "protected": "Tu pago queda retenido hasta que apruebes el trabajo."
   },
   "checkout": {
     "title": "Finalizar compra",
@@ -437,7 +446,7 @@
       "confirming": "Confirmando el pago…"
     },
     "secure": "Solo pagos de prueba. No se mueve dinero real.",
-    "protected": "Tu dinero queda protegido hasta que recibas tu pedido.",
+    "protected": "Arcedia retiene tu dinero hasta que apruebes el trabajo.",
     "approvedTitle": "¡Listo! Pago aprobado",
     "approvedText": "Pagaste {amount}. Ya le avisamos al creador.",
     "keepShopping": "Seguir viendo",
@@ -468,20 +477,19 @@
     "status": {
       "pending_payment": "Pendiente de pago",
       "paid": "Pagado",
-      "processing": "En proceso",
-      "shipped": "En entrega",
-      "delivered": "Entregado",
       "completed": "Completado",
       "cancelled": "Cancelado",
       "partially_refunded": "Reembolso parcial",
-      "refunded": "Reembolsado"
+      "refunded": "Reembolsado",
+      "awaiting_payment": "Pendiente de pago",
+      "in_progress": "En proceso",
+      "reviewing": "Listo para revisar",
+      "disputed": "Problema reportado"
     },
     "payNow": "Pagar ahora",
     "cancel": "Cancelar pedido",
-    "tracking": "Entrega",
-    "trackingNumber": "Entrega {number}",
     "openDispute": "Tengo un problema",
-    "dispute": "Problema con este pedido",
+    "dispute": "Problema con este trato",
     "reason": "Motivo",
     "reasons": {
       "not_received": "Nunca lo recibí",
@@ -491,34 +499,22 @@
       "copied_work": "Copia el trabajo de otra persona"
     },
     "describe": "Cuéntanos qué pasó",
-    "amount": "Monto a reembolsar (opcional)",
+    "amount": "Monto a reembolsar (vacío para todo)",
     "submitDispute": "Abrir caso",
     "history": "Historial",
     "items": "Productos",
     "paymentMethod": "Pagado con {brand} •••• {last4}",
-    "deliveredTo": "Entregar a",
-    "brief": "Lo que pediste"
-  },
-  "tracking": {
-    "title": "Estado de la entrega",
-    "carrier": "Método",
-    "from": "De",
-    "estimated": "Prevista",
-    "steps": {
-      "label_created": "Iniciada",
-      "in_transit": "Preparando archivos",
-      "out_for_delivery": "Revisión final",
-      "delivered": "Entregado"
-    },
-    "notFound": "No encontramos ese número de entrega.",
-    "simulated": "La entrega es simulada en esta demo. Aún no se envían archivos."
+    "deliveredTo": "Correo de contacto",
+    "brief": "Lo que pediste",
+    "openTrade": "Abrir trato",
+    "checkWork": "Revisar el trabajo"
   },
   "disputes": {
     "title": "Casos y disputas",
     "empty": "No hay casos.",
     "status": {
-      "open": "Esperando al vendedor",
-      "seller_rejected": "Rechazado por el vendedor",
+      "open": "Esperando al creador",
+      "seller_rejected": "Rechazado por el creador",
       "escalated": "En revisión por Arcedia",
       "resolved": "Resuelto"
     },
@@ -535,13 +531,14 @@
     "accept": "Aceptar y reembolsar",
     "reject": "Rechazar",
     "resolve": "Resolver",
-    "deadline": "El vendedor debe responder antes del {date}",
+    "deadline": "El creador debe responder antes del {date}",
     "roles": {
       "buyer": "Comprador",
-      "seller": "Vendedor",
+      "seller": "Creador",
       "admin": "Arcedia",
       "system": "Sistema"
-    }
+    },
+    "backToTrade": "Volver al trato"
   },
   "reviews": {
     "title": "Opiniones de compradores",
@@ -580,16 +577,17 @@
     "types": {
       "welcome": "¡Bienvenido a Arcedia, {name}!",
       "order_paid": "Pago confirmado para tu pedido #{number}.",
-      "new_sale": "Nueva venta. El pedido #{number} está listo para empezar.",
-      "order_shipped": "{store} empezó a entregar el pedido #{number}.",
-      "out_for_delivery": "El pedido #{number} está en revisión final.",
-      "order_delivered": "El pedido #{number} fue entregado. Cuenta qué te pareció.",
+      "new_sale": "Vendiste «{title}». El pago está retenido.",
       "order_cancelled": "El pedido #{number} fue cancelado.",
       "refund": "Procesamos un reembolso del pedido #{number}.",
-      "dispute_opened": "Un comprador abrió un caso. Tienes 72 horas para responder.",
+      "dispute_opened": "Un comprador reportó un problema. Responde antes del plazo.",
       "dispute_resolved": "Tu caso fue resuelto: {resolution, select, refund {reembolso total} partial_refund {reembolso parcial} other {rechazado}}.",
       "price_drop": "{title} está más barato que cuando lo guardaste.",
-      "new_message": "Nuevo mensaje de {from}."
+      "new_message": "Nuevo mensaje de {from}.",
+      "work_ready": "«{title}» está listo. Revísalo antes de que termine el plazo.",
+      "changes_requested": "El comprador pidió cambios en «{title}».",
+      "trade_completed": "«{title}» está completado. Tu pago está en camino.",
+      "trade_refunded": "El pago de «{title}» vuelve al comprador."
     }
   },
   "messages": {
@@ -655,6 +653,96 @@
       "expired_card": "La tarjeta está vencida.",
       "incorrect_cvc": "El código de seguridad no es correcto.",
       "invalid_number": "El número de tarjeta no es válido."
+    }
+  },
+  "tracking": {
+    "title": "Estado del trato",
+    "deadline": "Plazo actual: {date}",
+    "notFound": "No encontramos ese número de trato."
+  },
+  "trade": {
+    "window": "Lo que se intercambia",
+    "yourSide": "Tú",
+    "types": {
+      "asset": "Recurso listo",
+      "commission": "Encargo"
+    },
+    "deliverBy": "El trabajo se entrega en",
+    "reviewUntil": "La revisión termina en",
+    "left": {
+      "days": "{a, plural, one {# día} other {# días}} {b} h",
+      "hours": "{a} h {b} min",
+      "minutes": "{a} min {b} s",
+      "over": "un momento"
+    },
+    "state": {
+      "awaiting_payment": "Esperando el pago",
+      "in_progress": "{role, select, seller {Te toca hacer el trabajo} other {{store} está trabajando}}",
+      "reviewing": "{role, select, buyer {Te toca revisar el trabajo} other {{buyer} está revisando el trabajo}}",
+      "disputed": "Se está resolviendo un problema",
+      "completed": "Trato completado",
+      "refunded": "Trato reembolsado",
+      "cancelled": "Pedido cancelado"
+    },
+    "money": {
+      "awaiting_payment": "Aún no se ha pagado",
+      "in_progress": "Pago retenido por Arcedia",
+      "reviewing": "Pago retenido por Arcedia",
+      "disputed": "Pago congelado",
+      "completed": "Creador pagado",
+      "completed_moving": "Pagando al creador",
+      "refunded": "Comprador reembolsado",
+      "refunded_moving": "Reembolsando al comprador",
+      "cancelled": "No se cobró nada",
+      "split": "{amount} al comprador, el resto al creador"
+    },
+    "next": "Qué pasa ahora",
+    "explain": {
+      "awaiting_payment": "El trato empieza cuando se paga el pedido.",
+      "in_progress": "{role, select, seller {Avisa al comprador cuando el trabajo esté listo. Si se pasa el plazo, el comprador recupera el dinero.} buyer {{store} te avisa cuando el trabajo esté listo. Si se pasa el plazo, recuperas tu dinero automáticamente.} other {Si el creador se pasa del plazo, se reembolsa al comprador automáticamente.}}",
+      "reviewing": "{role, select, buyer {Revisa el trabajo. Apruébalo para pagar a {store}, o reporta un problema para congelar el pago. Si no haces nada antes de que termine la revisión, se paga a {store}.} seller {Cobras cuando {buyer} apruebe, o cuando la revisión termine sin problemas.} other {El creador cobra cuando el comprador apruebe, o cuando la revisión termine sin problemas.}}",
+      "disputed": "Nadie cobra hasta que se resuelva el problema. {role, select, buyer {{store} puede reembolsarte, o decide Arcedia.} seller {Responde en el caso. Puedes reembolsar al comprador, o decide Arcedia.} other {El creador puede reembolsar al comprador, o decide Arcedia.}}",
+      "completed": "{role, select, seller {El dinero de este trato es tuyo, menos la comisión de Arcedia. Es definitivo.} other {El creador recibe el dinero de este trato. Es definitivo.}}",
+      "refunded": "{role, select, buyer {El precio completo vuelve a la tarjeta con la que pagaste. Es definitivo.} other {El precio completo vuelve al comprador. Es definitivo.}}",
+      "cancelled": "El pedido se canceló antes de pagarse."
+    },
+    "partial": "El problema se resolvió a medias: {amount} vuelve al comprador y el creador recibe el resto, menos la comisión de Arcedia. Es definitivo.",
+    "noFiles": "Aún no se pueden enviar archivos por Arcedia. Por ahora, acuerden la entrega en los mensajes.",
+    "openCase": "Abrir el caso",
+    "openOrder": "Pedido #{number}",
+    "openSales": "Todos mis pedidos",
+    "brief": "Lo que pidió el comprador",
+    "timeline": "Historial",
+    "moves": {
+      "placed": "Pedido realizado",
+      "cancel": "Pedido cancelado",
+      "fund_commission": "Pago retenido, trabajo iniciado",
+      "fund_asset": "Pago retenido, listo para revisar",
+      "deliver": "Trabajo marcado como listo",
+      "request_changes": "Cambios pedidos",
+      "approve": "Trabajo aprobado",
+      "review_ended": "La revisión terminó sin problemas",
+      "deadline_missed": "Plazo vencido, comprador reembolsado",
+      "dispute": "Problema reportado",
+      "decide_creator": "Problema resuelto, creador pagado",
+      "decide_buyer": "Problema resuelto, comprador reembolsado"
+    },
+    "actors": {
+      "buyer": "Comprador",
+      "seller": "Creador",
+      "admin": "Arcedia",
+      "system": "Automático"
+    },
+    "actions": {
+      "deliver": "Marcar como listo",
+      "deliverMessage": "¿Qué hiciste y cómo puede revisarlo el comprador?",
+      "approve": "Aprobar el trabajo",
+      "approveConfirm": "Esto paga al creador y no se puede deshacer.",
+      "approveNow": "Aprobar y pagar",
+      "changes": "Pedir cambios (quedan {count})",
+      "changesMessage": "¿Qué debería cambiar?",
+      "changesSend": "Enviar solicitud",
+      "back": "Volver"
     }
   }
 }

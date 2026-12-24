@@ -1,4 +1,4 @@
-import type { Delivery } from '@arcedia/contracts';
+import type { Delivery, ListingType } from '@arcedia/contracts';
 import {
   bigserial,
   index,
@@ -55,17 +55,19 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const SELLER_ORDER_STATUSES = [
   'pending_payment',
   'paid',
-  'processing',
-  'shipped',
-  'delivered',
+  'in_progress',
+  'reviewing',
+  'disputed',
+  'completed',
   'cancelled',
   'refunded',
 ] as const;
 export type SellerOrderStatus = (typeof SELLER_ORDER_STATUSES)[number];
 
 /**
- * One checkout = one order (one payment). It is split into one seller order per store,
- * because each seller delivers, gets paid and can be disputed separately.
+ * One checkout = one order (one payment). It is split into one seller order per line, because
+ * every line is its own trade: delivered, approved, paid out or refunded separately. After
+ * payment the `trades` service decides the status of each one.
  */
 export const orders = pgTable(
   'orders',
@@ -115,7 +117,8 @@ export const sellerOrders = pgTable(
     /** Marketplace fee retained from the seller's payout. */
     commission: integer('commission').notNull(),
     refunded: integer('refunded').notNull().default(0),
-    trackingNumber: varchar('tracking_number', { length: 40 }),
+    /** Version of the last trade event applied; older events that arrive late are ignored. */
+    tradeVersion: integer('trade_version').notNull().default(0),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -139,6 +142,13 @@ export const orderLines = pgTable(
     title: varchar('title', { length: 160 }).notNull(),
     image: text('image'),
     options: jsonb('options').$type<Record<string, string>>().notNull().default({}),
+    /** What was agreed at checkout. Later edits to the listing do not change it. */
+    listingType: varchar('listing_type', { length: 12 })
+      .$type<ListingType>()
+      .notNull()
+      .default('asset'),
+    deliveryDays: integer('delivery_days'),
+    revisions: integer('revisions'),
     quantity: integer('quantity').notNull(),
     unitPrice: integer('unit_price').notNull(),
     taxRate: numeric('tax_rate', { precision: 5, scale: 4 }).notNull(),

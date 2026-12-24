@@ -15,6 +15,13 @@
       "when": 1790647905418,
       "tag": "0001_saved_methods",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798105444467,
+      "tag": "0002_release_lock",
+      "breakpoints": true
     }
   ]
 }

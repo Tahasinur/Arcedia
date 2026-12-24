@@ -8,18 +8,18 @@ MongoDB Atlas Vector Search, recommendations and a copywriter for sellers.
 | Port | 8000 |
 | Database | MongoDB `ai` (product vectors only; product data stays in catalog) |
 | Consumes | `product.published`, `product.updated`, `product.unpublished`, `product.price_changed` |
-| Calls | catalog (export, prices), orders and engagement (with the user's own token), fulfillment (tracking) |
+| Calls | catalog (export, prices), orders and engagement (with the user's own token), trades (tracking) |
 
 ## Highlights
 
 - **Assistant as an agent**: Gemini decides which tools to call (`search_products`,
-  `get_product_details`, `similar_products`, `my_orders`, `track_shipment`) and may only
+  `get_product_details`, `similar_products`, `my_orders`, `track_trade`) and may only
   recommend products a tool returned. Prices and stock always come from catalog, never from
   the model. The web app renders the returned products as cards under the answer.
 - **Always works**: without `GEMINI_API_KEY`, or when Gemini fails (quota, network), a
   rule-based assistant answers the same intents with the same tools: budget parsing
   ("boss music under $30", "icons below 1,500 taka"), order status for
-  signed-in users and delivery tracking.
+  signed-in users and trade status.
 - **Semantic search** over product vectors with `$vectorSearch` (HNSW) and pre-filters on
   category, store and price. On plain MongoDB, or while the index is building, it falls back to
   exact cosine similarity in memory.
@@ -58,11 +58,11 @@ MongoDB Atlas Vector Search, recommendations and a copywriter for sellers.
 cd services/ai
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
 .venv/bin/uvicorn app.main:app --reload --port 8000
-.venv/bin/pytest -q          # 26 tests (MongoDB + Redis; neighbour services faked with httpx)
+.venv/bin/pytest -q          # 31 tests (MongoDB + Redis; neighbour services faked with httpx)
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 ```
 
 Settings come from the environment (`AI_<KEY>` overrides `<KEY>`): `GEMINI_API_KEY`,
 `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), `MONGODB_URI`, `REDIS_URL`, `JWKS_URL`,
-`CATALOG_URL`, `ORDERS_URL`, `FULFILLMENT_URL`, `ENGAGEMENT_URL`, `INTERNAL_API_KEY`,
+`CATALOG_URL`, `ORDERS_URL`, `TRADES_URL`, `ENGAGEMENT_URL`, `INTERNAL_API_KEY`,
 `CHAT_LIMIT` / `CHAT_WINDOW_SECONDS`.

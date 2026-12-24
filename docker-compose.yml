@@ -64,7 +64,7 @@ services:
       <<: *shared
       CATALOG_URL: http://api:4000/api/_svc/catalog
       ORDERS_URL: http://api:4000/api/_svc/orders
-      FULFILLMENT_URL: http://api:4000/api/_svc/fulfillment
+      TRADES_URL: http://api:4000/api/_svc/trades
       ENGAGEMENT_URL: http://api:4000/api/_svc/engagement
       JWKS_URL: http://api:4000/api/_svc/identity/.well-known/jwks.json
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}

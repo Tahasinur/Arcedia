@@ -13,7 +13,7 @@ web services (`render.yaml`):
    ▼                       ▼  Socket.IO
 arcedia-web ──────► arcedia-api  (one Node process, ~220 MB)
  Next.js BFF          gateway :$PORT → identity, catalog, orders, payments,
-                                        fulfillment, engagement on 127.0.0.1
+                                        trades, engagement on 127.0.0.1
                             ▲   │
           /api/_svc/* + key │   │ /api/ai/*
                             │   ▼

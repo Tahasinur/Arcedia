@@ -32,11 +32,11 @@ Done when: a creator can publish an asset and a commission, and a buyer can find
 price and rating.
 
 ## Phase 2: Safe held payments and trade states
-- Turn `services/fulfillment` into `services/trades`; add `trades` and `trade_events`
-- One trade per order line at checkout
-- Pay out only on `trade.completed`; add the `releasing` lock
-- Timers and sweeper, with short demo values
-- Trade page with a live timeline
+- [x] Turn `services/fulfillment` into `services/trades`; add `trades` and `trade_events`
+- [x] One trade per order line at checkout
+- [x] Pay out only on `trade.completed`; add the `releasing` lock
+- [x] Timers and sweeper, with short demo values
+- [x] Trade page with a live timeline
 
 Done when: tests prove a trade can never be both paid out and refunded, even when both are
 attempted at once, and that a missed deadline refunds the buyer.
@@ -49,7 +49,8 @@ Done when: a commission works end to end, and a test proves the final files cann
 before approval.
 
 ## Phase 4: Disputes
-- Dispute during work or review; evidence images; admin decision
+- [x] Buyer reports a problem during work or review; the payment freezes; creator or admin decides
+- [ ] Creator can open a dispute; evidence images; list of open trades for admins
 
 Done when: both the dishonest-buyer and the dishonest-creator story end correctly.
 
@@ -74,7 +75,7 @@ Done when: both the dishonest-buyer and the dishonest-creator story end correctl
 | Area | Phases | Main folders |
 |---|---|---|
 | Listings and design | 1 | `services/catalog`, `packages/demo-data`, `apps/web` |
-| Payments and trades | 2, 3 | `services/trades`, `services/payments`, `services/orders` |
+| Payments, trades and files | 2 (done), 3 | `services/trades`, `services/payments`, `services/orders` |
 | Trust, chat and disputes | 4, 5 | `services/engagement`, `services/identity` |
 
 ## Decisions needed

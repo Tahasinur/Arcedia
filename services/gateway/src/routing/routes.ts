@@ -33,13 +33,10 @@ export const ROUTES: { prefix: string; service: ServiceName; websocket?: boolean
   { prefix: '/webhooks/stripe', service: 'payments' },
   { prefix: '/seller/payouts', service: 'payments' },
   { prefix: '/admin/payments', service: 'payments' },
-  // fulfillment
-  { prefix: '/shipments', service: 'fulfillment' },
-  { prefix: '/returns', service: 'fulfillment' },
-  { prefix: '/disputes', service: 'fulfillment' },
-  { prefix: '/seller/shipments', service: 'fulfillment' },
-  { prefix: '/seller/returns', service: 'fulfillment' },
-  { prefix: '/admin/disputes', service: 'fulfillment' },
+  // trades
+  { prefix: '/trades', service: 'trades' },
+  { prefix: '/disputes', service: 'trades' },
+  { prefix: '/admin/disputes', service: 'trades' },
   // engagement
   { prefix: '/reviews', service: 'engagement' },
   { prefix: '/wishlist', service: 'engagement' },

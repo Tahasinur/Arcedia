@@ -47,12 +47,11 @@ export class StripeProvider extends PaymentProvider {
     await this.stripe.paymentIntents.cancel(ref).catch(() => undefined);
   }
 
-  async refund(ref: string, amount: number, reason: string) {
-    const refund = await this.stripe.refunds.create({
-      payment_intent: ref,
-      amount,
-      metadata: { reason },
-    });
+  async refund(ref: string, amount: number, reason: string, idempotencyKey: string) {
+    const refund = await this.stripe.refunds.create(
+      { payment_intent: ref, amount, metadata: { reason } },
+      { idempotencyKey: `refund-${idempotencyKey}` },
+    );
     return { ref: refund.id };
   }
 

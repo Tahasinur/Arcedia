@@ -8,7 +8,7 @@ notifications (in-app, real time and email) and the wishlist with price alerts.
 | Port      | 4006                                                                                                                                                                                                                             |
 | Database  | MongoDB `engagement`                                                                                                                                                                                                             |
 | Publishes | `review.created`                                                                                                                                                                                                                 |
-| Consumes  | `user.registered`, `store.opened`, `store.updated`, `order.paid`, `order.cancelled`, `seller_order.status_changed`, `shipment.status_changed`, `refund.succeeded`, `dispute.opened`, `dispute.resolved`, `product.price_changed` |
+| Consumes  | `user.registered`, `store.opened`, `store.updated`, `order.paid`, `order.cancelled`, `trade.*`, `refund.succeeded`, `dispute.opened`, `dispute.resolved`, `product.price_changed` |
 
 ## Highlights
 

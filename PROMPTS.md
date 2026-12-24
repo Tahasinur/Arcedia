@@ -79,3 +79,16 @@ Opus 5.6).
 
     Result: prices, checkout, payouts, the AI assistant and the tests use only US dollars and
     Bangladeshi taka. Dollars are the default, with a switch in the header.
+
+12. > Do step 2, then stop: Phase 2: Safe held payments and trade states
+
+    Result: every order line is now its own trade with one held payment. Money moves only when a trade
+    is completed or refunded, with a lock that lets only one of the two through. Added deadlines, a
+    trade page with a live timeline, and tests for payout and refund at the same moment and for missed
+    deadlines. Files are not part of this phase, so nothing is uploaded or unlocked yet.
+
+13. > Update the presentation slide and create a report pdf on the architecture, what's been done and
+    > what's next for my teammates to read
+
+    Result: updated the pitch slides from account selling to creators' own work and SafeTrade, and
+    wrote a report for the team.

@@ -7,7 +7,7 @@ export const SERVICES = [
   'catalog',
   'orders',
   'payments',
-  'fulfillment',
+  'trades',
   'engagement',
   'ai',
 ] as const;
@@ -18,7 +18,7 @@ const DEFAULT_PORTS: Record<ServiceName, number> = {
   catalog: 4002,
   orders: 4003,
   payments: 4004,
-  fulfillment: 4005,
+  trades: 4005,
   engagement: 4006,
   ai: 8000,
 };

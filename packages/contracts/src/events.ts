@@ -1,4 +1,5 @@
 import type { Currency } from './money.js';
+import type { TradeMove, TradeState } from './trades.js';
 
 /**
  * Every message on the `arcedia:events` stream is an envelope around one of these
@@ -22,6 +23,21 @@ export interface OrderLineEvent {
   quantity: number;
   /** Unit price in the order currency, tax included, minor units. */
   unitPrice: number;
+}
+
+export interface TradeEvent {
+  tradeId: string;
+  orderId: string;
+  sellerOrderId: string;
+  storeId: string;
+  buyerId: string;
+  title: string;
+  state: TradeState;
+  reason: TradeMove;
+  /** Grows with every change, so consumers can ignore events that arrive late. */
+  version: number;
+  /** Sent again because the money had not been confirmed as settled. */
+  repeat?: boolean;
 }
 
 export interface EventPayloads {
@@ -77,18 +93,32 @@ export interface EventPayloads {
     orderId: string;
     sellerOrderId: string;
     amount: number;
+    /** Everything refunded so far for this seller order, so handling it twice is harmless. */
+    refundedTotal: number;
+    currency: Currency;
+    repeat?: boolean;
+  };
+  /** The creator's share has been sent. */
+  'payout.released': {
+    orderId: string;
+    sellerOrderId: string;
+    storeId: string;
+    amount: number;
     currency: Currency;
   };
   'store.payouts_enabled': { storeId: string };
 
-  // fulfillment
-  'shipment.status_changed': {
-    orderId: string;
-    sellerOrderId: string;
-    buyerId: string;
-    trackingNumber: string;
-    status: string;
-  };
+  // trades
+  'trade.funded': TradeEvent;
+  'trade.delivered': TradeEvent;
+  'trade.changes_requested': TradeEvent;
+  'trade.disputed': TradeEvent;
+  /** Pay the creator, after sending `refundAmount` back to the buyer. */
+  'trade.completed': TradeEvent & { refundAmount: number };
+  /** Send everything back to the buyer. */
+  'trade.refund_due': TradeEvent;
+  /** Payments confirmed that the money arrived. */
+  'trade.settled': TradeEvent;
   'dispute.opened': { disputeId: string; orderId: string; sellerOrderId: string; storeId: string };
   'dispute.resolved': {
     disputeId: string;

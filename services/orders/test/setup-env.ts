@@ -96,6 +96,8 @@ const server = createServer((req, res) => {
               available: reason === null,
               reason,
               listingType: p.commission ? 'commission' : 'asset',
+              deliveryDays: p.commission ? 7 : null,
+              revisions: p.commission ? 2 : null,
               stock,
               title: p.title,
               image: null,

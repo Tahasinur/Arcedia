@@ -12,7 +12,7 @@ const traced = process.argv.includes('--traced');
 const root = new URL('..', import.meta.url).pathname;
 const colours = [31, 32, 33, 34, 35, 36, 91, 92];
 
-const node = ['identity', 'catalog', 'orders', 'payments', 'fulfillment', 'engagement', 'gateway'];
+const node = ['identity', 'catalog', 'orders', 'payments', 'trades', 'engagement', 'gateway'];
 const services = node.map((name) => ({
   name,
   cmd: process.execPath,

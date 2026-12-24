@@ -27,7 +27,7 @@ class Settings:
     internal_key: str
     catalog_url: str
     orders_url: str
-    fulfillment_url: str
+    trades_url: str
     engagement_url: str
     gemini_api_key: str
     gemini_model: str
@@ -55,7 +55,7 @@ def settings() -> Settings:
         internal_key=env("INTERNAL_API_KEY", "dev-internal-key"),
         catalog_url=env("CATALOG_URL", "http://localhost:4002"),
         orders_url=env("ORDERS_URL", "http://localhost:4003"),
-        fulfillment_url=env("FULFILLMENT_URL", "http://localhost:4005"),
+        trades_url=env("TRADES_URL", "http://localhost:4005"),
         engagement_url=env("ENGAGEMENT_URL", "http://localhost:4006"),
         gemini_api_key=env("GEMINI_API_KEY"),
         gemini_model=env("GEMINI_MODEL", "gemini-3.5-flash-lite"),

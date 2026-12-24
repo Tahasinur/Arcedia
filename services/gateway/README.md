@@ -22,5 +22,5 @@ and adds the cross-cutting concerns.
 
 ```bash
 npm run build -w @arcedia/gateway && npm start -w @arcedia/gateway
-npm test -w @arcedia/gateway    # 19 tests (routing, breaker, e2e with fake services)
+npm test -w @arcedia/gateway    # 20 tests (routing, breaker, e2e with fake services)
 ```

@@ -34,14 +34,12 @@ export default async function DisputePage({
             {t('deadline', { date: dateTime(dispute.sellerDeadline, locale) })}
           </p>
         )}
-        {dispute.viewerRole === 'buyer' && (
-          <Link
-            href={`/account/orders/${dispute.orderId}`}
-            className="text-sm text-accent-600 hover:underline"
-          >
-            ← {to('order', { number: '' }).trim()}
-          </Link>
-        )}
+        <Link
+          href={`/trades/${dispute.tradeId}`}
+          className="text-sm font-medium text-accent-600 hover:underline"
+        >
+          {t('backToTrade')}
+        </Link>
       </div>
       <div className="card p-6">
         <DisputeThread dispute={dispute} />

@@ -94,7 +94,7 @@ export class ReviewsService {
     return { storeId, ...this.shape(row) };
   }
 
-  /** Only buyers who received the product (shipped or delivered) can review it, once. */
+  /** Only buyers who received the product (ready to review or completed) can review it, once. */
   async create(
     user: AuthUser,
     input: { productId: string; rating: number; title?: string; comment: string },

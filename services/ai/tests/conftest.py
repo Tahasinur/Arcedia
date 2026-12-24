@@ -166,18 +166,18 @@ class FakeServices:
             return httpx.Response(200 if auth_header else 401, json=self.orders)
         if path == "/wishlist/ids":
             return httpx.Response(200 if auth_header else 401, json=self.wishlist)
-        if path.startswith("/shipments/track/"):
+        if path.startswith("/trades/track/"):
             number = path.rsplit("/", 1)[1]
             if number != "AR0000000001":
                 return httpx.Response(404)
             return httpx.Response(
                 200,
                 json={
-                    "trackingNumber": number,
-                    "carrier": "Arcedia digital delivery",
-                    "status": "in_transit",
-                    "estimatedDelivery": "2026-10-02T00:00:00Z",
-                    "events": [{"status": "in_transit", "location": "Pixel Foundry"}],
+                    "reference": number,
+                    "storeName": "Pixel Foundry",
+                    "state": "reviewing",
+                    "deadline": "2026-10-02T00:00:00Z",
+                    "events": [],
                 },
             )
         return httpx.Response(404)

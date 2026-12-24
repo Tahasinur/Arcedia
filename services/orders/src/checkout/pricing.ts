@@ -15,6 +15,8 @@ export interface PricedLine {
   options: Record<string, string>;
   category: string;
   listingType: ListingType;
+  deliveryDays: number | null;
+  revisions: number | null;
   quantity: number;
   unitPrice: number;
   unitPriceUsd: number;
@@ -33,8 +35,8 @@ export interface StoreGroup {
 }
 
 /**
- * Prices every line in the buyer's currency and groups them by store,
- * since each store becomes its own seller order.
+ * Prices every line in the buyer's currency and groups them by store for the cart and checkout
+ * pages. Each line then becomes its own seller order.
  */
 export function priceLines(quote: QuoteLine[], currency: Currency, usdToBdt: number) {
   const groups = new Map<string, StoreGroup>();
@@ -57,6 +59,8 @@ export function priceLines(quote: QuoteLine[], currency: Currency, usdToBdt: num
       options: q.options ?? {},
       category: q.category!,
       listingType: q.listingType ?? 'asset',
+      deliveryDays: q.deliveryDays ?? null,
+      revisions: q.revisions ?? null,
       quantity: q.quantity,
       unitPrice,
       unitPriceUsd: q.unitPriceUsd,

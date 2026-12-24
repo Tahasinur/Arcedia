@@ -32,7 +32,7 @@ function shared() {
   return connecting;
 }
 
-/** Subscribe to a realtime event (`message`, `notification`) while the component is mounted. */
+/** Subscribe to a realtime event (`message`, `notification`, `trade`) while the component is mounted. */
 export function useRealtime<T>(event: string, handler: (payload: T) => void, enabled = true) {
   const ref = useRef(handler);
   useEffect(() => {

@@ -2,4 +2,4 @@
 CREATE DATABASE identity;
 CREATE DATABASE orders;
 CREATE DATABASE payments;
-CREATE DATABASE fulfillment;
+CREATE DATABASE trades;

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Arcedia: game assets, mods and commissions",
-    "description": "Buy game assets and approved mods made by their creators, or commission custom work. Payments are held until delivery."
+    "description": "Buy game assets and approved mods made by their creators, or commission custom work. Payments are held until you approve the work."
   },
   "nav": {
     "search": "Search assets, mods and commissions",
@@ -23,7 +23,7 @@
   },
   "home": {
     "heroTitle": "Buy game art, mods and music straight from the people who make them",
-    "heroSubtitle": "Pick a ready-made pack or commission something for your own game. Your payment is held until the order is delivered.",
+    "heroSubtitle": "Pick a ready-made pack or commission something for your own game. Your payment is held until you approve the work.",
     "heroCta": "Browse assets",
     "heroSell": "Commission a creator",
     "bestSellers": "Best sellers",
@@ -39,8 +39,8 @@
       "you": "You pay",
       "creator": "You get",
       "held": "Held by Arcedia",
-      "status": "Payment held until delivery",
-      "after": "{store} is paid once you have your order."
+      "status": "Payment held until you approve",
+      "after": "{store} is paid once you approve the work."
     },
     "commissions": "Open for commissions",
     "commissionsText": "Describe what you need. The creator makes it for you.",
@@ -75,7 +75,7 @@
     "slots": "{count, plural, one {# open slot} other {# open slots}}",
     "noSlots": "No open slots",
     "orderNow": "Commission this",
-    "protected": "Arcedia holds your payment until the order is delivered.",
+    "protected": "Arcedia holds your payment until you approve the work.",
     "briefLater": "You describe what you want at checkout.",
     "type": "Type",
     "types": {
@@ -313,11 +313,10 @@
     "orders": "Orders",
     "payouts": "Payouts",
     "disputes": "Cases",
-    "accept": "Accept order",
     "sales30": "Sales (30 days)",
     "orders30": "Orders (30 days)",
-    "held": "Held until delivery",
-    "released": "Released",
+    "held": "Held until approval",
+    "released": "Paid to you",
     "commission": "Arcedia fee",
     "payoutsOn": "Payouts enabled",
     "connect": "Connect payout account",
@@ -343,10 +342,20 @@
       "doneGemini": "Done: title and description filled in with Gemini. Review them before publishing.",
       "doneLocal": "Done: we drafted it from a template (Gemini is not configured in this demo)."
     },
-    "deliver": "Start delivery",
+    "deliver": "Open and deliver",
     "toDeliver": "To deliver",
-    "deliverTo": "Deliver to {email}. Ordered {date}",
-    "brief": "What the buyer wants"
+    "deliverTo": "Contact: {email}. Ordered {date}",
+    "brief": "What the buyer wants",
+    "openTrade": "Open trade",
+    "dueBy": "Due by {date}",
+    "refundedPart": "{amount} refunded",
+    "transfer": {
+      "held": "Held",
+      "releasing": "Being paid",
+      "refunding": "Being refunded",
+      "released": "Paid",
+      "reversed": "Refunded"
+    }
   },
   "admin": {
     "title": "Admin",
@@ -397,7 +406,7 @@
     "unavailable": "Something in your cart is no longer available. Remove it to continue.",
     "left": "{count, plural, =0 {Sold out} one {Only # left} other {Only # left}}",
     "commission": "Commission, one per order",
-    "protected": "Your payment is held until the order is delivered."
+    "protected": "Your payment is held until you approve the work."
   },
   "checkout": {
     "title": "Checkout",
@@ -437,7 +446,7 @@
       "confirming": "Confirming the payment…"
     },
     "secure": "Test payments only. No real money moves.",
-    "protected": "Your money is protected until you receive your order.",
+    "protected": "Arcedia holds your money until you approve the work.",
     "approvedTitle": "Done! Payment approved",
     "approvedText": "You paid {amount}. The creator has been told.",
     "keepShopping": "Keep browsing",
@@ -468,20 +477,19 @@
     "status": {
       "pending_payment": "Awaiting payment",
       "paid": "Paid",
-      "processing": "In progress",
-      "shipped": "Being delivered",
-      "delivered": "Delivered",
       "completed": "Completed",
       "cancelled": "Cancelled",
       "partially_refunded": "Partially refunded",
-      "refunded": "Refunded"
+      "refunded": "Refunded",
+      "awaiting_payment": "Awaiting payment",
+      "in_progress": "In progress",
+      "reviewing": "Ready to check",
+      "disputed": "Problem reported"
     },
     "payNow": "Pay now",
     "cancel": "Cancel order",
-    "tracking": "Delivery",
-    "trackingNumber": "Delivery {number}",
     "openDispute": "Report a problem",
-    "dispute": "Problem with this order",
+    "dispute": "Problem with this trade",
     "reason": "Reason",
     "reasons": {
       "not_received": "I never received it",
@@ -491,34 +499,22 @@
       "copied_work": "It copies someone else’s work"
     },
     "describe": "Tell us what happened",
-    "amount": "Amount to refund (optional)",
+    "amount": "Amount to refund (leave empty for all)",
     "submitDispute": "Open case",
     "history": "History",
     "items": "Items",
     "paymentMethod": "Paid with {brand} •••• {last4}",
-    "deliveredTo": "Deliver to",
-    "brief": "What you asked for"
-  },
-  "tracking": {
-    "title": "Delivery status",
-    "carrier": "Method",
-    "from": "From",
-    "estimated": "Expected",
-    "steps": {
-      "label_created": "Started",
-      "in_transit": "Preparing files",
-      "out_for_delivery": "Final checks",
-      "delivered": "Delivered"
-    },
-    "notFound": "We could not find that delivery number.",
-    "simulated": "Delivery is simulated in this demo. No files are sent yet."
+    "deliveredTo": "Contact email",
+    "brief": "What you asked for",
+    "openTrade": "Open trade",
+    "checkWork": "Check the work"
   },
   "disputes": {
     "title": "Cases and disputes",
     "empty": "No cases.",
     "status": {
-      "open": "Waiting for the seller",
-      "seller_rejected": "Rejected by the seller",
+      "open": "Waiting for the creator",
+      "seller_rejected": "Rejected by the creator",
       "escalated": "Under Arcedia review",
       "resolved": "Resolved"
     },
@@ -535,13 +531,14 @@
     "accept": "Accept and refund",
     "reject": "Reject",
     "resolve": "Resolve",
-    "deadline": "The seller must answer before {date}",
+    "deadline": "The creator must answer before {date}",
     "roles": {
       "buyer": "Buyer",
-      "seller": "Seller",
+      "seller": "Creator",
       "admin": "Arcedia",
       "system": "System"
-    }
+    },
+    "backToTrade": "Back to the trade"
   },
   "reviews": {
     "title": "Customer reviews",
@@ -580,16 +577,17 @@
     "types": {
       "welcome": "Welcome to Arcedia, {name}!",
       "order_paid": "Payment confirmed for order #{number}.",
-      "new_sale": "New sale. Order #{number} is ready to start.",
-      "order_shipped": "{store} started delivering order #{number}.",
-      "out_for_delivery": "Order #{number} is in final checks.",
-      "order_delivered": "Order #{number} was delivered. Tell others what you think.",
+      "new_sale": "You sold “{title}”. The payment is held.",
       "order_cancelled": "Order #{number} was cancelled.",
       "refund": "We processed a refund for order #{number}.",
-      "dispute_opened": "A buyer opened a case. You have 72 hours to respond.",
+      "dispute_opened": "A buyer reported a problem. Answer before the deadline.",
       "dispute_resolved": "Your case was resolved: {resolution, select, refund {full refund} partial_refund {partial refund} other {rejected}}.",
       "price_drop": "{title} is now cheaper than when you saved it.",
-      "new_message": "New message from {from}."
+      "new_message": "New message from {from}.",
+      "work_ready": "“{title}” is ready. Check it before the review ends.",
+      "changes_requested": "The buyer asked for changes to “{title}”.",
+      "trade_completed": "“{title}” is completed. Your payment is on its way.",
+      "trade_refunded": "The payment for “{title}” goes back to the buyer."
     }
   },
   "messages": {
@@ -655,6 +653,96 @@
       "expired_card": "The card has expired.",
       "incorrect_cvc": "The security code is incorrect.",
       "invalid_number": "The card number is not valid."
+    }
+  },
+  "tracking": {
+    "title": "Trade status",
+    "deadline": "Current deadline: {date}",
+    "notFound": "We could not find that trade number."
+  },
+  "trade": {
+    "window": "What is being traded",
+    "yourSide": "You",
+    "types": {
+      "asset": "Ready-made asset",
+      "commission": "Commission"
+    },
+    "deliverBy": "Work is due in",
+    "reviewUntil": "Review ends in",
+    "left": {
+      "days": "{a, plural, one {# day} other {# days}} {b} h",
+      "hours": "{a} h {b} min",
+      "minutes": "{a} min {b} s",
+      "over": "a moment"
+    },
+    "state": {
+      "awaiting_payment": "Waiting for payment",
+      "in_progress": "{role, select, seller {Your turn to make the work} other {{store} is working on it}}",
+      "reviewing": "{role, select, buyer {Your turn to check the work} other {{buyer} is checking the work}}",
+      "disputed": "A problem is being settled",
+      "completed": "Trade completed",
+      "refunded": "Trade refunded",
+      "cancelled": "Order cancelled"
+    },
+    "money": {
+      "awaiting_payment": "Nothing paid yet",
+      "in_progress": "Payment held by Arcedia",
+      "reviewing": "Payment held by Arcedia",
+      "disputed": "Payment frozen",
+      "completed": "Creator paid",
+      "completed_moving": "Paying the creator",
+      "refunded": "Buyer refunded",
+      "refunded_moving": "Refunding the buyer",
+      "cancelled": "Nothing was charged",
+      "split": "{amount} back to the buyer, the rest to the creator"
+    },
+    "next": "What happens now",
+    "explain": {
+      "awaiting_payment": "The trade starts when the order is paid.",
+      "in_progress": "{role, select, seller {Tell the buyer when the work is ready. If you miss the deadline, the buyer gets the money back.} buyer {{store} tells you when the work is ready. If they miss the deadline, you get your money back automatically.} other {If the creator misses the deadline, the buyer is refunded automatically.}}",
+      "reviewing": "{role, select, buyer {Check the work. Approve it to pay {store}, or report a problem to freeze the payment. If you do nothing before the review ends, {store} is paid.} seller {You are paid when {buyer} approves, or when the review ends without a problem.} other {The creator is paid when the buyer approves, or when the review ends without a problem.}}",
+      "disputed": "Nobody is paid until the problem is settled. {role, select, buyer {{store} can refund you, or Arcedia decides.} seller {Answer in the case. You can refund the buyer, or Arcedia decides.} other {The creator can refund the buyer, or Arcedia decides.}}",
+      "completed": "{role, select, seller {The money for this trade is yours, minus the Arcedia fee. This is final.} other {The creator receives the money for this trade. This is final.}}",
+      "refunded": "{role, select, buyer {The full price goes back to the card you paid with. This is final.} other {The full price goes back to the buyer. This is final.}}",
+      "cancelled": "The order was cancelled before it was paid."
+    },
+    "partial": "The problem was settled halfway: {amount} goes back to the buyer and the creator receives the rest, minus the Arcedia fee. This is final.",
+    "noFiles": "Sending files through Arcedia is not built yet. For now, the two of you agree on the handover in the messages.",
+    "openCase": "Open the case",
+    "openOrder": "Order #{number}",
+    "openSales": "All my orders",
+    "brief": "What the buyer asked for",
+    "timeline": "Timeline",
+    "moves": {
+      "placed": "Order placed",
+      "cancel": "Order cancelled",
+      "fund_commission": "Payment held, work started",
+      "fund_asset": "Payment held, ready to check",
+      "deliver": "Work marked as ready",
+      "request_changes": "Changes requested",
+      "approve": "Work approved",
+      "review_ended": "Review ended without a problem",
+      "deadline_missed": "Deadline missed, buyer refunded",
+      "dispute": "Problem reported",
+      "decide_creator": "Problem settled, creator paid",
+      "decide_buyer": "Problem settled, buyer refunded"
+    },
+    "actors": {
+      "buyer": "Buyer",
+      "seller": "Creator",
+      "admin": "Arcedia",
+      "system": "Automatic"
+    },
+    "actions": {
+      "deliver": "Mark as ready",
+      "deliverMessage": "What did you make, and how can the buyer check it?",
+      "approve": "Approve the work",
+      "approveConfirm": "This pays the creator and cannot be undone.",
+      "approveNow": "Approve and pay",
+      "changes": "Ask for changes ({count} left)",
+      "changesMessage": "What should change?",
+      "changesSend": "Send request",
+      "back": "Go back"
     }
   }
 }

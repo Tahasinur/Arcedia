@@ -78,20 +78,20 @@ def test_assistant_orders_need_a_session_and_tracking_works(client, fake):
     assert "ingresa" in guest["reply"]
 
     fake.orders = [
-        {"number": 5003, "status": "shipped", "total": 240_000, "currency": "BDT", "items": []}
+        {"number": 5003, "status": "paid", "total": 240_000, "currency": "BDT", "items": []}
     ]
     mine = client.post(
         "/ai/assistant",
         json={"message": "mis pedidos", "locale": "es"},
         headers=bearer(make_token(sub="u-orders")),
     ).json()
-    assert "#5003: shipped, ৳2,400" in mine["reply"]
+    assert "#5003: paid, ৳2,400" in mine["reply"]
 
     tracked = client.post(
         "/ai/assistant", json={"message": "rastrea AR0000000001", "locale": "en"}
     ).json()
-    assert "in transit" in tracked["reply"]
-    assert "Estimated delivery: 2026-10-02" in tracked["reply"]
+    assert "ready for the buyer to check" in tracked["reply"]
+    assert "Deadline: 2026-10-02" in tracked["reply"]
 
 
 def test_assistant_is_rate_limited(client):

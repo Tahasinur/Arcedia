@@ -6,7 +6,7 @@ payment is held until the work has been delivered and approved, so neither side 
 other first.
 
 Status labels used below: **exists** (in the code today), **change** (existing code to modify),
-**new** (to be built).
+**new** (to be built). Section 3 describes the finished design; files arrive with Phase 3.
 
 ## 1. What can be sold
 
@@ -105,29 +105,31 @@ flowchart LR
 | Service | Responsibility | Work needed |
 |---|---|---|
 | `identity` | Accounts, roles, 2FA, stores, audit log | **change**: creator verification level |
-| `catalog` | Listings, search, stock | Phase 1: listing types, licenses, approved games, filters |
-| `orders` | Cart, checkout, order history | Phase 1: delivery email and brief. Phase 2: one trade per line |
-| `payments` | Card payments, held transfers, refunds, payouts | **change**: pay out on `trade.completed`, not on delivery; lock transfers |
-| `trades` | Trade state, files, timers, disputes | **new**, evolved from `fulfillment` (its disputes and deadline code are reused) |
-| `engagement` | Chat, notifications, reviews, reputation | **change**: trade chat and notifications, reports |
-| `gateway` | Single entry point, rate limits | **change**: routes for `/trades` |
-| `ai` | Shopping assistant, search | Phase 1: prompts and vocabulary |
+| `catalog` | Listings, search, stock | **exists**: listing types, licenses, approved games, filters |
+| `orders` | Cart, checkout, order history | **exists**: delivery email, brief, one trade per line |
+| `payments` | Card payments, held transfers, refunds, payouts | **exists**: pays only on `trade.completed`, with a lock |
+| `trades` | Trade state, files, timers, disputes | **exists** without files (Phase 3) |
+| `engagement` | Chat, notifications, reviews, reputation | **exists**: trade notifications. **new**: trade chat, reports |
+| `gateway` | Single entry point, rate limits | **exists** |
+| `ai` | Shopping assistant, search | **exists** |
 
-We evolve `fulfillment` into `trades` instead of adding an eighth backend service. Until then it
-simulates a digital delivery in four steps, with no postal address and no delivery cost.
+`trades` replaced the base code's `fulfillment` service, so there are still seven services besides the
+website and the assistant. Services talk through events that are saved in the same database
+transaction as the change they describe.
 
-## 5. What must change in the existing payment flow
+## 5. What Phase 2 changed in the payment flow
 
-The base code already records each seller's share as a `held` transfer. Three behaviours are
-unsafe for SafeTrade:
+The base code already recorded each seller's share as a `held` transfer. Three behaviours were
+unsafe for SafeTrade, and are fixed:
 
-1. **Payout happens on delivery.** `payments.saga.ts` releases the money as soon as a seller order
-   becomes `delivered`, without asking the buyer. Payout must wait for `trade.completed`.
-2. **Payout and refund can collide.** `release()` reads a held transfer, calls the payment
-   provider, then marks it released. A refund at the same moment could pay both sides. Add a
-   `releasing` status claimed by one conditional database update, and make refunds respect it.
-3. **One seller order can contain several listings.** Checkout groups lines by store, so two
-   commissions from one creator would share one held payment. Split them by line instead.
+| Before | Now |
+|---|---|
+| The seller was paid on delivery, without asking the buyer | Payout waits for `trade.completed` |
+| A payout and a refund at the same moment could both go through | One conditional database update claims the transfer as `releasing` or `refunding`; the other is refused |
+| Two listings from one store shared one held payment | One order line, one trade, one held payment |
+
+If the server stops between claiming and confirming, a recovery job finishes the same direction with
+the same idempotency key. If an event is lost, `trades` repeats its decision until `payments` confirms.
 
 ### Rules that must always hold
 
@@ -144,12 +146,12 @@ unsafe for SafeTrade:
 
 | Table | Main fields |
 |---|---|
-| `trades` | id, order_id, order_line_id (unique), listing_id, type, buyer_id, store_id, amount, currency, state, brief, revisions_left, deliver_by, review_until, version |
-| `trade_events` | trade_id, from_state, to_state, actor, reason, at. Append-only; this is the buyer's order tracking |
-| `deliveries` | trade_id, round, message, submitted_at |
-| `trade_files` | delivery_id, kind (preview or final), storage_key, name, size, sha256, unlocked_at |
-| `download_log` | file_id, user_id, ip, at |
-| `disputes`, `dispute_messages` | **exists**; add evidence images and a link to the trade |
+| `trades` | **exists**: id, reference, order_id, seller_order_id (unique, one per order line), product_id, type, buyer_id, store_id, amount, refund_amount, currency, state, brief, revisions_left, deliver_by, review_until, settled_at, version |
+| `trade_events` | **exists**: trade_id, from_state, to_state, actor, reason, note, at. A database trigger refuses changes; this is the buyer's order tracking |
+| `deliveries` | **new**: trade_id, round, message, submitted_at |
+| `trade_files` | **new**: delivery_id, kind (preview or final), storage_key, name, size, sha256, unlocked_at |
+| `download_log` | **new**: file_id, user_id, ip, at |
+| `disputes`, `dispute_messages` | **exists**, linked to the trade; evidence images are **new** |
 | `outbox` | **exists**; events are saved in the same transaction as the state change |
 
 State changes run in one transaction: lock the row, check the move is allowed, write the new
@@ -161,17 +163,18 @@ expired timers. Deadlines are stored in the database, so a restart does not lose
 | Endpoint | Who | Effect |
 |---|---|---|
 | `GET /trades`, `GET /trades/:id` | Buyer, creator, admin | List and timeline |
-| `POST /trades/:id/deliver` | Creator | Uploads preview and final files, starts the review |
+| `POST /trades/:id/deliver` | Creator | Starts the review with a message; uploads preview and final files from Phase 3 |
 | `POST /trades/:id/request-changes` | Buyer | Uses one revision |
-| `POST /trades/:id/approve` | Buyer | Unlocks the final files and pays the creator |
-| `GET /trades/:id/files/:fileId` | Buyer, creator, admin | Short-lived download link, checked against the state |
-| `POST /trades/:id/dispute` | Buyer, creator | Freezes the payment |
-| `POST /admin/trades/:id/resolve` | Admin | Decides a dispute |
+| `POST /trades/:id/approve` | Buyer | Pays the creator; unlocks the final files from Phase 3 |
+| `GET /trades/:id/files/:fileId` | Buyer, creator, admin | **new**: short-lived download link, checked against the state |
+| `POST /disputes` | Buyer (creator from Phase 4) | Freezes the payment |
+| `POST /admin/disputes/:id/resolve` | Admin | Decides a dispute |
 
 ### Events
 
 `trade.funded`, `trade.delivered`, `trade.changes_requested`, `trade.disputed`,
 `trade.completed` (payments pays the creator), `trade.refund_due` (payments refunds the buyer).
+`payments` answers with `payout.released` or `refund.succeeded`, and `trades` then sends `trade.settled`.
 
 ### Files
 
@@ -210,7 +213,7 @@ the number of revisions.
 | Browse, search, filter by category, price, rating | `catalog` (Phase 1) |
 | Cart with quantities and total | `orders`; quantity = number of licenses |
 | Checkout with shipping details and payment | Delivery email and brief, card payment |
-| Order tracking | Delivery steps today; trade timeline from Phase 2 |
+| Order tracking | Live trade timeline and a public status page |
 | Product and stock management | Seller center; stock = licenses or open slots |
 | Real-time messaging | `engagement` (exists), linked to trades later |
 | Performance under 2 s | Load test with recorded results |

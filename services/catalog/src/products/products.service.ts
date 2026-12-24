@@ -453,6 +453,8 @@ export class ProductsService implements OnModuleInit {
         storeId: product.storeId,
         storeName: product.storeName,
         category: product.category,
+        deliveryDays: product.details.deliveryDays,
+        revisions: product.details.revisions,
         unitPriceUsd: product.priceUsd,
         unitPriceBdt: product.priceBdt ?? null,
       };

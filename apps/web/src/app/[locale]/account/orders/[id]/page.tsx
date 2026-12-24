@@ -1,21 +1,20 @@
 import { getLocale, getTranslations } from 'next-intl/server';
-import { CancelOrderButton, DisputeForm, PayNowLink } from '@/components/commerce/OrderActions';
+import { CancelOrderButton, PayNowLink } from '@/components/commerce/OrderActions';
 import { StatusPill } from '@/components/commerce/StatusPill';
-import { Tracking } from '@/components/commerce/Tracking';
 import { Link } from '@/i18n/navigation';
 import { api } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
 import { requireUser } from '@/lib/guard';
-import type { OrderView, TrackingView } from '@/lib/types';
+import type { OrderView, TradeView } from '@/lib/types';
 
 export default async function OrderPage({ params }: PageProps<'/[locale]/account/orders/[id]'>) {
   const { id } = await params;
   await requireUser(`/account/orders/${id}`);
   const t = await getTranslations('orders');
   const locale = await getLocale();
-  const [order, tracking, payment] = await Promise.all([
+  const [order, trades, payment] = await Promise.all([
     api<OrderView>(`/orders/${id}`),
-    api<TrackingView[]>(`/shipments/orders/${id}`).catch(() => [] as TrackingView[]),
+    api<TradeView[]>(`/trades/orders/${id}`).catch(() => [] as TradeView[]),
     api<{ card: { brand: string; last4: string } | null }>(`/payments/orders/${id}`).catch(
       () => null,
     ),
@@ -42,7 +41,7 @@ export default async function OrderPage({ params }: PageProps<'/[locale]/account
       </div>
 
       {order.sellerOrders.map((so) => {
-        const shipment = tracking.find((s) => s.sellerOrderId === so.id);
+        const trade = trades.find((x) => x.sellerOrderId === so.id);
         return (
           <section key={so.id} className="card space-y-4 p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -67,21 +66,14 @@ export default async function OrderPage({ params }: PageProps<'/[locale]/account
                 </li>
               ))}
             </ul>
-            {shipment && (
-              <div className="rounded-2xl bg-stone-50 p-4">
-                <p className="mb-3 text-sm font-semibold">
-                  {t('tracking')}{' '}
-                  <Link
-                    href={`/track/${shipment.trackingNumber}`}
-                    className="text-accent-600 hover:underline"
-                  >
-                    {shipment.trackingNumber}
-                  </Link>
-                </p>
-                <Tracking tracking={shipment} />
-              </div>
+            {trade && trade.state !== 'awaiting_payment' && trade.state !== 'cancelled' && (
+              <Link
+                href={`/trades/${trade.id}`}
+                className={trade.state === 'reviewing' ? 'btn-accent' : 'btn-outline'}
+              >
+                {t(trade.state === 'reviewing' ? 'checkWork' : 'openTrade')}
+              </Link>
             )}
-            {['shipped', 'delivered'].includes(so.status) && <DisputeForm sellerOrderId={so.id} />}
           </section>
         );
       })}

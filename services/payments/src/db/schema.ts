@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm';
 import {
   bigserial,
+  check,
   index,
   integer,
   jsonb,
@@ -47,9 +49,19 @@ export const payments = pgTable(
   (t) => [uniqueIndex('payments_order_key').on(t.orderId), index('payments_ref').on(t.providerRef)],
 );
 
+export const TRANSFER_STATUSES = [
+  'held',
+  'releasing',
+  'refunding',
+  'released',
+  'reversed',
+] as const;
+export type TransferStatus = (typeof TRANSFER_STATUSES)[number];
+
 /**
- * Escrow: when the buyer pays, each seller's share (minus commission) is recorded as a pending
- * transfer. It is released only when that seller's shipment is delivered.
+ * The held money, one row per trade. It leaves `held` through one conditional update that sets
+ * `releasing` or `refunding`, so only one of the two can ever win. The payment provider is
+ * called after that, never before.
  */
 export const transfers = pgTable(
   'transfers',
@@ -64,12 +76,16 @@ export const transfers = pgTable(
     storeName: varchar('store_name', { length: 80 }).notNull(),
     gross: integer('gross').notNull(),
     commission: integer('commission').notNull(),
+    /** The creator's share. Always gross = amount + commission + refunded. */
     amount: integer('amount').notNull(),
+    refunded: integer('refunded').notNull().default(0),
     currency: varchar('currency', { length: 3 }).notNull(),
-    status: varchar('status', { length: 12 })
-      .$type<'held' | 'released' | 'reversed'>()
-      .notNull()
-      .default('held'),
+    status: varchar('status', { length: 12 }).$type<TransferStatus>().notNull().default('held'),
+    /** The trade was completed: after `refundDue` goes back to the buyer, pay the creator. */
+    payoutDue: boolean('payout_due').notNull().default(false),
+    refundDue: integer('refund_due').notNull().default(0),
+    /** When `releasing` or `refunding` was claimed, to find work a crash left unfinished. */
+    claimedAt: timestamp('claimed_at', { withTimezone: true }),
     providerRef: varchar('provider_ref', { length: 80 }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     releasedAt: timestamp('released_at', { withTimezone: true }),
@@ -77,6 +93,8 @@ export const transfers = pgTable(
   (t) => [
     uniqueIndex('transfers_seller_order_key').on(t.sellerOrderId),
     index('transfers_store').on(t.storeId, t.createdAt),
+    check('transfers_adds_up', sql`${t.gross} = ${t.amount} + ${t.commission} + ${t.refunded}`),
+    check('transfers_not_negative', sql`LEAST(${t.amount}, ${t.commission}, ${t.refunded}) >= 0`),
   ],
 );
 
@@ -89,7 +107,12 @@ export const refunds = pgTable('refunds', {
   amount: integer('amount').notNull(),
   reason: varchar('reason', { length: 60 }).notNull(),
   providerRef: varchar('provider_ref', { length: 80 }),
-  /** Dispute or cancellation that caused it (idempotency key). */
+  status: varchar('status', { length: 10 })
+    .$type<'pending' | 'succeeded'>()
+    .notNull()
+    .default('pending'),
+  claimedAt: timestamp('claimed_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Trade or cancellation that caused it. Also the provider's idempotency key. */
   sourceId: varchar('source_id', { length: 80 }).notNull().unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -152,4 +175,5 @@ export const outbox = pgTable('outbox', {
 
 export type Payment = typeof payments.$inferSelect;
 export type Transfer = typeof transfers.$inferSelect;
+export type Refund = typeof refunds.$inferSelect;
 export type PaymentMethod = typeof paymentMethods.$inferSelect;
