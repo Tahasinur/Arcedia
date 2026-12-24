@@ -119,3 +119,10 @@ Opus 5.6).
 
     Result: the site runs on the local computer with the demo accounts. Fixed the start script, which
     failed when PostgreSQL had been left in a broken state by an earlier run.
+
+19. > Deploy the pipeline setup to cloudflare pages, import the repo to pages and setup the build
+    > settings
+
+    Result: updated Next.js, added a build that packs the website for Cloudflare Pages and tested it in
+    Cloudflare's local simulator. The build settings are in deploy/README.md. The API needs its own
+    server.

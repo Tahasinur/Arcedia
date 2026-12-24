@@ -50,6 +50,31 @@ a button for each. Everyone who opens the site can use them, the admin account i
 demo must only hold demo data. `DEMO_LOGIN=false` on `arcedia-api` turns off the one-click sign-in
 only; the demo password keeps working.
 
+## Website on Cloudflare Pages
+
+Pages can host the website only. The API, the AI service and the databases need a normal server,
+for example the Render setup above, and the website needs the API's public address.
+
+*Workers & Pages → Create application → Pages → Import an existing Git repository*, then:
+
+| Setting | Value |
+|---|---|
+| Production branch | the branch to publish |
+| Framework preset | None |
+| Build command | `npm run build:pages` |
+| Build output directory | `apps/web/.open-next/pages` |
+| Root directory | empty (the repository root) |
+
+[`wrangler.jsonc`](../wrangler.jsonc) holds the runtime settings. Because that file exists, Pages reads
+plain variables from it, not from the dashboard. Add them under `"vars"` once the API is online:
+`GATEWAY_URL` and `PUBLIC_GATEWAY_URL` (the API's address) and `SITE_URL` (the Pages address). On the
+API, set `SITE_URL` and `CORS_ORIGINS` to the Pages address too. After that, every push to the branch
+builds and publishes the site.
+
+Cloudflare supports only static Next.js sites on Pages. Arcedia renders on the server, so
+`apps/web/scripts/pages.mjs` packs the OpenNext build for Pages itself. If a future version breaks
+this, Cloudflare Workers is the supported home for the same build.
+
 ## Local, all in containers
 
 `docker compose up --build` runs the same three images plus MongoDB (Atlas Local), Postgres,
