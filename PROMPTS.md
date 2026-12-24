@@ -108,3 +108,9 @@ Opus 5.6).
 
     Result: wrote the remaining steps for Phases 3 to 6 in PLAN.md, updated the team report and
     pushed the branch. No code changed.
+
+17. > Deploy the website and give me a test account and pass
+
+    Result: fixed the hosting file so Render asks only for the two database addresses, wrote the
+    steps in deploy/README.md and rehearsed a first start with empty databases. The demo accounts
+    already have a button each on the sign-in page.

@@ -10,6 +10,16 @@ def env(key: str, default: str = "") -> str:
     return os.environ.get(f"AI_{key}") or os.environ.get(key) or default
 
 
+def service_url(service: str, port: int) -> str:
+    """`<SERVICE>_URL` if set; with API_PUBLIC_URL (hosted without a private network) the
+    gateway's key-protected route; otherwise the local port."""
+    if url := env(f"{service.upper()}_URL"):
+        return url
+    if api := env("API_PUBLIC_URL"):
+        return f"{api.rstrip('/')}/api/_svc/{service}"
+    return f"http://localhost:{port}"
+
+
 REDIS_OFF = {"", "none", "off", "disabled", "false", "memory"}
 
 
@@ -51,12 +61,12 @@ def settings() -> Settings:
         redis_url=os.environ.get(
             "AI_REDIS_URL", os.environ.get("REDIS_URL", "redis://localhost:6379")
         ),
-        jwks_url=env("JWKS_URL", "http://localhost:4001/.well-known/jwks.json"),
+        jwks_url=env("JWKS_URL") or service_url("identity", 4001) + "/.well-known/jwks.json",
         internal_key=env("INTERNAL_API_KEY", "dev-internal-key"),
-        catalog_url=env("CATALOG_URL", "http://localhost:4002"),
-        orders_url=env("ORDERS_URL", "http://localhost:4003"),
-        trades_url=env("TRADES_URL", "http://localhost:4005"),
-        engagement_url=env("ENGAGEMENT_URL", "http://localhost:4006"),
+        catalog_url=service_url("catalog", 4002),
+        orders_url=service_url("orders", 4003),
+        trades_url=service_url("trades", 4005),
+        engagement_url=service_url("engagement", 4006),
         gemini_api_key=env("GEMINI_API_KEY"),
         gemini_model=env("GEMINI_MODEL", "gemini-3.5-flash-lite"),
         gemini_fallback_model=env("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash"),

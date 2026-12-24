@@ -1,6 +1,11 @@
 /** Server-to-server calls from the web app (BFF) to the API gateway. */
 export const GATEWAY_URL = (process.env.GATEWAY_URL ?? 'http://localhost:4000').replace(/\/$/, '');
-export const SITE_URL = (process.env.SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+/** Render sets RENDER_EXTERNAL_URL to this site's own public address. */
+export const SITE_URL = (
+  process.env.SITE_URL ??
+  process.env.RENDER_EXTERNAL_URL ??
+  'http://localhost:3000'
+).replace(/\/$/, '');
 
 export class ApiError extends Error {
   constructor(

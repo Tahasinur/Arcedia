@@ -1,90 +1,92 @@
-# Free demo on Render: three web services (the free plan has no private network, so the AI
-# container reaches internal endpoints through the gateway's key-protected /api/_svc route).
-# Data lives in free external services: MongoDB Atlas M0, Neon Postgres, Cloudinary. Redis is
-# optional: leave REDIS_URL empty or set it to `disabled` and the API keeps events, login
-# throttling and rate limits in its own process (the AI service then indexes on boot only).
-# Secrets are `sync: false`: fill them in the dashboard (or via the API).
+# Free demo on Render: three web services. The free plan has no private network, so they reach
+# each other through their public addresses, and the AI service reads internal endpoints through
+# the gateway's key-protected /api/_svc route.
+#
+# Render asks for two values when the Blueprint is created (see deploy/README.md):
+#   DATABASE_URL  Neon Postgres; a database per service is created on boot
+#   MONGODB_URI   MongoDB Atlas free cluster (asked once for the API and once for the AI service)
+# Everything else is generated or filled in from the other services. Region: Singapore, the
+# closest to Bangladesh; create both databases there too.
+#
+# Optional, added later in the dashboard: JWT_PRIVATE_KEY (keeps people signed in across
+# deploys), GEMINI_API_KEY on arcedia-ai, CLOUDINARY_URL, STRIPE_SECRET_KEY and
+# STRIPE_PUBLISHABLE_KEY (test mode), GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on arcedia-api.
 envVarGroups:
   - name: arcedia-shared
     envVars:
       - key: INTERNAL_API_KEY
         generateValue: true
-      - key: MONGODB_URI
-        sync: false
+      # No Redis: events, login throttling and rate limits stay inside the API process.
       - key: REDIS_URL
-        sync: false
+        value: disabled
 
 services:
   - type: web
     name: arcedia-api
     runtime: docker
     plan: free
-    region: oregon
-    dockerfilePath: deploy/api/Dockerfile
+    region: singapore
+    dockerfilePath: ./deploy/api/Dockerfile
     dockerContext: .
     healthCheckPath: /api/health/live
     envVars:
       - fromGroup: arcedia-shared
-      - key: DATABASE_URL # Neon: one server, a database per service is created on boot
+      - key: DATABASE_URL
         sync: false
-      - key: JWT_PRIVATE_KEY # RS256 PEM (base64) so sessions survive restarts
+      - key: MONGODB_URI
         sync: false
-      - key: ENCRYPTION_KEY # 32 bytes, encrypts TOTP secrets at rest
-        sync: false
-      - key: CLOUDINARY_URL
-        sync: false
-      - key: STRIPE_SECRET_KEY
-        sync: false
-      - key: STRIPE_PUBLISHABLE_KEY
-        sync: false
-      - key: GOOGLE_CLIENT_ID
-        sync: false
-      - key: GOOGLE_CLIENT_SECRET
-        sync: false
-      - key: AI_URL # public URL of arcedia-ai
-        sync: false
-      - key: SITE_URL # public URL of arcedia-web (emails, OAuth redirects)
-        sync: false
+      - key: ENCRYPTION_KEY # encrypts two-factor secrets at rest
+        generateValue: true
+      - key: AI_URL
+        fromService:
+          name: arcedia-ai
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: SITE_URL
+        fromService:
+          name: arcedia-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: CORS_ORIGINS
-        sync: false
+        fromService:
+          name: arcedia-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
 
   - type: web
     name: arcedia-ai
     runtime: docker
     plan: free
-    region: oregon
-    dockerfilePath: services/ai/Dockerfile
-    dockerContext: services/ai
+    region: singapore
+    dockerfilePath: ./services/ai/Dockerfile
+    dockerContext: ./services/ai
     healthCheckPath: /health
     envVars:
       - fromGroup: arcedia-shared
-      - key: GEMINI_API_KEY
+      - key: MONGODB_URI
         sync: false
-      # Everything the AI reads goes through the API container's gateway, e.g.
-      # https://arcedia-api.onrender.com/api/_svc/catalog
-      - key: CATALOG_URL
-        sync: false
-      - key: ORDERS_URL
-        sync: false
-      - key: TRADES_URL
-        sync: false
-      - key: ENGAGEMENT_URL
-        sync: false
-      - key: JWKS_URL
-        sync: false
+      - key: API_PUBLIC_URL # the other services are reached at <this>/api/_svc/<service>
+        fromService:
+          name: arcedia-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
 
   - type: web
     name: arcedia-web
     runtime: docker
     plan: free
-    region: oregon
-    dockerfilePath: apps/web/Dockerfile
+    region: singapore
+    dockerfilePath: ./apps/web/Dockerfile
     dockerContext: .
     healthCheckPath: /api/healthz
     envVars:
-      - key: GATEWAY_URL # https://arcedia-api.onrender.com
-        sync: false
-      - key: PUBLIC_GATEWAY_URL # same, used by the browser for Socket.IO
-        sync: false
-      - key: SITE_URL
-        sync: false
+      - key: GATEWAY_URL
+        fromService:
+          name: arcedia-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: PUBLIC_GATEWAY_URL # used by the browser for live updates
+        fromService:
+          name: arcedia-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
