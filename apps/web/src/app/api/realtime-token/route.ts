@@ -10,7 +10,7 @@ const PUBLIC_GATEWAY_URL = (process.env.PUBLIC_GATEWAY_URL ?? 'http://localhost:
 
 /**
  * WebSockets can't go through the BFF, so the browser connects to the gateway directly. This
- * hands it the short-lived access token (15 min) for the Socket.IO handshake only; the refresh
+ * hands it the short-lived access token (5 min) for the Socket.IO handshake only; the refresh
  * token never leaves the httpOnly cookie.
  */
 export async function GET(request: NextRequest) {

@@ -44,7 +44,10 @@ export class ServiceRegistry {
     try {
       response = await fetch(`${this.url(service)}${path}`, {
         signal: AbortSignal.timeout(timeoutMs),
-        headers,
+        headers: {
+          ...headers,
+          ...(service === 'ai' && { 'x-internal-key': this.config.internalKey }),
+        },
       });
     } catch (error) {
       breaker.failure();

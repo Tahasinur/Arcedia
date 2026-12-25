@@ -74,7 +74,7 @@ export class AuthController {
   @Public()
   @Get('providers')
   providers() {
-    return { google: this.google.enabled };
+    return { google: this.google.enabled, demo: this.auth.demoRoles() };
   }
 
   @Public()

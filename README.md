@@ -91,7 +91,7 @@ docker compose up --build
 npm test
 ```
 
-Some tests need Redis. They run automatically on GitHub for every pull request.
+Some tests need the databases and Redis (`npm run infra:up`). They run automatically on GitHub for every pull request.
 
 ## Project layout
 

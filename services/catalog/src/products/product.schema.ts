@@ -135,6 +135,10 @@ export class Product {
   @Prop({ type: String, enum: PRODUCT_STATUSES, default: 'draft', index: true })
   status: ProductStatus;
 
+  /** The whole store is suspended: nothing of it is shown or sold, whatever `status` says. */
+  @Prop({ default: false })
+  storeSuspended: boolean;
+
   @Prop({ default: 0 })
   ratingAvg: number;
 
@@ -147,6 +151,9 @@ export class Product {
   createdAt: Date;
   updatedAt: Date;
 }
+
+/** What shoppers can see and buy. */
+export const LIVE = { status: 'active' as const, storeSuspended: { $ne: true } };
 
 export type ProductDocument = HydratedDocument<Product>;
 export const ProductSchema = SchemaFactory.createForClass(Product);

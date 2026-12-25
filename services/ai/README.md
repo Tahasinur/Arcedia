@@ -50,7 +50,10 @@ MongoDB Atlas Vector Search, recommendations and a copywriter for sellers.
 | POST | `/ai/copywriter` | Listing draft for sellers |
 | GET | `/ai/status` | Provider, embedder and index size |
 | POST | `/ai/admin/reindex` | Full re-sync (admin) |
-| GET | `/health`, `/metrics`, `/openapi.json` | Operations |
+| GET | `/health`, `/metrics`, `/openapi.json` | Operations (only `/health` is open in production) |
+
+Every other request needs the `x-internal-key` header, which the gateway adds. Visitors cannot use the
+service's own address to get around the limits.
 
 ## Development
 
@@ -58,11 +61,12 @@ MongoDB Atlas Vector Search, recommendations and a copywriter for sellers.
 cd services/ai
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
 .venv/bin/uvicorn app.main:app --reload --port 8000
-.venv/bin/pytest -q          # 31 tests (MongoDB + Redis; neighbour services faked with httpx)
+.venv/bin/pytest -q          # 35 tests (MongoDB + Redis; neighbour services faked with httpx)
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 ```
 
 Settings come from the environment (`AI_<KEY>` overrides `<KEY>`): `GEMINI_API_KEY`,
 `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), `MONGODB_URI`, `REDIS_URL`, `JWKS_URL`,
 `CATALOG_URL`, `ORDERS_URL`, `TRADES_URL`, `ENGAGEMENT_URL`, `INTERNAL_API_KEY`,
-`CHAT_LIMIT` / `CHAT_WINDOW_SECONDS`.
+`CHAT_LIMIT` / `SEARCH_LIMIT` / `CHAT_WINDOW_SECONDS`. `ENVIRONMENT=production` (set in the image)
+refuses to start without a private `INTERNAL_API_KEY`.

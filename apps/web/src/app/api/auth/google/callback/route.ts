@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { postGateway } from '@/lib/bff';
 import { SITE_URL } from '@/lib/gateway';
 import { authCookies } from '@/lib/session';
+import { googleRedirectUri } from '@/lib/visitor';
 
 export async function GET(request: NextRequest) {
   const [expectedState, locale = 'en'] = (request.cookies.get('arc_oauth')?.value ?? '').split('.');
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest) {
 
   const upstream = await postGateway(request, '/auth/google', {
     code,
-    redirectUri: `${SITE_URL}/api/auth/google/callback`,
+    redirectUri: googleRedirectUri(request.headers),
   });
   if (!upstream.ok) return fail('google_failed');
   const body = await upstream.json();

@@ -56,4 +56,4 @@ export function resolveRoute(path: string) {
 }
 
 /** Service-to-service endpoints are never reachable from outside. */
-export const isInternalPath = (path: string) => /(^|\/)internal(\/|$)/.test(path);
+export const isInternalPath = (path: string) => /(^|\/)internal(\/|$)/i.test(path);

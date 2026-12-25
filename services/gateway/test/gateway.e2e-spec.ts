@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { Redis } from 'ioredis';
 import { redisEnabled } from '@arcedia/service-kit';
 import request from 'supertest';
+import { rateLimitClient } from '../src/security/client-ip.js';
 
 async function upstream(
   handler: (url: string, body: string, headers: Record<string, unknown>) => [number, unknown],
@@ -31,13 +32,24 @@ describe('Gateway (e2e)', () => {
     const catalog = await upstream((url, body, headers) =>
       url === '/health'
         ? [200, { status: 'up' }]
-        : [200, { url, body, auth: headers.authorization ?? null }],
+        : [
+            200,
+            {
+              url,
+              body,
+              auth: headers.authorization ?? null,
+              ip: headers['x-client-ip'],
+              key: headers['x-internal-key'] ?? null,
+              web: headers['x-web-key'] ?? null,
+            },
+          ],
     );
     const identity = await upstream((url) =>
       url === '/health' ? [200, { status: 'up' }] : [200, { url }],
     );
     servers = [catalog.server, identity.server];
     process.env.GATEWAY_CATALOG_URL = catalog.url;
+    process.env.GATEWAY_AI_URL = catalog.url;
     process.env.GATEWAY_IDENTITY_URL = identity.url;
     process.env.GATEWAY_ORDERS_URL = 'http://127.0.0.1:1';
     process.env.BREAKER_THRESHOLD = '2';
@@ -77,6 +89,7 @@ describe('Gateway (e2e)', () => {
   it('never exposes internal endpoints', async () => {
     await http().post('/api/internal/quote').expect(404);
     await http().post('/api/users/internal/lookup').expect(404);
+    await http().post('/api/users/INTERNAL/lookup').expect(404);
   });
 
   it('lets other containers reach a service directly only with the internal key', async () => {
@@ -101,12 +114,57 @@ describe('Gateway (e2e)', () => {
     expect(res.headers['retry-after']).toBeDefined();
   });
 
-  it('rate-limits sign-in attempts per client', async () => {
-    for (let i = 0; i < 3; i++) {
-      await http().post('/api/auth/login').set('x-client-ip', '9.9.9.9').send({}).expect(200);
-    }
-    await http().post('/api/auth/login').set('x-client-ip', '9.9.9.9').send({}).expect(429);
-    await http().post('/api/auth/login').set('x-client-ip', '8.8.8.8').send({}).expect(200);
+  it('rate-limits sign-in attempts per visitor of the website', async () => {
+    const from = (ip: string, path = '/api/auth/login') =>
+      http().post(path).set({ 'x-client-ip': ip, 'x-web-key': 'dev-web-key' }).send({});
+    for (let i = 0; i < 3; i++) await from('9.9.9.9').expect(200);
+    await from('9.9.9.9').expect(429);
+    await from('9.9.9.9', '/api/auth/LOGIN').expect(429);
+    await from('8.8.8.8').expect(200);
+  });
+
+  it('ignores a made-up client address, so the limit cannot be dodged', async () => {
+    const from = (ip: string, key = 'guess') =>
+      http().post('/api/auth/login').set({ 'x-client-ip': ip, 'x-web-key': key }).send({});
+    for (let i = 0; i < 3; i++) await from(`7.7.7.${i}`).expect(200);
+    await from('7.7.7.9').expect(429);
+    await http().post('/api/auth/login').set('x-client-ip', '7.7.7.10').send({}).expect(429);
+  });
+
+  it('tells services the real client and passes no keys on', async () => {
+    const sent = { 'x-client-ip': '1.2.3.4', 'x-internal-key': 'guess', 'x-web-key': 'guess' };
+    const { body } = await http().get('/api/products').set(sent).expect(200);
+    expect(body).toMatchObject({ key: null, web: null });
+    expect(body.ip).toMatch(/127\.0\.0\.1|::1/);
+    const ai = await http().get('/api/ai/search?q=x').set(sent).expect(200);
+    expect(ai.body.key).toBe('dev-internal-key');
+  });
+
+  it('counts a whole IPv6 network as one client', () => {
+    expect(rateLimitClient('2001:db8:1:2:3:4:5:6')).toBe('2001:db8:1:2::/64');
+    expect(rateLimitClient('2001:0DB8:1:2::9')).toBe('2001:db8:1:2::/64');
+    expect(rateLimitClient('2001:db8::1')).toBe('2001:db8:0:0::/64');
+    expect(rateLimitClient('::ffff:10.0.0.1')).toBe('10.0.0.1');
+    expect(rateLimitClient('10.0.0.1')).toBe('10.0.0.1');
+  });
+
+  it('sends security headers', async () => {
+    const { headers } = await http().get('/api/products').expect(200);
+    expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(headers['x-frame-options']).toBe('DENY');
+    expect(headers['content-security-policy']).toContain("default-src 'none'");
+    expect(headers['x-powered-by']).toBeUndefined();
+  });
+
+  it('keeps metrics and documentation private in production', async () => {
+    await http().get('/metrics').expect(200);
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('INTERNAL_API_KEY', 'private');
+    await http().get('/metrics').expect(404);
+    await http().get('/metrics').set('x-internal-key', 'private').expect(200);
+    const { config } = await import('../src/config.js');
+    expect(config()).toMatchObject({ docs: false, webKey: undefined });
+    vi.unstubAllEnvs();
   });
 
   it('aggregates health', async () => {

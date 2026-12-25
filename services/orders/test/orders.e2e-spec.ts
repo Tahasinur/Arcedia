@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import request from 'supertest';
-import { catalogStock, resetDatabase, STORE_A, token } from './setup-env.js';
+import { catalogStock, resetDatabase, STORE_A, STORE_B, token } from './setup-env.js';
 
 const BUYER = '0f3a5c1e-1111-4a1b-8c1d-000000000001';
 const OTHER = '0f3a5c1e-2222-4a1b-8c1d-000000000002';
@@ -100,6 +100,20 @@ describe('Orders service (e2e)', () => {
       // The guest cart is gone afterwards.
       const guest = await http().get('/cart').set('x-cart-id', guestId).expect(200);
       expect(guest.body.count).toBe(0);
+    });
+
+    it('does not let sellers buy their own listings', async () => {
+      const id = '0f3a5c1e-5555-4a1b-8c1d-000000000005';
+      const own = { Authorization: `Bearer ${await token(id, ['buyer', 'seller'], STORE_A)}` };
+      expect((await addItem('TILES', 1, own).expect(400)).body.message).toMatch(/own listing/);
+      // Put in the cart as a guest, or before the store was opened: refused when ordering.
+      await addItem('TILES', 1, { Authorization: `Bearer ${await token(id)}` }).expect(204);
+      const order = await http()
+        .post('/checkout')
+        .set(own)
+        .send({ currency: 'USD', delivery: DELIVERY })
+        .expect(400);
+      expect(order.body.message).toMatch(/own listing/);
     });
 
     it('updates and removes lines', async () => {
@@ -293,7 +307,34 @@ describe('Orders service (e2e)', () => {
         .set('Authorization', `Bearer ${sellerA}`)
         .expect(200);
       expect(list.body.every((s: { storeId: string }) => s.storeId === STORE_A)).toBe(true);
-      expect(list.body[0].order.delivery.email).toBe(DELIVERY.email);
+      expect(res.body).toMatchObject({ total: 5000, subtotal: 5000, delivery: {} });
+      for (const seen of [res.body, list.body]) {
+        const text = JSON.stringify(seen);
+        expect(text).not.toContain(DELIVERY.email);
+        expect(text).not.toContain('Music pack');
+      }
+    });
+
+    it('shows the brief only to creators who were commissioned', async () => {
+      const auth = { Authorization: `Bearer ${buyer}` };
+      await addItem('CUSTOM-HERO', 1, auth).expect(204);
+      await addItem('MUSIC', 1, auth).expect(204);
+      const brief = 'A lighthouse keeper with a lantern and a coat.';
+      const { body } = await http()
+        .post('/checkout')
+        .set(auth)
+        .send({ currency: 'USD', delivery: { ...DELIVERY, brief } })
+        .expect(201);
+      const seenBy = async (storeId: string) => {
+        const seller = await token(OTHER, ['buyer', 'seller'], storeId);
+        const res = await http()
+          .get(`/orders/${body.id}`)
+          .set('Authorization', `Bearer ${seller}`)
+          .expect(200);
+        return res.body.delivery;
+      };
+      expect(await seenBy(STORE_A)).toEqual({ brief });
+      expect(await seenBy(STORE_B)).toEqual({});
     });
 
     it('follows each trade, ignores late news, and completes when all are over', async () => {

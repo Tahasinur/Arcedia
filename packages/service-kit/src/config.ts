@@ -17,6 +17,22 @@ export function optionalServiceEnv(service: string, key: string): string | undef
 
 export const isProduction = () => process.env.NODE_ENV === 'production';
 
+/**
+ * A secret with a well-known value for development. In production that value, or none at all,
+ * stops the service from starting: anyone can read the fallback in the source code.
+ */
+export function secretEnv(service: string, key: string, developmentValue: string): string {
+  const value = optionalServiceEnv(service, key);
+  if (!isProduction()) return value || developmentValue;
+  if (!value || value === developmentValue)
+    throw new Error(`Set ${key} to a private random value before running ${service} in production`);
+  return value;
+}
+
+/** An on/off setting that is on in development and must be turned on explicitly in production. */
+export const developmentFlag = (service: string, key: string) =>
+  serviceEnv(service, key, isProduction() ? 'false' : 'true') === 'true';
+
 const REDIS_OFF = new Set(['', 'none', 'off', 'disabled', 'false', 'memory']);
 
 /**

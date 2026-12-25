@@ -108,3 +108,72 @@ Opus 5.6).
 
     Result: wrote the remaining steps for Phases 3 to 6 in PLAN.md, updated the team report and
     pushed the branch. No code changed.
+
+17. > Deploy the website and give me a test account and pass
+
+    Result: fixed the hosting file so Render asks only for the two database addresses, wrote the
+    steps in deploy/README.md and rehearsed a first start with empty databases. The demo accounts
+    already have a button each on the sign-in page.
+
+18. > As for deploy I meant local deploy
+
+    Result: the site runs on the local computer with the demo accounts. Fixed the start script, which
+    failed when PostgreSQL had been left in a broken state by an earlier run.
+
+19. > Deploy the pipeline setup to cloudflare pages, import the repo to pages and setup the build
+    > settings
+
+    Result: updated Next.js, added a build that packs the website for Cloudflare Pages and tested it in
+    Cloudflare's local simulator. The build settings are in deploy/README.md. The API needs its own
+    server.
+
+20. > Update packages
+    > Fix the known security problems and retest, before the API goes online
+
+    Result: updated the packages with known security problems. None are left in what the running app
+    uses; eight moderate warnings remain in build tools. All 200 tests, the trade walk-through and the
+    Cloudflare build pass.
+
+21. > Security audit of arcedia: I found 1 critical, 5 high and 7 medium problems, plus some smaller ones.
+    > Fix the public admin login before you put real users or data on the site. (full audit report pasted)
+
+    Result: checked each finding against the code; all were real, and all critical, high and medium
+    ones are fixed, with new tests for the fixes. The admin is closed to visitors, the sign-in limits can no
+    longer be dodged, sellers no longer see a buyer's email, and a suspended store stops selling. The
+    limits that remain are listed in docs/ARCHITECTURE.md.
+
+22. > Push it
+
+    Result: pushed the security fixes and the package updates, and checked the republished website.
+
+23. > How to deploy the marketplace?
+    > do it for me
+
+    Result: put the whole marketplace online on Render, with Neon for PostgreSQL and MongoDB Atlas. The
+    database passwords were entered by hand and are not in the repository or in this log. Checked sign-in,
+    listings, search, the assistant and a full SafeTrade purchase on the live site. Also stopped the
+    services inside the API from opening ports that the host could mistake for the public one.
+
+24. > Push it
+    > Connect Cloudflare
+
+    Result: pushed the port fix and repeated the live checks. Pointed the Cloudflare Pages copy of the
+    website at the API on Render and let the API accept it. Checked the Cloudflare build on this
+    computer against the live API: listings, search, sign-in, orders and the seller pages.
+
+25. > Key saved, push it
+    > Relay to Render
+
+    Result: the Cloudflare site reached the API, but most page loads failed because building a page
+    takes more processing than the free Cloudflare plan allows. Replaced that build with a small relay:
+    the Cloudflare address now passes visits on to the website on Render. Tested it for faked visitor
+    addresses, requests from other sites, redirects and repeated page loads.
+
+26. > Connect GCP for the google sign in to work
+    > Yes, set it up
+
+    Result: created the Google Cloud project and its consent screen, open to any Google account. Google
+    asks for a privacy page before it allows that, so the site now has one in both languages. Also fixed
+    the sign-in for people who start on the Cloudflare address: Google sent them back to the Render
+    address, where the check that protects the sign-in failed. Tested the round trip on both addresses
+    with a stand-in for Google.

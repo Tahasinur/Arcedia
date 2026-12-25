@@ -1,7 +1,12 @@
 import { Suspense } from 'react';
-import { AuthForm } from '@/components/AuthForm';
+import { AuthForm, type DemoRole } from '@/components/AuthForm';
+import { api } from '@/lib/api';
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  // Without an answer from the API there is nothing to sign in to, so no demo buttons either.
+  const { demo } = await api<{ demo: DemoRole[] }>('/auth/providers', { auth: false }).catch(
+    () => ({ demo: [] }),
+  );
   return (
     <div className="mx-auto max-w-md px-4 py-12">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -14,7 +19,7 @@ export default function LoginPage() {
       />
       <div className="card p-8">
         <Suspense>
-          <AuthForm mode="login" />
+          <AuthForm mode="login" demo={demo} />
         </Suspense>
       </div>
     </div>

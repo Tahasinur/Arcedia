@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Inject, Injectable } from '@nes
 import type pg from 'pg';
 import { MIN_BRIEF_LENGTH, splitTax, type Currency, type Delivery } from '@arcedia/contracts';
 import { EventBus, type AuthUser } from '@arcedia/service-kit';
-import { CartService } from '../cart/cart.service.js';
+import { CartService, OWN_LISTING } from '../cart/cart.service.js';
 import { CatalogClient } from '../clients/catalog.client.js';
 import { CONFIG, type OrdersConfig } from '../config.js';
 import { POOL } from '../db/database.module.js';
@@ -54,6 +54,8 @@ export class CheckoutService {
         unavailable: quote.unavailable,
       });
     }
+    if (user.storeId && quote.stores.some((s) => s.storeId === user.storeId))
+      throw new BadRequestException(OWN_LISTING);
     if (quote.needsBrief && (delivery.brief?.length ?? 0) < MIN_BRIEF_LENGTH) {
       throw new BadRequestException(
         `Describe what you want made in at least ${MIN_BRIEF_LENGTH} characters`,

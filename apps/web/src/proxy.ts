@@ -1,24 +1,33 @@
 import createMiddleware from 'next-intl/middleware';
 import { NextResponse, type NextRequest } from 'next/server';
+import { contentSecurityPolicy } from './lib/csp';
 import { refreshTokens } from './lib/gateway';
 import { ACCESS_COOKIE, authCookies, isExpired, REFRESH_COOKIE } from './lib/session';
+import { isCrossSite, visitorHeaders } from './lib/visitor';
 import { routing } from './i18n/routing';
 
 const intl = createMiddleware(routing);
+const csp = contentSecurityPolicy(
+  process.env.PUBLIC_GATEWAY_URL ?? 'http://localhost:4000',
+  process.env.NODE_ENV === 'development',
+);
 
 /**
+ * 0. API routes: refuses changes sent by another site's page.
  * 1. Keeps the session alive: an expired access token is renewed with the refresh token
  *    before rendering (a redirect to the same URL carries the new cookies to the page).
- * 2. Locale detection and prefixing (`/es/...`, `/en/...`).
+ * 2. Locale detection and prefixing (`/es/...`, `/en/...`), and the content security policy.
  */
 export default async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith('/api/')) {
+    if (isCrossSite(request))
+      return NextResponse.json({ message: 'Cross-site request refused' }, { status: 403 });
+    return NextResponse.next();
+  }
   const access = request.cookies.get(ACCESS_COOKIE)?.value;
   const refresh = request.cookies.get(REFRESH_COOKIE)?.value;
   if (request.method === 'GET' && refresh && isExpired(access)) {
-    const tokens = await refreshTokens(refresh, {
-      'x-client-ip': request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? '',
-      'x-client-user-agent': request.headers.get('user-agent') ?? '',
-    });
+    const tokens = await refreshTokens(refresh, visitorHeaders(request.headers));
     const response = NextResponse.redirect(request.nextUrl);
     if (tokens) {
       for (const c of authCookies(tokens)) response.cookies.set(c.name, c.value, c.options);
@@ -28,9 +37,11 @@ export default async function proxy(request: NextRequest) {
     }
     return response;
   }
-  return intl(request);
+  const response = intl(request);
+  response.headers.set('Content-Security-Policy', csp);
+  return response;
 }
 
 export const config = {
-  matcher: ['/((?!api|_next|_vercel|.*\\..*).*)'],
+  matcher: ['/api/:path*', '/((?!api|_next|_vercel|.*\\..*).*)'],
 };

@@ -9,12 +9,13 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Model, PipelineStage } from 'mongoose';
 import { EventBus, type AuthUser } from '@arcedia/service-kit';
 import { ServiceClients } from '../clients/clients.js';
-import { Review } from '../schemas.js';
+import { Review, StoreOwner } from '../schemas.js';
 
 @Injectable()
 export class ReviewsService {
   constructor(
     @InjectModel(Review.name) private readonly reviews: Model<Review>,
+    @InjectModel(StoreOwner.name) private readonly owners: Model<StoreOwner>,
     private readonly clients: ServiceClients,
     private readonly bus: EventBus,
   ) {}
@@ -101,6 +102,10 @@ export class ReviewsService {
   ) {
     const [product] = await this.clients.products([input.productId]);
     if (!product) throw new NotFoundException('Product not found');
+    const isOwner =
+      user.storeId === product.store.id ||
+      (await this.owners.exists({ _id: product.store.id, ownerId: user.sub }));
+    if (isOwner) throw new ForbiddenException('You cannot review your own listing');
     if (!(await this.clients.hasPurchased(user.sub, input.productId))) {
       throw new ForbiddenException('Only buyers who received this product can review it');
     }

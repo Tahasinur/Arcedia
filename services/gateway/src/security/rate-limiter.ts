@@ -3,9 +3,10 @@ import type { NextFunction, Request, Response } from 'express';
 import { Redis } from 'ioredis';
 import { redisEnabled } from '@arcedia/service-kit';
 import { CONFIG, type GatewayConfig } from '../config.js';
+import { rateLimitClient } from './client-ip.js';
 
 const WINDOW_SECONDS = 60;
-const AUTH_PATHS = /^\/api\/auth\/(login|register|login\/2fa|google|demo)/;
+const AUTH_PATHS = /^\/api\/auth\/(login|register|login\/2fa|google|demo)/i;
 
 /**
  * Fixed-window limits per client IP stored in Redis, so every gateway replica shares them.
@@ -54,9 +55,7 @@ export class RateLimiter implements OnModuleDestroy {
   middleware() {
     return async (req: Request, res: Response, next: NextFunction) => {
       if (!req.path.startsWith('/api/') || req.path.startsWith('/api/webhooks/')) return next();
-      // The web app calls from its server and forwards the browser IP.
-      const forwarded = req.headers['x-client-ip'];
-      const ip = (typeof forwarded === 'string' && forwarded) || req.ip || 'unknown';
+      const ip = rateLimitClient(String(req.headers['x-client-ip'])); // set by clientIdentity
       const { name, limit } = this.bucket(req);
       const window = Math.floor(Date.now() / 1000 / WINDOW_SECONDS);
       const key = `ratelimit:${name}:${ip}:${window}`;

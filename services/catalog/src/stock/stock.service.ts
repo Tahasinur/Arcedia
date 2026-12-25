@@ -4,7 +4,7 @@ import type { Connection, Model } from 'mongoose';
 import type { EventEnvelope } from '@arcedia/contracts';
 import { EventBus } from '@arcedia/service-kit';
 import { CONFIG, type CatalogConfig } from '../config.js';
-import { Product } from '../products/product.schema.js';
+import { LIVE, Product } from '../products/product.schema.js';
 import { Reservation } from './reservation.schema.js';
 
 class OutOfStockError extends Error {
@@ -61,7 +61,7 @@ export class StockService implements OnModuleInit, OnModuleDestroy {
           const result = await this.products.updateOne(
             {
               _id: line.productId,
-              status: 'active',
+              ...LIVE,
               variants: { $elemMatch: { sku: line.sku, stock: { $gte: line.quantity } } },
             },
             { $inc: { 'variants.$.stock': -line.quantity, totalStock: -line.quantity } },

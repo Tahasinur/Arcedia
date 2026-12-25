@@ -2,6 +2,9 @@
 
 import json
 
+import pytest
+
+from app.config import internal_key
 from app.main import state
 from tests.conftest import STORE, bearer, make_token
 
@@ -101,6 +104,43 @@ def test_assistant_is_rate_limited(client):
         for _ in range(6)
     ]
     assert codes == [200] * 5 + [429]
+
+
+def test_search_is_rate_limited_per_visitor(client):
+    def search(ip):
+        headers = {"x-client-ip": ip}
+        return client.get("/ai/search", params={"q": "music"}, headers=headers).status_code
+
+    codes = [search("203.0.113.10") for _ in range(21)]
+    assert codes == [200] * 20 + [429]
+    assert search("203.0.113.11") == 200
+
+
+def test_only_the_gateway_can_use_the_service(client):
+    for key in ("", "wrong"):
+        headers = {"x-internal-key": key}
+        assert client.get("/ai/search", params={"q": "music"}, headers=headers).status_code == 404
+        body = {"message": "hola"}
+        assert client.post("/ai/assistant", json=body, headers=headers).status_code == 404
+        assert client.get("/health", headers=headers).status_code == 200
+
+
+def test_production_needs_its_own_key(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.delenv("INTERNAL_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="INTERNAL_API_KEY"):
+        internal_key()
+    monkeypatch.setenv("INTERNAL_API_KEY", "private")
+    assert internal_key() == "private"
+
+
+def test_assistant_input_cannot_reach_other_internal_addresses(client, fake):
+    before = len(fake.calls)
+    for bad in ("../internal/orders/1", "AR1/../../x", "AR0000000001?x=1"):
+        assert client.portal.call(state.services.track, bad) is None
+        assert client.portal.call(state.services.product, bad) is None
+    assert len(fake.calls) == before
+    assert client.portal.call(state.services.track, " ar0000000001 ")["state"] == "reviewing"
 
 
 def test_copywriter_is_for_sellers_only(client):

@@ -80,8 +80,12 @@ export default async function OrderPage({ params }: PageProps<'/[locale]/account
 
       <section className="card grid gap-6 p-6 sm:grid-cols-2">
         <div className="text-sm">
-          <p className="font-semibold">{t('deliveredTo')}</p>
-          <p className="text-stone-600">{order.delivery.email}</p>
+          {order.delivery.email && (
+            <>
+              <p className="font-semibold">{t('deliveredTo')}</p>
+              <p className="text-stone-600">{order.delivery.email}</p>
+            </>
+          )}
           {order.delivery.brief && (
             <>
               <p className="mt-3 font-semibold">{t('brief')}</p>

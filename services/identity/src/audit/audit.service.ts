@@ -14,6 +14,7 @@ export type AuditAction =
   | 'login_failed'
   | 'login_locked'
   | 'login_google'
+  | 'google_linked'
   | 'login_demo'
   | 'logout'
   | 'refresh_reuse_detected'

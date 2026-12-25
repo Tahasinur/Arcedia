@@ -18,6 +18,7 @@ os.environ.update(
         "AI_INDEX_ON_BOOT": "false",
         "AI_GEMINI_API_KEY": "",
         "AI_CHAT_LIMIT": "5",
+        "AI_SEARCH_LIMIT": "20",
     }
 )
 
@@ -221,7 +222,7 @@ def client(fake):
     Redis.from_url(cfg.redis_url).flushdb()
     clients.transport_override = httpx.MockTransport(fake.handler)
     auth._jwks = FakeJwks()
-    with TestClient(app) as c:
+    with TestClient(app, headers={"x-internal-key": "dev-internal-key"}) as c:
         c.portal.call(state.indexer.sync_all)
         yield c
 

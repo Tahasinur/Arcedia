@@ -170,7 +170,8 @@ export interface OrderView {
   subtotal: number;
   total: number;
   cancelReason: string | null;
-  delivery: Delivery;
+  /** Sellers do not get the buyer's email. */
+  delivery: Partial<Delivery>;
   createdAt: string;
   paymentDeadline: string;
   sellerOrders: SellerOrderView[];

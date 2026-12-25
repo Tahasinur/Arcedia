@@ -81,12 +81,15 @@ export function ProductForm({
 
   const upload = async (file: File) => {
     setError('');
+    if (file.size > 10 * 1024 * 1024) return setError(t('fields.imageSize'));
     try {
       const sig = await call<{
         url: string;
         apiKey: string;
         timestamp: number;
         folder: string;
+        allowed_formats: string;
+        transformation: string;
         signature: string;
       }>('/api/bff/seller/uploads/signature', { method: 'POST' });
       const form = new FormData();
@@ -94,6 +97,8 @@ export function ProductForm({
       form.append('api_key', sig.apiKey);
       form.append('timestamp', String(sig.timestamp));
       form.append('folder', sig.folder);
+      form.append('allowed_formats', sig.allowed_formats);
+      form.append('transformation', sig.transformation);
       form.append('signature', sig.signature);
       const res = await fetch(sig.url, { method: 'POST', body: form });
       const body = await res.json();

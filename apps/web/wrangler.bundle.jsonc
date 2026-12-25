@@ -1,0 +1,6 @@
+{
+  // Only used by scripts/pages.mjs to bundle the server code. Pages itself reads /wrangler.jsonc.
+  "name": "arcedia-bundle",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"]
+}

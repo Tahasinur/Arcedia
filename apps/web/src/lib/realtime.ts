@@ -13,7 +13,7 @@ async function connect(): Promise<Socket | null> {
   const s = io(url, {
     path,
     transports: ['websocket'],
-    // Access tokens live 15 minutes: fetch a fresh one on every (re)connection.
+    // Access tokens are short-lived: fetch a fresh one on every (re)connection.
     auth: (cb) => {
       fetch('/api/realtime-token', { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : { token }))

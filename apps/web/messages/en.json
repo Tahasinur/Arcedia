@@ -166,7 +166,7 @@
     "demoBuyer": "Buyer",
     "demoSeller": "Seller",
     "demoAdmin": "Admin",
-    "demoPassword": "Every demo account uses the password {password}",
+    "demoPassword": "These demo accounts use the password {password}",
     "mfaTitle": "Two-step verification",
     "mfaText": "Enter the 6-digit code from your authenticator app, or a recovery code.",
     "mfaCode": "Code",
@@ -209,6 +209,7 @@
       "login_failed": "Failed attempt",
       "login_locked": "Account temporarily locked",
       "login_google": "Signed in with Google",
+      "google_linked": "Google sign-in linked; the old password was removed",
       "login_demo": "Demo sign-in",
       "logout": "Signed out",
       "refresh_reuse_detected": "Possible session theft: session revoked",
@@ -300,6 +301,7 @@
       "imageAddress": "Or paste an image address",
       "addImage": "Add",
       "removeImage": "Remove picture",
+      "imageSize": "The image is larger than 10 MB.",
       "needImage": "Add at least one picture, or pick a plain cover.",
       "plainCovers": "No picture yet? Pick a plain cover and change it later.",
       "useCover": "Use plain cover {n}"
@@ -344,7 +346,7 @@
     },
     "deliver": "Open and deliver",
     "toDeliver": "To deliver",
-    "deliverTo": "Contact: {email}. Ordered {date}",
+    "orderedOn": "Ordered {date}",
     "brief": "What the buyer wants",
     "openTrade": "Open trade",
     "dueBy": "Due by {date}",
@@ -378,9 +380,38 @@
     "gmv": "Gross sales (GMV)",
     "commission": "Fees"
   },
+  "privacy": {
+    "title": "Privacy",
+    "intro": "Arcedia is a student project for the course GED 1005. This page says what it keeps about you, and why. It shows no ads and sells no data. Payments are simulated, so never enter a real card.",
+    "stored": {
+      "title": "What Arcedia keeps",
+      "text": "Your name, email address and picture, your language and currency, and your password in a form nobody can read back. Also what you do here: orders, commission briefs, messages, reviews, wishlist and listings. To protect your account, it records sign-ins with the internet address and browser used. Chats with the shopping assistant are not saved."
+    },
+    "google": {
+      "title": "If you sign in with Google",
+      "text": "Google tells Arcedia your name, email address, picture and a number that identifies your Google account. Arcedia uses them only to create your account and sign you in. It never sees your Google password, and it cannot read your mail, files or contacts."
+    },
+    "seen": {
+      "title": "What others can see",
+      "text": "Your name and picture appear next to your reviews. Sellers see your name, your order and the brief you write, but not your email address. The site's administrators can see accounts, orders and disputes in order to help."
+    },
+    "cookies": {
+      "title": "Cookies",
+      "text": "Only the ones the site needs: they keep you signed in, remember your cart and your currency, and protect the Google sign-in. None follow you to other sites."
+    },
+    "where": {
+      "title": "Where it is stored",
+      "text": "With the companies that host the project: Render, Neon, MongoDB Atlas and Cloudflare. They process the data to run the site."
+    },
+    "remove": {
+      "title": "Removing your data",
+      "text": "Write to the contact address that Google shows when you select the name or address of Arcedia on its sign-in page, from the address of your account, and it will be deleted. You can also take away Arcedia's access in the settings of your Google account at any time."
+    }
+  },
   "footer": {
     "tagline": "Game assets, mods and commissions from the people who make them.",
     "source": "Source code",
+    "privacy": "Privacy",
     "docs": "API",
     "by": "A GED 1005 student project",
     "demoNote": "Demo on free hosting: the first load can take up to a minute."
@@ -419,7 +450,7 @@
     "email": "Delivery email",
     "emailHelp": "Your files and updates are linked to this address.",
     "brief": "What should the creator make?",
-    "briefHelp": "Say what it is, the style, the size and what it is for. The creator reads this before starting.",
+    "briefHelp": "Say what it is, the style, the size and what it is for. Every creator of a commission in this order reads it before starting.",
     "briefPlaceholder": "A lighthouse keeper with a lantern and a yellow coat, 64 px tall, facing four directions."
   },
   "pay": {

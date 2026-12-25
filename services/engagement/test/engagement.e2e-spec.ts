@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import type { Connection } from 'mongoose';
 import { io, type Socket } from 'socket.io-client';
 import request from 'supertest';
-import { BUYER, catalogPriceUsd, OWNER, PRODUCT, STORE, token } from './setup-env.js';
+import { BUYER, catalogPriceUsd, OWNER, PRODUCT, purchasers, STORE, token } from './setup-env.js';
 
 describe('Engagement service (e2e)', () => {
   let app: INestApplication;
@@ -65,6 +65,19 @@ describe('Engagement service (e2e)', () => {
         .set(as(buyer))
         .send({ productId: PRODUCT, rating: 1, comment: 'Otra reseña más' })
         .expect(409);
+    });
+
+    it('does not let owners review their own listing, whatever their session says', async () => {
+      purchasers.add(OWNER);
+      for (const session of [seller, await token(OWNER)]) {
+        const res = await http()
+          .post('/reviews')
+          .set(as(session))
+          .send({ productId: PRODUCT, rating: 5, comment: 'Best listing ever' })
+          .expect(403);
+        expect(res.body.message).toMatch(/own listing/);
+      }
+      purchasers.delete(OWNER);
     });
 
     it('summarises ratings per product and per store', async () => {

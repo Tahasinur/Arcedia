@@ -8,15 +8,20 @@ applies its usual authorization.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import httpx
 
 from .config import Settings
 
 log = logging.getLogger("ai.clients")
+
+# What the assistant is asked for ends up in an internal address, so only real ones pass.
+SLUG = re.compile(r"[a-z0-9-]{1,120}")
+TRADE = re.compile(r"AR\d{8,12}")
 
 # Tests swap the network for an httpx.MockTransport that fakes the other services.
 transport_override: httpx.AsyncBaseTransport | None = None
@@ -52,7 +57,7 @@ class Services:
     # ----- catalog -----
 
     async def export_products(self, ids: list[str] | None = None) -> list[dict]:
-        query = f"?ids={','.join(ids)}" if ids else ""
+        query = f"?ids={quote(','.join(ids))}" if ids else ""
         rows = await self._get(f"{self.cfg.catalog_url}/internal/products/export{query}")
         return rows or []
 
@@ -73,6 +78,8 @@ class Services:
         return [by_id[i] for i in ids if i in by_id]
 
     async def product(self, slug: str, currency: str = "USD") -> dict | None:
+        if not SLUG.fullmatch(slug):
+            return None
         return await self._get(f"{self.cfg.catalog_url}/products/{slug}?currency={currency}")
 
     async def usd_to_bdt(self) -> float:
@@ -119,4 +126,7 @@ class Services:
         return await self._get(f"{self.cfg.engagement_url}/wishlist/ids", token=token) or []
 
     async def track(self, reference: str) -> dict | None:
-        return await self._get(f"{self.cfg.trades_url}/trades/track/{reference.strip().upper()}")
+        number = reference.strip().upper()
+        if not TRADE.fullmatch(number):
+            return None
+        return await self._get(f"{self.cfg.trades_url}/trades/track/{number}")

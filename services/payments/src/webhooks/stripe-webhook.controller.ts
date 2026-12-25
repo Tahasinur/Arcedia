@@ -9,6 +9,7 @@ import {
   type RawBodyRequest,
 } from '@nestjs/common';
 import { ApiExcludeEndpoint } from '@nestjs/swagger';
+import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
 import type Stripe from 'stripe';
 import { Public } from '@arcedia/service-kit';
@@ -19,7 +20,7 @@ import { PaymentsService } from '../payments/payments.service.js';
 import { PaymentProvider } from '../providers/payment-provider.js';
 import { StripeProvider } from '../providers/stripe.provider.js';
 
-/** Stripe → us. The signature is verified on the raw body; events are handled once. */
+/** Stripe → us. The signature is verified on the raw body. */
 @Controller('webhooks/stripe')
 export class StripeWebhookController {
   constructor(
@@ -52,12 +53,11 @@ export class StripeWebhookController {
       }
     }
     if (!event) throw new BadRequestException('Invalid signature');
-    const inserted = await this.db
-      .insert(webhookEvents)
-      .values({ id: event.id, type: event.type })
-      .onConflictDoNothing()
-      .returning();
-    if (inserted.length === 0) return { received: true, duplicate: true };
+    const [seen] = await this.db
+      .select({ id: webhookEvents.id })
+      .from(webhookEvents)
+      .where(eq(webhookEvents.id, event.id));
+    if (seen) return { received: true, duplicate: true };
 
     if (event.type === 'payment_intent.succeeded') {
       const intent = event.data.object;
@@ -72,6 +72,12 @@ export class StripeWebhookController {
       const account = event.data.object;
       await this.payments.accountUpdated(account.id, account.payouts_enabled ?? false);
     }
+    // Recorded last: if anything above fails, Stripe sends the event again and it still counts.
+    // Handling one twice changes nothing.
+    await this.db
+      .insert(webhookEvents)
+      .values({ id: event.id, type: event.type })
+      .onConflictDoNothing();
     return { received: true };
   }
 

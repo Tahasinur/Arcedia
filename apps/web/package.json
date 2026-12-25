@@ -5,11 +5,13 @@
   "scripts": {
     "dev": "next dev --port 3000",
     "build": "next build",
+    "build:pages": "opennextjs-cloudflare build --config wrangler.bundle.jsonc && node scripts/pages.mjs",
     "start": "next start --port ${PORT:-3000}",
     "lint": "oxlint src",
     "test": "vitest run"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.21.2",
     "@tailwindcss/postcss": "^4.3.3",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
@@ -20,7 +22,8 @@
     "jsdom": "^29.1.1",
     "oxlint": "^1.85.0",
     "tailwindcss": "^4.3.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.11",
+    "wrangler": "^4.177.0"
   },
   "dependencies": {
     "@arcedia/contracts": "^0.1.0",
@@ -29,7 +32,7 @@
     "clsx": "^2.1.1",
     "jose": "^6.2.12",
     "lucide-react": "^1.48.0",
-    "next": "^16.3.6",
+    "next": "^16.5.3",
     "next-intl": "^4.14.7",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

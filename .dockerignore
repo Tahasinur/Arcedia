@@ -1,6 +1,9 @@
 **/node_modules
 **/dist
 **/.next
+**/.open-next
+**/.wrangler
+**/.dev.vars
 **/.venv
 **/__pycache__
 **/.pytest_cache

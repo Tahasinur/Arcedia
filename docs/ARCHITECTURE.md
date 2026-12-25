@@ -230,3 +230,16 @@ the number of revisions.
   needed.
 - **Real money.** Holding other people's money can require a license. The project stays on simulated
   or test payments. Legal advice comes before any real launch.
+
+## 10. Known security limits
+
+- **Email addresses are not verified** at sign-up, so someone can register with another person's
+  address. Signing in with Google takes such an account back.
+- **Reviews.** Owners cannot buy or review their own listings, but a second account still can.
+- **One brief per order.** Every creator with a commission in the same checkout reads the same brief.
+- **Suspensions** of an account take up to 5 minutes, until its access token runs out. A suspended
+  store stops selling as soon as the catalog receives the event.
+- **Inline scripts** are allowed by the page's content rules, because Next.js needs them without
+  per-request keys.
+- **Uploads.** File type and picture size are enforced by a signature. The 10 MB file limit is only
+  checked in the browser.

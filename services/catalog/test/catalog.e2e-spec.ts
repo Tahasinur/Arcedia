@@ -382,4 +382,64 @@ describe('Catalog service (e2e)', () => {
         .expect(403);
     });
   });
+
+  it('hides and stops selling everything from a suspended store', async () => {
+    const live = async () =>
+      (await http().get(`/products?store=${store.slug}`).expect(200)).body.total as number;
+    const before = await live();
+    const product = demoProducts().find((p) => p.storeId === store.id)!;
+    const item = { productId: product.id, sku: product.variants[0].sku, quantity: 1 };
+    const internal = { 'x-internal-key': 'dev-internal-key' };
+    const quote = async () =>
+      (
+        await http()
+          .post('/internal/quote')
+          .set(internal)
+          .send({ items: [item] })
+      ).body[0];
+    const exported = async () =>
+      (await http().get(`/internal/products/export?ids=${product.id}`).set(internal)).body[0];
+    // Listening is off in tests, so the event is handed over directly.
+    const change = (status: 'active' | 'suspended') => {
+      const event = bus.build('store.status_changed', { storeId: store.id, status });
+      return bus.dispatch(event.id, JSON.stringify(event));
+    };
+    expect(before).toBeGreaterThan(0);
+    expect(await quote()).toMatchObject({ available: true });
+
+    await change('suspended');
+    expect(await live()).toBe(0);
+    await http().get(`/products/${product.slug}`).expect(404);
+    expect(
+      (
+        await http()
+          .post('/products/by-ids')
+          .send({ ids: [product.id] })
+      ).body,
+    ).toEqual([]);
+    expect(await quote()).toMatchObject({ available: false });
+    expect(await exported()).toMatchObject({ status: 'suspended' });
+    const told = (await recentEvents('product.updated')).map((e) => e.data.productId);
+    expect(told).toContain(product.id);
+    const refused = await http()
+      .post('/seller/products')
+      .set('Authorization', `Bearer ${seller}`)
+      .send({
+        listingType: 'asset',
+        title: 'Late addition',
+        description: 'x',
+        category: 'art-2d',
+        images: ['https://example.com/a.png'],
+        details: { license: 'commercial', engines: ['any'], formats: ['PNG'], aiUse: 'none' },
+        ownWork: true,
+        price: { amount: 1000, currency: 'USD' },
+        variants: [{ options: {}, stock: 1 }],
+      })
+      .expect(403);
+    expect(refused.body.message).toMatch(/suspended/);
+
+    await change('active');
+    expect(await live()).toBe(before);
+    expect(await quote()).toMatchObject({ available: true });
+  });
 });

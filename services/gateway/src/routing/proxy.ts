@@ -1,10 +1,10 @@
 import { Logger } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
-import { timingSafeEqual } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import { createProxyMiddleware, type RequestHandler } from 'http-proxy-middleware';
 import { SERVICES, type ServiceName } from '../config.js';
 import type { ServiceRegistry } from '../resilience/registry.js';
+import { sameSecret } from '../security/client-ip.js';
 import { isInternalPath, resolveRoute } from './routes.js';
 
 const logger = new Logger('Proxy');
@@ -39,12 +39,6 @@ function unavailable(
  * breaker in front, streaming bodies (no parsing) and WebSocket upgrades for realtime.
  */
 export function createProxies(registry: ServiceRegistry, internalKey: string) {
-  const expected = Buffer.from(internalKey);
-  const validKey = (header: string | string[] | undefined) => {
-    const given = Buffer.from(typeof header === 'string' ? header : '');
-    return given.length === expected.length && timingSafeEqual(given, expected);
-  };
-
   const proxies = Object.fromEntries(
     SERVICES.map((service) => {
       const breaker = registry.breakers[service];
@@ -91,7 +85,7 @@ export function createProxies(registry: ServiceRegistry, internalKey: string) {
     const svc = /^\/api\/_svc\/([a-z]+)(\/|$)/.exec(req.path);
     if (svc) {
       const service = svc[1] as ServiceName;
-      if (!SERVICES.includes(service) || !validKey(req.headers['x-internal-key'])) {
+      if (!SERVICES.includes(service) || !sameSecret(req.headers['x-internal-key'], internalKey)) {
         res.status(404).json({ statusCode: 404, message: 'Not found' });
         return;
       }
@@ -107,6 +101,9 @@ export function createProxies(registry: ServiceRegistry, internalKey: string) {
     const breaker = registry.breakers[route.service];
     if (!breaker.canRequest())
       return unavailable(res, route.service, 'circuit_open', breaker.retryAfterMs());
+    // The AI service has a public address of its own, so it only answers calls with the key.
+    if (route.service === 'ai') req.headers['x-internal-key'] = internalKey;
+    else delete req.headers['x-internal-key'];
     return proxies[route.service](req, res, next);
   };
 
