@@ -18,9 +18,12 @@ export default {
     const headers = new Headers(request.headers);
     headers.delete('x-client-ip');
     headers.delete('x-web-key');
+    headers.delete('x-relay-origin');
     if (env.WEB_PROXY_KEY) {
       headers.set('x-client-ip', request.headers.get('cf-connecting-ip') ?? '');
       headers.set('x-web-key', env.WEB_PROXY_KEY);
+      // Google sign-in has to come back to the address it started from.
+      headers.set('x-relay-origin', here.origin);
     }
     // The site refuses changes sent from other sites, so its own pages must look like its own.
     if (headers.get('origin') === here.origin) headers.set('origin', site.origin);

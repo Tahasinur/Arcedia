@@ -380,9 +380,38 @@
     "gmv": "Ventas totales (GMV)",
     "commission": "Comisiones"
   },
+  "privacy": {
+    "title": "Privacidad",
+    "intro": "Arcedia es un proyecto estudiantil del curso GED 1005. Esta página explica qué guarda sobre ti y para qué. No muestra anuncios ni vende datos. Los pagos son simulados: no escribas nunca una tarjeta real.",
+    "stored": {
+      "title": "Qué guarda Arcedia",
+      "text": "Tu nombre, correo y foto, tu idioma y moneda, y tu contraseña de una forma que nadie puede volver a leer. También lo que haces aquí: pedidos, instrucciones de encargos, mensajes, reseñas, favoritos y publicaciones. Para proteger tu cuenta, registra los inicios de sesión con la dirección de internet y el navegador usados. Las conversaciones con el asistente de compras no se guardan."
+    },
+    "google": {
+      "title": "Si entras con Google",
+      "text": "Google le da a Arcedia tu nombre, correo, foto y un número que identifica tu cuenta de Google. Arcedia los usa solo para crear tu cuenta e iniciar tu sesión. Nunca ve tu contraseña de Google y no puede leer tu correo, archivos ni contactos."
+    },
+    "seen": {
+      "title": "Qué ven los demás",
+      "text": "Tu nombre y tu foto aparecen junto a tus reseñas. Los vendedores ven tu nombre, tu pedido y las instrucciones que escribes, pero no tu correo. Los administradores del sitio pueden ver cuentas, pedidos y disputas para poder ayudar."
+    },
+    "cookies": {
+      "title": "Cookies",
+      "text": "Solo las que el sitio necesita: mantienen tu sesión, recuerdan tu carrito y tu moneda, y protegen el inicio con Google. Ninguna te sigue a otros sitios."
+    },
+    "where": {
+      "title": "Dónde se guarda",
+      "text": "En las empresas que alojan el proyecto: Render, Neon, MongoDB Atlas y Cloudflare. Tratan los datos para que el sitio funcione."
+    },
+    "remove": {
+      "title": "Eliminar tus datos",
+      "text": "Escribe a la dirección de contacto que Google muestra al seleccionar el nombre o la dirección de Arcedia en su página de inicio de sesión, desde el correo de tu cuenta, y se eliminará. También puedes quitarle el acceso a Arcedia en los ajustes de tu cuenta de Google cuando quieras."
+    }
+  },
   "footer": {
     "tagline": "Recursos, mods y encargos para juegos, de quienes los crean.",
     "source": "Código fuente",
+    "privacy": "Privacidad",
     "docs": "API",
     "by": "Proyecto estudiantil GED 1005",
     "demoNote": "Demo en hosting gratuito: la primera carga puede tardar hasta un minuto."

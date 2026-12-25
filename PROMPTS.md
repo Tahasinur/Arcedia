@@ -168,3 +168,12 @@ Opus 5.6).
     takes more processing than the free Cloudflare plan allows. Replaced that build with a small relay:
     the Cloudflare address now passes visits on to the website on Render. Tested it for faked visitor
     addresses, requests from other sites, redirects and repeated page loads.
+
+26. > Connect GCP for the google sign in to work
+    > Yes, set it up
+
+    Result: created the Google Cloud project and its consent screen, open to any Google account. Google
+    asks for a privacy page before it allows that, so the site now has one in both languages. Also fixed
+    the sign-in for people who start on the Cloudflare address: Google sent them back to the Render
+    address, where the check that protects the sign-in failed. Tested the round trip on both addresses
+    with a stand-in for Google.

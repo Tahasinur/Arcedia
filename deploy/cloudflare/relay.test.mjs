@@ -36,14 +36,17 @@ describe('Cloudflare relay', () => {
         'cf-connecting-ip': '203.0.113.7',
         'x-client-ip': '6.6.6.6',
         'x-web-key': 'guess',
+        'x-relay-origin': 'https://evil.test',
       },
     };
     const { sent } = await visit('/en', { init });
     assert.equal(sent.headers.get('x-client-ip'), '203.0.113.7');
     assert.equal(sent.headers.get('x-web-key'), 'secret');
+    assert.equal(sent.headers.get('x-relay-origin'), 'https://pages.test');
     const bare = await visit('/en', { init, settings: { RENDER_SITE: env.RENDER_SITE } });
     assert.equal(bare.sent.headers.has('x-client-ip'), false);
     assert.equal(bare.sent.headers.has('x-web-key'), false);
+    assert.equal(bare.sent.headers.has('x-relay-origin'), false);
   });
 
   it('passes forms on, and keeps other sites recognisable', async () => {

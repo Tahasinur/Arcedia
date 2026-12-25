@@ -2,12 +2,13 @@ import { randomBytes } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { clientHeadersOf } from '@/lib/bff';
 import { GATEWAY_URL, SITE_URL } from '@/lib/gateway';
+import { googleRedirectUri } from '@/lib/visitor';
 
 /** Starts Google sign-in; the state cookie protects the callback against CSRF. */
 export async function GET(request: NextRequest) {
   const state = randomBytes(16).toString('hex');
   const locale = request.nextUrl.searchParams.get('locale') === 'es' ? 'es' : 'en';
-  const redirectUri = `${SITE_URL}/api/auth/google/callback`;
+  const redirectUri = googleRedirectUri(request.headers);
   const res = await fetch(
     `${GATEWAY_URL}/api/auth/google/url?${new URLSearchParams({ redirectUri, state })}`,
     { cache: 'no-store', headers: clientHeadersOf(request) },

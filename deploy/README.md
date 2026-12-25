@@ -60,6 +60,20 @@ Settings on `arcedia-api` that decide what is public:
 | `SIMULATED_PAYMENTS` | `true` | Pretend payments. Remove it once Stripe test keys are set |
 | `API_DOCS` | not set | `true` publishes the API documentation |
 
+### Google sign-in
+
+Optional. In the Google Cloud console, under *Google Auth Platform*:
+
+1. *Branding*: name the app, give a contact address, and link the home page and `/en/privacy`. *Audience*: External, then publish the app;
+   while it is in testing only listed people can sign in. The name, email address and picture are all
+   Arcedia asks for, which needs no review by Google.
+2. *Clients → Create client → Web application*, with one authorized redirect URI per address of the
+   site: `https://<site>/api/auth/google/callback` (and `http://localhost:3000/api/auth/google/callback`
+   to use it in development).
+3. Put the client ID and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on `arcedia-api`.
+
+Without them the button says that Google sign-in is not configured.
+
 ## Website on Cloudflare Pages
 
 Optional: a second address for the website. The site itself keeps running on Render, and Pages
@@ -85,8 +99,7 @@ One value is a secret, so it goes in the dashboard instead (*Settings → Variab
 who the visitor is. Without it every visitor counts as one for the sign-in limit, and people get "too
 many requests" for no reason.
 
-After that, every push to the branch publishes the relay again. Google sign-in returns to the Render
-address, so people who use it end up there.
+After that, every push to the branch publishes the relay again.
 
 On the paid Cloudflare plan the website can run on Cloudflare itself: build it with
 `npm run build -w @arcedia/contracts && npm run build:pages -w @arcedia/web`, add

@@ -380,9 +380,38 @@
     "gmv": "Gross sales (GMV)",
     "commission": "Fees"
   },
+  "privacy": {
+    "title": "Privacy",
+    "intro": "Arcedia is a student project for the course GED 1005. This page says what it keeps about you, and why. It shows no ads and sells no data. Payments are simulated, so never enter a real card.",
+    "stored": {
+      "title": "What Arcedia keeps",
+      "text": "Your name, email address and picture, your language and currency, and your password in a form nobody can read back. Also what you do here: orders, commission briefs, messages, reviews, wishlist and listings. To protect your account, it records sign-ins with the internet address and browser used. Chats with the shopping assistant are not saved."
+    },
+    "google": {
+      "title": "If you sign in with Google",
+      "text": "Google tells Arcedia your name, email address, picture and a number that identifies your Google account. Arcedia uses them only to create your account and sign you in. It never sees your Google password, and it cannot read your mail, files or contacts."
+    },
+    "seen": {
+      "title": "What others can see",
+      "text": "Your name and picture appear next to your reviews. Sellers see your name, your order and the brief you write, but not your email address. The site's administrators can see accounts, orders and disputes in order to help."
+    },
+    "cookies": {
+      "title": "Cookies",
+      "text": "Only the ones the site needs: they keep you signed in, remember your cart and your currency, and protect the Google sign-in. None follow you to other sites."
+    },
+    "where": {
+      "title": "Where it is stored",
+      "text": "With the companies that host the project: Render, Neon, MongoDB Atlas and Cloudflare. They process the data to run the site."
+    },
+    "remove": {
+      "title": "Removing your data",
+      "text": "Write to the contact address that Google shows when you select the name or address of Arcedia on its sign-in page, from the address of your account, and it will be deleted. You can also take away Arcedia's access in the settings of your Google account at any time."
+    }
+  },
   "footer": {
     "tagline": "Game assets, mods and commissions from the people who make them.",
     "source": "Source code",
+    "privacy": "Privacy",
     "docs": "API",
     "by": "A GED 1005 student project",
     "demoNote": "Demo on free hosting: the first load can take up to a minute."

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { contentSecurityPolicy } from './csp';
-import { isCrossSite, visitorHeaders } from './visitor';
+import { googleRedirectUri, isCrossSite, visitorHeaders } from './visitor';
 
 describe('visitorHeaders', () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -28,6 +28,23 @@ describe('visitorHeaders', () => {
     expect(visitorHeaders(new Headers())).not.toHaveProperty('x-web-key');
     vi.stubEnv('WEB_PROXY_KEY', 'secret');
     expect(visitorHeaders(new Headers())['x-web-key']).toBe('secret');
+  });
+});
+
+describe('googleRedirectUri', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('returns to the Cloudflare address only when the relay proves it is the relay', () => {
+    const own = 'http://localhost:3000/api/auth/google/callback';
+    const sent = { 'x-relay-origin': 'https://pages.test' };
+    const uri = (h: Record<string, string>) => googleRedirectUri(new Headers(h));
+    expect(uri({ ...sent, 'x-web-key': '' })).toBe(own);
+    vi.stubEnv('WEB_PROXY_KEY', 'secret');
+    expect(uri({})).toBe(own);
+    expect(uri({ ...sent, 'x-web-key': 'guess' })).toBe(own);
+    expect(uri({ ...sent, 'x-web-key': 'secret' })).toBe(
+      'https://pages.test/api/auth/google/callback',
+    );
   });
 });
 

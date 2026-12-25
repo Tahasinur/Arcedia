@@ -1,3 +1,11 @@
+import { SITE_URL } from './gateway';
+
+/** The Cloudflare relay proves who it is with the key; anyone else could send its headers. */
+function isRelay(from: Headers) {
+  const key = process.env.WEB_PROXY_KEY;
+  return Boolean(key) && from.get('x-web-key') === key;
+}
+
 /**
  * Tells the gateway who the visitor is. The website calls the API from its own server, so it
  * forwards the browser's address with WEB_PROXY_KEY; the gateway ignores it without that key.
@@ -10,7 +18,7 @@
 export function visitorHeaders(from: Headers): Record<string, string> {
   const named = process.env.CLIENT_IP_HEADER;
   const key = process.env.WEB_PROXY_KEY;
-  const relayed = key && from.get('x-web-key') === key && from.get('x-client-ip');
+  const relayed = isRelay(from) && from.get('x-client-ip');
   const ip =
     relayed ||
     (named && from.get(named)) ||
@@ -21,6 +29,15 @@ export function visitorHeaders(from: Headers): Record<string, string> {
     'x-client-user-agent': from.get('user-agent') ?? '',
     ...(key && { 'x-web-key': key }),
   };
+}
+
+/**
+ * Where Google sends the visitor back: the address they started from, because the cookie that
+ * protects the sign-in only exists there. Google itself refuses addresses not registered with it.
+ */
+export function googleRedirectUri(from: Headers) {
+  const site = (isRelay(from) && from.get('x-relay-origin')) || SITE_URL;
+  return `${site}/api/auth/google/callback`;
 }
 
 /**

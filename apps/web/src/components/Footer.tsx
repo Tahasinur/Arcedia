@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { Link } from '@/i18n/navigation';
 import { currency } from '@/lib/api';
 import { CurrencySwitch, LanguageSwitch } from './Preferences';
 
@@ -17,7 +18,10 @@ export async function Footer() {
           <CurrencySwitch current={await currency()} />
           <LanguageSwitch />
         </div>
-        <p className="flex gap-4">
+        <p className="flex flex-wrap gap-x-4 gap-y-1 *:whitespace-nowrap sm:justify-end">
+          <Link href="/privacy" className="hover:text-white hover:underline">
+            {t('privacy')}
+          </Link>
           <a
             href="https://github.com/Tahasinur/Arcedia"
             className="hover:text-white hover:underline"
