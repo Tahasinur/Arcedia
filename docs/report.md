@@ -337,7 +337,7 @@ sequenceDiagram
         B->>T: POST /trades/:id/approve
         T->>T: TX: reviewing -> completed + outbox(trade.completed)
         T-->>P: trade.completed
-        P->>P: UPDATE transfers SET payout_due=true; atomic claim held->releasing
+        P->>P: UPDATE transfers SET payout_due=true + atomic claim held->releasing
         P->>P: Stripe Transfer (or Mock) -> status=released + outbox(payout.released)
         P-->>T: payout.released -> settled_at=now() + outbox(trade.settled)
     else Delivery deadline missed (30s sweeper)
