@@ -2,7 +2,7 @@
 
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Currency } from '@arcedia/contracts';
 import { Link, useRouter } from '@/i18n/navigation';
 import { call } from '@/lib/client';
@@ -16,14 +16,21 @@ export function CartClient({ currency, signedIn }: { currency: Currency; signedI
   const router = useRouter();
   const [cart, setCart] = useState<CartView | null>(null);
   const [error, setError] = useState('');
+  const [busySku, setBusySku] = useState<string | null>(null);
+  const seqRef = useRef(0);
 
-  const load = useCallback(
-    async () => setCart(await call<CartView>(`/api/bff/cart?currency=${currency}`)),
-    [currency],
-  );
-  useEffect(() => void load().catch((e) => setError(e.message)), [load]);
+  const load = useCallback(async () => {
+    const seq = ++seqRef.current;
+    const data = await call<CartView>(`/api/bff/cart?currency=${currency}`);
+    if (seq === seqRef.current) setCart(data);
+  }, [currency]);
+  useEffect(() => {
+    void load().catch((e) => setError((e as Error).message));
+  }, [load]);
 
   const update = async (sku: string, quantity: number) => {
+    if (busySku) return;
+    setBusySku(sku);
     setError('');
     try {
       if (quantity <= 0)
@@ -37,6 +44,8 @@ export function CartClient({ currency, signedIn }: { currency: Currency; signedI
       router.refresh();
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setBusySku(null);
     }
   };
 
@@ -125,7 +134,8 @@ export function CartClient({ currency, signedIn }: { currency: Currency; signedI
                             <button
                               type="button"
                               aria-label={t('decreaseQuantity')}
-                              className="grid min-h-[44px] min-w-[44px] place-items-center"
+                              disabled={busySku !== null}
+                              className="grid min-h-[44px] min-w-[44px] place-items-center disabled:opacity-40"
                               onClick={() => update(line.sku, line.quantity - 1)}
                             >
                               <Minus className="h-3.5 w-3.5" />
@@ -136,7 +146,8 @@ export function CartClient({ currency, signedIn }: { currency: Currency; signedI
                             <button
                               type="button"
                               aria-label={t('increaseQuantity')}
-                              className="grid min-h-[44px] min-w-[44px] place-items-center"
+                              disabled={busySku !== null}
+                              className="grid min-h-[44px] min-w-[44px] place-items-center disabled:opacity-40"
                               onClick={() => update(line.sku, line.quantity + 1)}
                             >
                               <Plus className="h-3.5 w-3.5" />
@@ -145,8 +156,9 @@ export function CartClient({ currency, signedIn }: { currency: Currency; signedI
                         )}
                         <button
                           type="button"
+                          disabled={busySku !== null}
                           onClick={() => update(line.sku, 0)}
-                          className="inline-flex min-h-[36px] items-center gap-1 rounded-md px-2 text-xs text-stone-500 hover:text-rose-600"
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded-md px-2 text-xs text-stone-500 hover:text-rose-600 disabled:opacity-40 sm:min-h-[36px]"
                         >
                           <Trash2 className="h-3.5 w-3.5" /> {t('remove')}
                         </button>

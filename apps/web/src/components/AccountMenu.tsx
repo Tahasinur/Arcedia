@@ -15,6 +15,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
 import { disconnectRealtime } from '@/lib/realtime';
+import { toast } from '@/lib/toast';
 import { Avatar } from './ui/Avatar';
 
 export function AccountMenu({
@@ -27,20 +28,35 @@ export function AccountMenu({
   picture?: string;
 }) {
   const t = useTranslations('nav');
+  const tc = useTranslations('common');
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && open) {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, []);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
 
   const logout = async () => {
     disconnectRealtime();
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
+      const res = await fetch('/api/auth/logout', { method: 'POST' });
+      if (!res.ok) toast.error(tc('error'));
+    } catch {
+      toast.error(tc('error'));
     } finally {
       setOpen(false);
       router.push('/');
@@ -48,14 +64,22 @@ export function AccountMenu({
     }
   };
 
-  const item = 'flex items-center gap-2 px-4 py-2 text-sm hover:bg-stone-50';
+  const item = 'flex min-h-[40px] items-center gap-2 px-4 py-2 text-sm hover:bg-stone-50';
   return (
-    <div ref={ref} className="relative">
+    <div
+      ref={ref}
+      className="relative"
+      onBlur={(e) => {
+        if (open && !ref.current?.contains(e.relatedTarget as Node)) setOpen(false);
+      }}
+    >
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="flex min-h-[44px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium hover:bg-white/15"
         aria-expanded={open}
+        aria-haspopup="menu"
       >
         <Avatar name={name} src={picture} size={28} />
         <span className="hidden max-w-28 truncate lg:inline">{name.split(' ')[0]}</span>

@@ -1,9 +1,15 @@
+import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { SellerProduct } from '@/components/seller/types';
 import { Link } from '@/i18n/navigation';
 import { api } from '@/lib/api';
 import { money } from '@/lib/format';
 import type { CurrentUser } from '@/lib/types';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('seller');
+  return { title: `${t('dashboard')} · ${t('title')}` };
+}
 
 export default async function SellerDashboard() {
   const t = await getTranslations('seller');
@@ -29,12 +35,14 @@ export default async function SellerDashboard() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl">{me.store?.name}</h1>
-        <div className="flex gap-2">
-          <Link href={`/s/${me.store?.slug}`} className="btn-outline">
-            {t('viewStore')}
-          </Link>
-          <Link href="/seller/products/new" className="btn-accent">
+        <h1 className="font-display text-3xl">{me.store?.name ?? t('title')}</h1>
+        <div className="flex flex-wrap gap-2">
+          {me.store?.slug && (
+            <Link href={`/s/${me.store.slug}`} className="btn-outline min-h-[44px]">
+              {t('viewStore')}
+            </Link>
+          )}
+          <Link href="/seller/products/new" className="btn-accent min-h-[44px]">
             {t('newProduct')}
           </Link>
         </div>

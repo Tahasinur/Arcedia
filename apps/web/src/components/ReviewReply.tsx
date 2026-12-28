@@ -9,6 +9,7 @@ import { Spinner } from '@/components/ui/Spinner';
 /** Seller's public answer to a review (one per review). */
 export function ReviewReply({ reviewId }: { reviewId: string }) {
   const t = useTranslations('reviews');
+  const tc = useTranslations('common');
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -19,7 +20,7 @@ export function ReviewReply({ reviewId }: { reviewId: string }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="text-sm font-semibold text-accent-600 hover:underline"
+        className="inline-flex min-h-[36px] items-center text-sm font-semibold text-accent-600 hover:underline"
       >
         {t('reply')}
       </button>
@@ -29,12 +30,17 @@ export function ReviewReply({ reviewId }: { reviewId: string }) {
       className="space-y-2"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (busy) return;
         setBusy(true);
+        setError('');
         try {
           await call(`/api/bff/reviews/${reviewId}/reply`, { body: { text } });
+          setText('');
+          setOpen(false);
           router.refresh();
         } catch (err) {
           setError((err as Error).message);
+        } finally {
           setBusy(false);
         }
       }}
@@ -50,11 +56,28 @@ export function ReviewReply({ reviewId }: { reviewId: string }) {
         aria-label={t('reply')}
         className="field"
       />
-      {error && <p className="text-sm text-rose-600">{error}</p>}
-      <button disabled={busy} className="btn-primary px-4 py-1.5 text-sm">
-        {busy && <Spinner />}
-        {t('publishReply')}
-      </button>
+      {error && (
+        <p className="text-sm text-rose-600" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={busy} className="btn-primary px-4 py-1.5 text-sm">
+          {busy && <Spinner />}
+          {t('publishReply')}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setOpen(false);
+            setError('');
+          }}
+          className="btn-outline px-4 py-1.5 text-sm"
+        >
+          {tc('cancel')}
+        </button>
+      </div>
     </form>
   );
 }

@@ -94,7 +94,7 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 pb-24 md:pb-8">
       <script
         type="application/ld+json"
         // Escaped so a title cannot close the script tag.

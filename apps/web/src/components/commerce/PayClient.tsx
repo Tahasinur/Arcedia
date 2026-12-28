@@ -158,6 +158,10 @@ export function PayClient({
         card: card ? `${card.brand.toUpperCase()} •••• ${card.last4}` : undefined,
       });
       router.refresh();
+    } else if (result?.status === 'requires_payment') {
+      // Webhook confirmation timed out after client authorization: never mislead the buyer with "Declined".
+      setPhase({ kind: 'pending' });
+      router.refresh();
     } else {
       setPhase({ kind: 'failed', reason });
     }
@@ -172,9 +176,10 @@ export function PayClient({
       if (p.nextActionClientSecret) {
         // 3-D Secure: Stripe shows the bank's challenge, then the webhook settles it.
         const stripe = await stripePromise;
-        const { error } = (await stripe?.handleNextAction({
+        if (!stripe) throw new Error('stripe_unavailable');
+        const { error } = await stripe.handleNextAction({
           clientSecret: p.nextActionClientSecret,
-        })) ?? { error: undefined };
+        });
         if (error) throw new Error(error.code ?? 'authentication_required');
         return waitForResult();
       }
@@ -211,7 +216,11 @@ export function PayClient({
           <h1 className="text-2xl font-bold">{t('title', { number })}</h1>
           <CreditCard className="h-6 w-6 text-stone-400" />
         </div>
-        {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+        {error && (
+          <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert">
+            {error}
+          </p>
+        )}
         {done ? (
           <div className="space-y-4 py-6 text-center">
             <CheckCircle2 className="mx-auto h-14 w-14 animate-pop text-emerald-500" />
@@ -303,7 +312,7 @@ export function PayClient({
                   options={{
                     clientSecret: payment.clientSecret,
                     locale: locale === 'en' ? 'en' : 'es',
-                    appearance: { theme: 'stripe', variables: { colorPrimary: '#f97316' } },
+                    appearance: { theme: 'stripe', variables: { colorPrimary: '#8246c1' } },
                   }}
                 >
                   <StripeForm
@@ -318,7 +327,10 @@ export function PayClient({
               <button
                 type="button"
                 onClick={() =>
-                  call<Payment>('/api/bff/payments/intents', { body: { orderId } }).then(setPayment)
+                  call<Payment>('/api/bff/payments/intents', { body: { orderId } }).then(
+                    setPayment,
+                    (e) => setError((e as Error).message),
+                  )
                 }
                 className="btn-outline w-full"
               >

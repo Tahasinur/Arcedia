@@ -53,16 +53,26 @@ export function Messages({
   } | null>(null);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
+  const [sendBusy, setSendBusy] = useState(false);
+  const listSeq = useRef(0);
   const bottom = useRef<HTMLDivElement>(null);
 
-  const loadList = useCallback(
-    (as: Side) =>
-      call<Conversation[]>(`/api/bff/conversations?as=${as}`).then(setList, () => setList([])),
-    [],
-  );
+  const loadList = useCallback((as: Side) => {
+    const seq = ++listSeq.current;
+    return call<Conversation[]>(`/api/bff/conversations?as=${as}`).then(
+      (res) => {
+        if (seq === listSeq.current) setList(res);
+      },
+      () => {
+        if (seq === listSeq.current) setList([]);
+      },
+    );
+  }, []);
 
   // Open the thread and show the list for the side (buyer/seller) it belongs to.
   useEffect(() => {
+    let cancelled = false;
+    setError('');
     if (!activeId) {
       setThread(null);
       void loadList(side);
@@ -72,12 +82,18 @@ export function Messages({
       `/api/bff/conversations/${activeId}`,
     ).then(
       (res) => {
+        if (cancelled) return;
         setThread(res);
         setSide(res.role);
         void loadList(res.role);
       },
-      (err: Error) => setError(err.message),
+      (err: Error) => {
+        if (!cancelled) setError(err.message);
+      },
     );
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId, loadList]);
 
@@ -108,9 +124,11 @@ export function Messages({
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeId || !text.trim()) return;
+    if (!activeId || !text.trim() || sendBusy) return;
     const body = text;
     setText('');
+    setError('');
+    setSendBusy(true);
     try {
       const { message } = await call<{ message: ChatMessage }>(
         `/api/bff/conversations/${activeId}/messages`,
@@ -124,6 +142,8 @@ export function Messages({
     } catch (err) {
       setText(body);
       setError((err as Error).message);
+    } finally {
+      setSendBusy(false);
     }
   };
 
@@ -219,7 +239,9 @@ export function Messages({
           {!thread ? (
             <div className="grid flex-1 place-items-center p-8 text-center text-stone-500">
               {error ? (
-                <p className="text-rose-600">{error}</p>
+                <p className="text-rose-600" role="alert">
+                  {error}
+                </p>
               ) : (
                 <p className="flex flex-col items-center gap-2">
                   <MessageCircle className="h-10 w-10 text-stone-300" />
@@ -267,6 +289,14 @@ export function Messages({
                 })}
                 <div ref={bottom} />
               </div>
+              {error && (
+                <p
+                  className="border-t border-rose-100 bg-rose-50 px-4 py-2 text-sm text-rose-700"
+                  role="alert"
+                >
+                  {error}
+                </p>
+              )}
               <form onSubmit={send} className="flex gap-2 border-t border-stone-200 p-3">
                 <label htmlFor="chat-input" className="sr-only">
                   {t('placeholder')}
@@ -280,7 +310,11 @@ export function Messages({
                   placeholder={t('placeholder')}
                   className="field flex-1"
                 />
-                <button disabled={!text.trim()} className="btn-primary px-4" aria-label={t('send')}>
+                <button
+                  disabled={sendBusy || !text.trim()}
+                  className="btn-primary min-h-[44px] min-w-[44px] px-4"
+                  aria-label={t('send')}
+                >
                   <Send className="h-4 w-4" />
                 </button>
               </form>

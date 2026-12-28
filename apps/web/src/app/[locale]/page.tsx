@@ -10,6 +10,7 @@ import type { HomeData, ProductSummary } from '@/lib/types';
 export default async function HomePage({ params }: PageProps<'/[locale]'>) {
   const { locale } = (await params) as { locale: 'es' | 'en' };
   const t = await getTranslations('home');
+  const tc = await getTranslations('common');
   const cur = await currency();
   const home = await api<HomeData>(`/storefront/home?currency=${cur}`, {
     auth: false,
@@ -44,6 +45,17 @@ export default async function HomePage({ params }: PageProps<'/[locale]'>) {
           {featured && <TradeWindow product={featured} />}
         </div>
       </section>
+
+      {!home && (
+        <section className="mx-auto max-w-2xl px-4 py-12 text-center" role="alert">
+          <div className="card space-y-4 p-8">
+            <p className="text-sm text-stone-600">{t('loadError')}</p>
+            <a href={`/${locale}`} className="btn-outline min-h-[44px]">
+              {tc('retry')}
+            </a>
+          </div>
+        </section>
+      )}
 
       {home && (
         <>

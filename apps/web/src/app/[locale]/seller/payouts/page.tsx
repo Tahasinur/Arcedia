@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { Currency } from '@arcedia/contracts';
 import { ConnectPayouts } from '@/components/seller/ConnectPayouts';
@@ -20,6 +21,11 @@ interface Payouts {
     createdAt: string;
     orderId: string;
   }[];
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('seller');
+  return { title: `${t('payouts')} · ${t('title')}` };
 }
 
 export default async function SellerPayouts() {
@@ -50,31 +56,60 @@ export default async function SellerPayouts() {
           </div>
         ))}
       </div>
-      <section className="card overflow-x-auto">
-        <p className="p-4 font-semibold">{t('transfers')}</p>
-        <table className="w-full text-sm">
-          <tbody className="divide-y divide-stone-100">
-            {data.transfers.map((tr) => (
-              <tr key={tr.id}>
-                <td className="p-3 text-stone-500">{dateTime(tr.createdAt, locale)}</td>
-                <td className="p-3">{money(tr.gross, tr.currency, locale)}</td>
-                <td className="p-3 text-stone-500">-{money(tr.commission, tr.currency, locale)}</td>
-                <td className="p-3 text-stone-500">
-                  {tr.refunded > 0 &&
-                    t('refundedPart', { amount: money(tr.refunded, tr.currency, locale) })}
-                </td>
-                <td className="p-3 font-semibold">{money(tr.amount, tr.currency, locale)}</td>
-                <td className="p-3">
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tr.status === 'released' ? 'bg-emerald-50 text-emerald-700' : tr.status !== 'reversed' ? 'bg-amber-50 text-amber-700' : 'bg-stone-100 text-stone-500'}`}
-                  >
-                    {t(`transfer.${tr.status}`)}
-                  </span>
-                </td>
+      <section className="card min-w-0 overflow-x-auto">
+        <h2 className="p-4 font-semibold">{t('transfers')}</h2>
+        {data.transfers.length === 0 ? (
+          <p className="px-4 pb-6 text-sm text-stone-500">{t('noTransfers')}</p>
+        ) : (
+          <table className="w-full min-w-[540px] text-sm">
+            <thead className="bg-stone-50 text-left text-xs font-semibold tracking-wide text-stone-600 uppercase">
+              <tr>
+                <th scope="col" className="p-3">
+                  {t('table.date')}
+                </th>
+                <th scope="col" className="p-3">
+                  {t('table.gross')}
+                </th>
+                <th scope="col" className="p-3">
+                  {t('table.fee')}
+                </th>
+                <th scope="col" className="p-3">
+                  {t('table.refunded')}
+                </th>
+                <th scope="col" className="p-3">
+                  {t('table.net')}
+                </th>
+                <th scope="col" className="p-3">
+                  {t('table.status')}
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              {data.transfers.map((tr) => (
+                <tr key={tr.id}>
+                  <td className="p-3 text-stone-500">{dateTime(tr.createdAt, locale)}</td>
+                  <td className="p-3">{money(tr.gross, tr.currency, locale)}</td>
+                  <td className="p-3 text-stone-500">
+                    -{money(tr.commission, tr.currency, locale)}
+                  </td>
+                  <td className="p-3 text-stone-500">
+                    {tr.refunded > 0
+                      ? t('refundedPart', { amount: money(tr.refunded, tr.currency, locale) })
+                      : '—'}
+                  </td>
+                  <td className="p-3 font-semibold">{money(tr.amount, tr.currency, locale)}</td>
+                  <td className="p-3">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tr.status === 'released' ? 'bg-emerald-50 text-emerald-700' : tr.status !== 'reversed' ? 'bg-amber-50 text-amber-700' : 'bg-stone-100 text-stone-500'}`}
+                    >
+                      {t(`transfer.${tr.status}`)}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </section>
     </div>
   );

@@ -3,10 +3,13 @@
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { call } from '@/lib/client';
+import { Spinner } from '../ui/Spinner';
 
 export function PasswordForm({ totpEnabled = false }: { totpEnabled?: boolean }) {
   const t = useTranslations('account');
+  const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
   return (
     <form
       className={
@@ -16,15 +19,21 @@ export function PasswordForm({ totpEnabled = false }: { totpEnabled?: boolean })
       }
       onSubmit={async (e) => {
         e.preventDefault();
+        if (busy) return;
         const form = e.currentTarget;
         const data = Object.fromEntries(new FormData(form));
         if (!data.totpCode) delete data.totpCode;
+        setBusy(true);
+        setStatus('');
+        setError('');
         try {
           await call('/api/bff/users/me/password', { body: data });
           form.reset();
           setStatus(t('passwordChanged'));
         } catch (err) {
-          setStatus((err as Error).message);
+          setError((err as Error).message);
+        } finally {
+          setBusy(false);
         }
       }}
     >
@@ -36,6 +45,8 @@ export function PasswordForm({ totpEnabled = false }: { totpEnabled?: boolean })
           id="currentPassword"
           name="currentPassword"
           type="password"
+          required
+          minLength={8}
           maxLength={200}
           autoComplete="current-password"
           className="field"
@@ -72,10 +83,18 @@ export function PasswordForm({ totpEnabled = false }: { totpEnabled?: boolean })
           />
         </div>
       )}
-      <button className="btn-outline">{t('changePassword')}</button>
+      <button disabled={busy} className="btn-outline min-h-[44px]">
+        {busy && <Spinner />}
+        {t('changePassword')}
+      </button>
       {status && (
-        <p className="text-sm text-stone-600 sm:col-span-3" role="status">
+        <p className="text-sm text-emerald-700 sm:col-span-full" role="status">
           {status}
+        </p>
+      )}
+      {error && (
+        <p className="text-sm text-rose-600 sm:col-span-full" role="alert">
+          {error}
         </p>
       )}
     </form>

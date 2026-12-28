@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { LiveTrade } from '@/components/trade/LiveTrade';
@@ -9,6 +10,11 @@ import { api, ApiError } from '@/lib/api';
 import { money } from '@/lib/format';
 import { requireUser } from '@/lib/guard';
 import type { TradeDetail } from '@/lib/types';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('tracking');
+  return { title: t('title') };
+}
 
 /** One trade, seen by its buyer, its creator or an admin. */
 export default async function TradePage({ params }: PageProps<'/[locale]/trades/[id]'>) {

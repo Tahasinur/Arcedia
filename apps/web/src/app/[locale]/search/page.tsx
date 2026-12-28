@@ -2,6 +2,7 @@ import { ENGINE_NAMES, gameName, type Engine, type License } from '@arcedia/cont
 import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { ProductCard, ProductGrid } from '@/components/ProductCard';
+import { SearchSortSelect } from '@/components/SearchSort';
 import { Link } from '@/i18n/navigation';
 import { api, currency } from '@/lib/api';
 import type { Category, ProductSummary, SearchResult } from '@/lib/types';
@@ -89,7 +90,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/[locale]/
         <Link
           href={href(params, { [key]: active ? undefined : value })}
           aria-current={active || undefined}
-          className={`flex items-center gap-2 rounded px-1 py-1 hover:bg-white ${active ? 'font-semibold text-accent-700' : 'text-stone-700'}`}
+          className={`flex min-h-[36px] items-center gap-2 rounded px-1 py-1.5 hover:bg-white ${active ? 'font-semibold text-accent-700' : 'text-stone-700'}`}
         >
           <span
             className={`h-4 w-4 shrink-0 rounded-sm border-2 ${active ? 'border-accent-600 bg-accent-600 shadow-[inset_0_0_0_2px_white]' : 'border-stone-300 bg-white'}`}
@@ -131,21 +132,15 @@ export default async function SearchPage({ searchParams }: PageProps<'/[locale]/
           <label htmlFor="sort" className="text-stone-600">
             {t('sort')}
           </label>
-          <select
-            id="sort"
-            name="sort"
+          <SearchSortSelect
             defaultValue={params.sort ?? (params.q ? 'relevance' : 'bestselling')}
-            className="field w-auto py-2"
-          >
-            {(
+            options={(
               ['relevance', 'bestselling', 'newest', 'price_asc', 'price_desc', 'rating'] as const
-            ).map((s) => (
-              <option key={s} value={s}>
-                {t(`sorts.${s}`)}
-              </option>
-            ))}
-          </select>
-          <button className="btn-outline py-2">{t('apply')}</button>
+            ).map((s) => ({ value: s, label: t(`sorts.${s}`) }))}
+          />
+          <noscript>
+            <button className="btn-outline py-2">{t('apply')}</button>
+          </noscript>
         </form>
       </div>
 
@@ -289,7 +284,10 @@ export default async function SearchPage({ searchParams }: PageProps<'/[locale]/
             </div>
           )}
           {result.pages > 1 && (
-            <nav className="mt-10 flex items-center justify-center gap-3 text-sm">
+            <nav
+              aria-label={tn('pagination')}
+              className="mt-10 flex items-center justify-center gap-3 text-sm"
+            >
               {result.page > 1 && (
                 <Link
                   href={href(params, { page: String(result.page - 1) })}

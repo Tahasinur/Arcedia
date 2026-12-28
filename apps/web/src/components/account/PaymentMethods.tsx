@@ -54,7 +54,11 @@ function StripeSetupForm({ onSaved }: { onSaved: (m: SavedMethod) => void }) {
     >
       {!ready && <div className="skeleton h-40" />}
       <PaymentElement onReady={() => setReady(true)} />
-      {error && <p className="animate-shake text-sm text-rose-600">{error}</p>}
+      {error && (
+        <p className="animate-shake text-sm text-rose-600" role="alert">
+          {error}
+        </p>
+      )}
       <button disabled={!stripe || !ready || busy} className="btn-accent w-full py-3">
         {busy && <Spinner />} {t('saveCard')}
       </button>
@@ -240,7 +244,7 @@ export function PaymentMethods({ initial }: { initial: SavedMethod[] }) {
               stripe={stripePromise}
               options={{
                 clientSecret: adding.clientSecret,
-                appearance: { theme: 'stripe', variables: { colorPrimary: '#f97316' } },
+                appearance: { theme: 'stripe', variables: { colorPrimary: '#8246c1' } },
               }}
             >
               <StripeSetupForm onSaved={saved} />

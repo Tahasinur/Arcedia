@@ -49,7 +49,7 @@
 
 /* Buttons sit on a darker edge, like a key in a game menu, and press down onto it. */
 @utility btn {
-  @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[40px];
   --edge: transparent;
   box-shadow: 0 3px 0 var(--edge);
   transition:
@@ -78,7 +78,7 @@
 }
 
 @utility field {
-  @apply w-full rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-sm transition outline-none focus:border-accent-500 focus:ring-2 focus:ring-accent-500/25;
+  @apply w-full rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-base transition outline-none focus:border-accent-500 focus:ring-2 focus:ring-accent-500/25 sm:text-sm;
 }
 
 @utility card {

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { AvatarUploader } from '@/components/account/AvatarUploader';
 import { PasswordForm } from '@/components/account/PasswordForm';
@@ -10,6 +11,11 @@ import { api } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { requireUser } from '@/lib/guard';
 import type { CurrentUser } from '@/lib/types';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('account');
+  return { title: t('title') };
+}
 
 interface AuditEvent {
   id: number;

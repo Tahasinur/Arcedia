@@ -1,8 +1,13 @@
-import { getTranslations } from 'next-intl/server';
+import type { Metadata } from 'next';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { OpenStoreForm } from '@/components/OpenStoreForm';
 import { Link, redirect } from '@/i18n/navigation';
 import { session } from '@/lib/api';
-import { getLocale } from 'next-intl/server';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('sell');
+  return { title: t('title') };
+}
 
 export default async function SellPage() {
   const t = await getTranslations('sell');

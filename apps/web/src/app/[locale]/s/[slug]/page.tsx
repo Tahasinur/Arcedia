@@ -67,11 +67,15 @@ export default async function StorePage({ params }: PageProps<'/[locale]/s/[slug
         <h2 className="mb-5 font-display text-2xl">
           {t('products', { name: store.name })} ({products.total})
         </h2>
-        <ProductGrid>
-          {products.items.map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
-        </ProductGrid>
+        {products.items.length === 0 ? (
+          <p className="card p-8 text-center text-stone-500">{t('empty')}</p>
+        ) : (
+          <ProductGrid>
+            {products.items.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </ProductGrid>
+        )}
       </div>
     </div>
   );

@@ -21,7 +21,7 @@ export function Gallery({ images, title }: { images: string[]; title: string }) 
         <div className="flex gap-3 overflow-x-auto p-1">
           {images.map((src, i) => (
             <button
-              key={src}
+              key={`${src}-${i}`}
               type="button"
               onClick={() => setActive(i)}
               aria-label={`${title} ${i + 1}`}

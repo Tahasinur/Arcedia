@@ -8,7 +8,7 @@
     "sell": "Sell your work",
     "account": "My account",
     "orders": "My orders",
-    "sellerCenter": "Seller center",
+    "sellerCenter": "Creator center",
     "admin": "Admin",
     "login": "Sign in",
     "register": "Create account",
@@ -21,7 +21,14 @@
     "paymentMethods": "Payment methods",
     "commissions": "Commissions",
     "accountNav": "Account and cart",
-    "categoriesNav": "Categories"
+    "categoriesNav": "Categories",
+    "home": "Home",
+    "browse": "Browse",
+    "trades": "Orders",
+    "mobileNav": "Mobile navigation",
+    "sellerNav": "Creator navigation",
+    "adminNav": "Admin sections",
+    "pagination": "Pagination"
   },
   "home": {
     "heroTitle": "Buy game art, mods and music straight from the people who make them",
@@ -47,7 +54,8 @@
     "commissions": "Open for commissions",
     "commissionsText": "Describe what you need. The creator makes it for you.",
     "games": "Mods for approved games",
-    "gamesText": "We only list mods for games whose publisher allows paid mods. The games here are invented for this demo."
+    "gamesText": "We only list mods for games whose publisher allows paid mods. The games here are invented for this demo.",
+    "loadError": "We could not load the storefront right now. Please try again in a moment."
   },
   "product": {
     "addToCart": "Add to cart",
@@ -149,7 +157,8 @@
     "products": "Work by {name}",
     "by": "Run by {name}",
     "replyRate": "Replies to {percent}% of reviews",
-    "byFrom": "Run by {name} from {city}"
+    "byFrom": "Run by {name} from {city}",
+    "empty": "This creator has no active listings yet."
   },
   "auth": {
     "loginTitle": "Sign in to your account",
@@ -234,7 +243,10 @@
     "photoRemoved": "Profile photo removed",
     "photoType": "Choose an image file.",
     "photoSize": "The image is larger than 10 MB.",
-    "name": "Name"
+    "name": "Name",
+    "unknownDevice": "Unknown device",
+    "totpCodeLabel": "Verification code",
+    "confirmRevoke": "Sign out this session?"
   },
   "sell": {
     "title": "Sell your game work",
@@ -306,7 +318,9 @@
       "imageSize": "The image is larger than 10 MB.",
       "needImage": "Add at least one picture, or pick a plain cover.",
       "plainCovers": "No picture yet? Pick a plain cover and change it later.",
-      "useCover": "Use plain cover {n}"
+      "useCover": "Use plain cover {n}",
+      "invalidImageUrl": "Enter a valid https:// image URL.",
+      "uploadingImage": "Uploading image…"
     },
     "stats": {
       "products": "Listings",
@@ -359,6 +373,16 @@
       "refunding": "Being refunded",
       "released": "Paid",
       "reversed": "Refunded"
+    },
+    "noTransfers": "No transfers yet.",
+    "table": {
+      "date": "Date",
+      "order": "Order",
+      "refunded": "Refunded",
+      "gross": "Gross",
+      "fee": "Fee",
+      "net": "Net",
+      "status": "Status"
     }
   },
   "admin": {
@@ -380,14 +404,44 @@
     "disputes": "Disputes",
     "orders": "Orders",
     "gmv": "Gross sales (GMV)",
-    "commission": "Fees"
+    "commission": "Fees",
+    "empty": "Nothing to show here yet.",
+    "confirmAction": "Confirm?",
+    "roles": {
+      "buyer": "Buyer",
+      "seller": "Creator",
+      "admin": "Admin"
+    },
+    "status": {
+      "active": "Active",
+      "suspended": "Suspended",
+      "draft": "Draft",
+      "archived": "Archived",
+      "blocked": "Blocked"
+    },
+    "table": {
+      "user": "User",
+      "roles": "Roles",
+      "status": "Status",
+      "action": "Action",
+      "store": "Store",
+      "owner": "Owner",
+      "listing": "Listing",
+      "price": "Price",
+      "case": "Case",
+      "reason": "Reason",
+      "amount": "Amount",
+      "when": "When",
+      "event": "Event",
+      "ip": "IP"
+    }
   },
   "privacy": {
     "title": "Privacy",
     "intro": "Arcedia is a student project for the course GED 1005. This page says what it keeps about you, and why. It shows no ads and sells no data. Payments are simulated, so never enter a real card.",
     "stored": {
       "title": "What Arcedia keeps",
-      "text": "Your name, email address and picture, your language and currency, and your password in a form nobody can read back. Also what you do here: orders, commission briefs, messages, reviews, wishlist and listings. To protect your account, it records sign-ins with the internet address and browser used. Chats with the shopping assistant are not saved."
+      "text": "Your name, email address and picture, your language and currency, and your password in a form nobody can read back. Also what you do here: orders, commission briefs, messages, reviews, wishlist and listings. To protect your account, it records sign-ins with the internet address and browser used. Chats with the AI assistant are not saved."
     },
     "google": {
       "title": "If you sign in with Google",
@@ -426,7 +480,12 @@
     "back": "Back",
     "yes": "Yes",
     "no": "No",
-    "notFound": "We could not find this page."
+    "notFound": "We could not find this page.",
+    "close": "Close",
+    "confirm": "Confirm",
+    "errorTitle": "Something went wrong",
+    "errorText": "An unexpected error happened while loading this page. Try again or go back home.",
+    "goHome": "Go home"
   },
   "cart": {
     "title": "Your cart",
@@ -502,7 +561,12 @@
     "default": "Default",
     "holder": "Cardholder name",
     "holderPlaceholder": "Cardholder name",
-    "saveCard": "Save this card for my next purchases"
+    "saveCard": "Save this card for my next purchases",
+    "expiryPlaceholder": "MM/YY",
+    "invalidExpiry": "Enter a valid expiry month (01–12).",
+    "pendingTitle": "Still confirming your payment",
+    "pendingText": "Your bank accepted the authorization, and we are waiting for confirmation. Check your order before trying again so you are not charged twice.",
+    "stripeUnavailable": "Stripe could not be loaded for bank verification. Refresh the page and try again."
   },
   "orders": {
     "title": "My orders",
@@ -523,6 +587,7 @@
     },
     "payNow": "Pay now",
     "cancel": "Cancel order",
+    "confirmCancel": "Cancel this order?",
     "openDispute": "Report a problem",
     "dispute": "Problem with this trade",
     "reason": "Reason",
@@ -573,7 +638,10 @@
       "admin": "Arcedia",
       "system": "System"
     },
-    "backToTrade": "Back to the trade"
+    "backToTrade": "Back to the trade",
+    "amountLabel": "Partial refund amount",
+    "invalidAmount": "Enter a positive refund amount.",
+    "confirmAction": "Confirm?"
   },
   "reviews": {
     "title": "Customer reviews",
@@ -581,7 +649,9 @@
     "count": "{count, plural, =0 {No reviews} one {# review} other {# reviews}}",
     "yourRating": "Your rating",
     "titlePlaceholder": "Title (optional)",
+    "titleLabel": "Review title",
     "commentPlaceholder": "What was it like to use? At least 10 characters",
+    "commentLabel": "Review comment",
     "publish": "Post review",
     "onlyBuyers": "You can only review work that you bought and received.",
     "already": "You already reviewed this listing.",

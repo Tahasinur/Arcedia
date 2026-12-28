@@ -8,7 +8,7 @@
     "sell": "Vende tu trabajo",
     "account": "Mi cuenta",
     "orders": "Mis compras",
-    "sellerCenter": "Centro del vendedor",
+    "sellerCenter": "Centro del creador",
     "admin": "Administración",
     "login": "Ingresar",
     "register": "Crear cuenta",
@@ -21,7 +21,14 @@
     "paymentMethods": "Métodos de pago",
     "commissions": "Encargos",
     "accountNav": "Cuenta y carrito",
-    "categoriesNav": "Categorías"
+    "categoriesNav": "Categorías",
+    "home": "Inicio",
+    "browse": "Explorar",
+    "trades": "Pedidos",
+    "mobileNav": "Navegación móvil",
+    "sellerNav": "Navegación del creador",
+    "adminNav": "Secciones de administración",
+    "pagination": "Paginación"
   },
   "home": {
     "heroTitle": "Compra arte, mods y música para juegos a quienes los crean",
@@ -47,7 +54,8 @@
     "commissions": "Aceptan encargos",
     "commissionsText": "Describe lo que necesitas y el creador lo hace para ti.",
     "games": "Mods para juegos aprobados",
-    "gamesText": "Solo publicamos mods de juegos cuyo editor permite mods de pago. Los juegos de esta demo son inventados."
+    "gamesText": "Solo publicamos mods de juegos cuyo editor permite mods de pago. Los juegos de esta demo son inventados.",
+    "loadError": "No pudimos cargar la tienda en este momento. Intenta de nuevo en un instante."
   },
   "product": {
     "addToCart": "Agregar al carrito",
@@ -66,7 +74,7 @@
     "askSeller": "Preguntar al creador",
     "wishlist": "Guardar en favoritos",
     "option": {
-      "size": "talla",
+      "size": "tamaño",
       "color": "color"
     },
     "saved": "En favoritos",
@@ -149,7 +157,8 @@
     "products": "Trabajos de {name}",
     "by": "Dirigida por {name}",
     "replyRate": "Responde el {percent}% de las reseñas",
-    "byFrom": "Dirigida por {name} desde {city}"
+    "byFrom": "Dirigida por {name} desde {city}",
+    "empty": "Este creador aún no tiene anuncios activos."
   },
   "auth": {
     "loginTitle": "Ingresa a tu cuenta",
@@ -234,7 +243,10 @@
     "photoRemoved": "Foto de perfil eliminada",
     "photoType": "Elige un archivo de imagen.",
     "photoSize": "La imagen supera los 10 MB.",
-    "name": "Nombre"
+    "name": "Nombre",
+    "unknownDevice": "Dispositivo desconocido",
+    "totpCodeLabel": "Código de verificación",
+    "confirmRevoke": "¿Cerrar esta sesión?"
   },
   "sell": {
     "title": "Vende tu trabajo para juegos",
@@ -306,7 +318,9 @@
       "imageSize": "La imagen supera los 10 MB.",
       "needImage": "Agrega al menos una imagen o elige una portada simple.",
       "plainCovers": "¿Aún no tienes imagen? Elige una portada simple y cámbiala después.",
-      "useCover": "Usar la portada simple {n}"
+      "useCover": "Usar la portada simple {n}",
+      "invalidImageUrl": "Escribe una dirección https:// válida para la imagen.",
+      "uploadingImage": "Subiendo imagen…"
     },
     "stats": {
       "products": "Anuncios",
@@ -359,6 +373,16 @@
       "refunding": "Reembolsando",
       "released": "Pagado",
       "reversed": "Reembolsado"
+    },
+    "noTransfers": "Aún no hay transferencias.",
+    "table": {
+      "date": "Fecha",
+      "order": "Pedido",
+      "refunded": "Reembolsado",
+      "gross": "Bruto",
+      "fee": "Comisión",
+      "net": "Neto",
+      "status": "Estado"
     }
   },
   "admin": {
@@ -380,14 +404,44 @@
     "disputes": "Disputas",
     "orders": "Pedidos",
     "gmv": "Ventas totales (GMV)",
-    "commission": "Comisiones"
+    "commission": "Comisiones",
+    "empty": "Aún no hay nada que mostrar aquí.",
+    "confirmAction": "¿Confirmar?",
+    "roles": {
+      "buyer": "Comprador",
+      "seller": "Creador",
+      "admin": "Admin"
+    },
+    "status": {
+      "active": "Activo",
+      "suspended": "Suspendido",
+      "draft": "Borrador",
+      "archived": "Archivado",
+      "blocked": "Bloqueado"
+    },
+    "table": {
+      "user": "Usuario",
+      "roles": "Roles",
+      "status": "Estado",
+      "action": "Acción",
+      "store": "Tienda",
+      "owner": "Propietario",
+      "listing": "Anuncio",
+      "price": "Precio",
+      "case": "Caso",
+      "reason": "Motivo",
+      "amount": "Monto",
+      "when": "Fecha",
+      "event": "Evento",
+      "ip": "IP"
+    }
   },
   "privacy": {
     "title": "Privacidad",
     "intro": "Arcedia es un proyecto estudiantil del curso GED 1005. Esta página explica qué guarda sobre ti y para qué. No muestra anuncios ni vende datos. Los pagos son simulados: no escribas nunca una tarjeta real.",
     "stored": {
       "title": "Qué guarda Arcedia",
-      "text": "Tu nombre, correo y foto, tu idioma y moneda, y tu contraseña de una forma que nadie puede volver a leer. También lo que haces aquí: pedidos, instrucciones de encargos, mensajes, reseñas, favoritos y publicaciones. Para proteger tu cuenta, registra los inicios de sesión con la dirección de internet y el navegador usados. Las conversaciones con el asistente de compras no se guardan."
+      "text": "Tu nombre, correo y foto, tu idioma y moneda, y tu contraseña de una forma que nadie puede volver a leer. También lo que haces aquí: pedidos, instrucciones de encargos, mensajes, reseñas, favoritos y publicaciones. Para proteger tu cuenta, registra los inicios de sesión con la dirección de internet y el navegador usados. Las conversaciones con el asistente de IA no se guardan."
     },
     "google": {
       "title": "Si entras con Google",
@@ -426,7 +480,12 @@
     "back": "Volver",
     "yes": "Sí",
     "no": "No",
-    "notFound": "No encontramos esta página."
+    "notFound": "No encontramos esta página.",
+    "close": "Cerrar",
+    "confirm": "Confirmar",
+    "errorTitle": "Algo salió mal",
+    "errorText": "Ocurrió un error inesperado al cargar esta página. Intenta de nuevo o vuelve al inicio.",
+    "goHome": "Ir al inicio"
   },
   "cart": {
     "title": "Tu carrito",
@@ -502,7 +561,12 @@
     "default": "Predeterminada",
     "holder": "Nombre del titular",
     "holderPlaceholder": "Nombre del titular",
-    "saveCard": "Guardar esta tarjeta para mis próximas compras"
+    "saveCard": "Guardar esta tarjeta para mis próximas compras",
+    "expiryPlaceholder": "MM/AA",
+    "invalidExpiry": "Escribe un mes de vencimiento válido (01–12).",
+    "pendingTitle": "Seguimos confirmando tu pago",
+    "pendingText": "Tu banco aceptó la autorización y estamos esperando la confirmación. Revisa tu pedido antes de volver a intentar para no pagar dos veces.",
+    "stripeUnavailable": "No se pudo cargar Stripe para verificar con tu banco. Recarga la página e intenta de nuevo."
   },
   "orders": {
     "title": "Mis compras",
@@ -523,6 +587,7 @@
     },
     "payNow": "Pagar ahora",
     "cancel": "Cancelar pedido",
+    "confirmCancel": "¿Cancelar este pedido?",
     "openDispute": "Tengo un problema",
     "dispute": "Problema con este trato",
     "reason": "Motivo",
@@ -573,7 +638,10 @@
       "admin": "Arcedia",
       "system": "Sistema"
     },
-    "backToTrade": "Volver al trato"
+    "backToTrade": "Volver al trato",
+    "amountLabel": "Monto del reembolso parcial",
+    "invalidAmount": "Escribe un monto de reembolso mayor que cero.",
+    "confirmAction": "¿Confirmar?"
   },
   "reviews": {
     "title": "Opiniones de compradores",
@@ -581,7 +649,9 @@
     "count": "{count, plural, =0 {Sin reseñas} one {# reseña} other {# reseñas}}",
     "yourRating": "Tu calificación",
     "titlePlaceholder": "Título (opcional)",
+    "titleLabel": "Título de la reseña",
     "commentPlaceholder": "¿Qué tal fue usarlo? Al menos 10 caracteres",
+    "commentLabel": "Comentario de la reseña",
     "publish": "Publicar reseña",
     "onlyBuyers": "Solo puedes reseñar trabajos que compraste y recibiste.",
     "already": "Ya reseñaste este anuncio.",

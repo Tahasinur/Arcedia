@@ -1,11 +1,18 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { CancelOrderButton, PayNowLink } from '@/components/commerce/OrderActions';
 import { StatusPill } from '@/components/commerce/StatusPill';
 import { Link } from '@/i18n/navigation';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
 import { requireUser } from '@/lib/guard';
 import type { OrderView, TradeView } from '@/lib/types';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('orders');
+  return { title: t('title') };
+}
 
 export default async function OrderPage({ params }: PageProps<'/[locale]/account/orders/[id]'>) {
   const { id } = await params;
@@ -13,7 +20,10 @@ export default async function OrderPage({ params }: PageProps<'/[locale]/account
   const t = await getTranslations('orders');
   const locale = await getLocale();
   const [order, trades, payment] = await Promise.all([
-    api<OrderView>(`/orders/${id}`),
+    api<OrderView>(`/orders/${id}`).catch((err) => {
+      if (err instanceof ApiError && [400, 403, 404].includes(err.status)) notFound();
+      throw err;
+    }),
     api<TradeView[]>(`/trades/orders/${id}`).catch(() => [] as TradeView[]),
     api<{ card: { brand: string; last4: string } | null }>(`/payments/orders/${id}`).catch(
       () => null,

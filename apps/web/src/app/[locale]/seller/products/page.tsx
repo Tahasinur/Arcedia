@@ -1,8 +1,14 @@
+import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { SellerProduct } from '@/components/seller/types';
 import { Link } from '@/i18n/navigation';
 import { api } from '@/lib/api';
 import { money } from '@/lib/format';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('seller');
+  return { title: `${t('products')} · ${t('title')}` };
+}
 
 const BADGE = {
   draft: 'bg-stone-100 text-stone-600',

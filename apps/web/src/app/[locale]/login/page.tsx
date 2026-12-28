@@ -1,6 +1,13 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { getTranslations } from 'next-intl/server';
 import { AuthForm, type DemoRole } from '@/components/AuthForm';
 import { api } from '@/lib/api';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('auth');
+  return { title: t('loginTitle') };
+}
 
 export default async function LoginPage() {
   // Without an answer from the API there is nothing to sign in to, so no demo buttons either.

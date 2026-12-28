@@ -113,6 +113,7 @@ export function AuthForm({ mode, demo }: { mode: 'login' | 'register'; demo: Dem
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (busy) return;
     const form = Object.fromEntries(new FormData(e.currentTarget));
     setBusy(true);
     setError('');
@@ -138,17 +139,27 @@ export function AuthForm({ mode, demo }: { mode: 'login' | 'register'; demo: Dem
       <form onSubmit={submit} className="space-y-4">
         <h1 className="font-display text-3xl">{t('mfaTitle')}</h1>
         <p className="text-sm text-stone-600">{t('mfaText')}</p>
-        <input
-          name="code"
-          autoFocus
-          autoComplete="one-time-code"
-          inputMode="numeric"
-          maxLength={9}
-          placeholder="123456"
-          className="field text-center text-2xl tracking-[0.4em]"
-        />
-        {error && <p className="text-sm text-rose-600">{error}</p>}
-        <button disabled={busy} className="btn-primary w-full py-3">
+        <div>
+          <label htmlFor="mfa-code" className="sr-only">
+            {t('mfaCode')}
+          </label>
+          <input
+            id="mfa-code"
+            name="code"
+            autoFocus
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            maxLength={9}
+            placeholder="123456"
+            className="field text-center text-2xl tracking-[0.4em]"
+          />
+        </div>
+        {error && (
+          <p className="text-sm text-rose-600" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" disabled={busy} className="btn-primary w-full py-3">
           {busy && <Spinner />}
           {t('verify')}
         </button>
@@ -221,7 +232,7 @@ export function AuthForm({ mode, demo }: { mode: 'login' | 'register'; demo: Dem
             {error}
           </p>
         )}
-        <button disabled={busy} className="btn-primary w-full py-3">
+        <button type="submit" disabled={busy} className="btn-primary w-full py-3">
           {busy && <Spinner />}
           {mode === 'login' ? t('submitLogin') : t('submitRegister')}
         </button>

@@ -178,4 +178,40 @@ describe('Sprint 1 regressions', () => {
       'wss://api.arcedia.example',
     );
   });
+
+  it('enforces Sprint 4 UX contracts: metadata on all pages, error.tsx, mobile 16px fields & brand accent', async () => {
+    const { existsSync, readdirSync, readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { dateTime, DEFAULT_TIME_ZONE } = await import('./format');
+
+    const localeDir = join(process.cwd(), 'src', 'app', '[locale]');
+    expect(existsSync(join(localeDir, 'error.tsx'))).toBe(true);
+
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = join(dir, entry.name);
+        return entry.isDirectory() ? walk(full) : entry.name === 'page.tsx' ? [full] : [];
+      });
+    const pages = walk(localeDir);
+    const missingMeta = pages.filter((file) => {
+      const rel = file.slice(localeDir.length + 1).replaceAll('\\', '/');
+      if (rel === 'page.tsx' || rel === '[...rest]/page.tsx') return false;
+      return !/export\s+async\s+function\s+generateMetadata\b/.test(readFileSync(file, 'utf8'));
+    });
+    expect(missingMeta).toEqual([]);
+
+    const css = readFileSync(join(process.cwd(), 'src', 'app', 'globals.css'), 'utf8');
+    expect(css).toMatch(/@utility field[\s\S]*text-base\b/);
+
+    for (const rel of [
+      'src/components/commerce/PayClient.tsx',
+      'src/components/account/PaymentMethods.tsx',
+      'src/components/payments/PaymentOverlay.tsx',
+    ]) {
+      expect(readFileSync(join(process.cwd(), rel), 'utf8')).not.toContain('#f97316');
+    }
+
+    expect(DEFAULT_TIME_ZONE).not.toBe('Asia/Dhaka');
+    expect(dateTime('2026-01-15T12:00:00Z', 'en', 'UTC')).toContain('12:00');
+  });
 });

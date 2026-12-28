@@ -26,25 +26,29 @@ const SIZE = 512;
 /** Crops the picture to a centred square and shrinks it before uploading (fast on mobile data). */
 async function squareJpeg(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
-  const side = Math.min(bitmap.width, bitmap.height);
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = Math.min(SIZE, side);
-  canvas
-    .getContext('2d')!
-    .drawImage(
-      bitmap,
-      (bitmap.width - side) / 2,
-      (bitmap.height - side) / 2,
-      side,
-      side,
-      0,
-      0,
-      canvas.width,
-      canvas.height,
+  try {
+    const side = Math.min(bitmap.width, bitmap.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = Math.min(SIZE, side);
+    canvas
+      .getContext('2d')!
+      .drawImage(
+        bitmap,
+        (bitmap.width - side) / 2,
+        (bitmap.height - side) / 2,
+        side,
+        side,
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('image'))), 'image/jpeg', 0.9),
     );
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('image'))), 'image/jpeg', 0.9),
-  );
+  } finally {
+    bitmap.close();
+  }
 }
 
 /** XHR instead of fetch: it reports upload progress for the ring around the photo. */
@@ -65,12 +69,22 @@ function upload(sig: Signature, blob: Blob, onProgress: (p: number) => void) {
   return new Promise<string>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', sig.url);
+    xhr.timeout = 30_000;
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
-    xhr.onload = () =>
-      xhr.status < 300
-        ? resolve(JSON.parse(xhr.responseText).secure_url)
-        : reject(new Error(JSON.parse(xhr.responseText)?.error?.message ?? 'Upload failed'));
+    xhr.onload = () => {
+      try {
+        const parsed = JSON.parse(xhr.responseText);
+        if (xhr.status >= 200 && xhr.status < 300 && typeof parsed?.secure_url === 'string') {
+          resolve(parsed.secure_url);
+        } else {
+          reject(new Error(parsed?.error?.message ?? 'Upload failed'));
+        }
+      } catch {
+        reject(new Error(`Upload failed (${xhr.status || 'network'})`));
+      }
+    };
     xhr.onerror = () => reject(new Error('Upload failed'));
+    xhr.ontimeout = () => reject(new Error('Upload timed out'));
     xhr.send(form);
   });
 }
@@ -93,7 +107,8 @@ export function AvatarUploader({ name, initial }: { name: string; initial: strin
     if (!file) return;
     if (!file.type.startsWith('image/')) return toast.error(t('photoType'));
     if (file.size > 10 * 1024 * 1024) return toast.error(t('photoSize'));
-    setPreview(URL.createObjectURL(file));
+    const objectUrl = URL.createObjectURL(file);
+    setPreview(objectUrl);
     setProgress(0);
     try {
       const [sig, blob] = await Promise.all([
@@ -105,6 +120,7 @@ export function AvatarUploader({ name, initial }: { name: string; initial: strin
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
+      URL.revokeObjectURL(objectUrl);
       setProgress(null);
       setPreview(null);
       if (input.current) input.current.value = '';
@@ -118,8 +134,9 @@ export function AvatarUploader({ name, initial }: { name: string; initial: strin
       toast.success(t('photoRemoved'));
     } catch (err) {
       toast.error((err as Error).message);
+    } finally {
+      setProgress(null);
     }
-    setProgress(null);
   };
 
   const busy = progress !== null;

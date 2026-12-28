@@ -19,13 +19,24 @@ export function CheckoutClient({ currency, email }: { currency: Currency; email:
   const [error, setError] = useState('');
 
   useEffect(() => {
-    call<CartView>('/api/bff/checkout/quote', { body: { currency } }).then(setQuote, (e) =>
-      setError(e.message),
+    let cancelled = false;
+    setError('');
+    call<CartView>('/api/bff/checkout/quote', { body: { currency } }).then(
+      (q) => {
+        if (!cancelled) setQuote(q);
+      },
+      (e) => {
+        if (!cancelled) setError((e as Error).message);
+      },
     );
+    return () => {
+      cancelled = true;
+    };
   }, [currency]);
 
   const place = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (busy) return;
     const form = new FormData(e.currentTarget);
     const brief = String(form.get('brief') ?? '').trim();
     setBusy(true);

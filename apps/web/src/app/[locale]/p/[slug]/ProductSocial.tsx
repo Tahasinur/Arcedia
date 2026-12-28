@@ -48,6 +48,7 @@ export function ProductSocial({ productId, productSlug, storeId, signedIn, ownSt
 
   const ask = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError('');
     try {
@@ -100,7 +101,11 @@ export function ProductSocial({ productId, productSlug, storeId, signedIn, ownSt
             placeholder={t('askPlaceholder')}
             className="field"
           />
-          {error && <p className="text-sm text-rose-600">{error}</p>}
+          {error && (
+            <p className="text-sm text-rose-600" role="alert">
+              {error}
+            </p>
+          )}
           <button disabled={busy || !text.trim()} className="btn-primary px-4 py-2 text-sm">
             {busy && <Spinner />}
             <Send className="h-4 w-4" /> {t('askSend')}

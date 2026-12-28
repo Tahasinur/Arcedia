@@ -27,8 +27,9 @@ export function TradeActions({
     setBusy(true);
     setError('');
     try {
+      const payload = action === 'approve' ? {} : message.trim() ? { message } : {};
       await call(`/api/bff/trades/${tradeId}/${action}`, {
-        body: message.trim() ? { message } : {},
+        body: payload,
       });
       setMessage('');
       setMode(null);
@@ -39,6 +40,12 @@ export function TradeActions({
       // Also after an error: the other side or a deadline may have been first.
       router.refresh();
     }
+  };
+
+  const switchMode = (next: 'approve' | 'changes' | null) => {
+    setMessage('');
+    setError('');
+    setMode(next);
   };
 
   const messageField = (label: string) => (
@@ -78,11 +85,11 @@ export function TradeActions({
 
       {can('approve') && mode === null && (
         <div className="flex flex-wrap gap-3">
-          <button type="button" className="btn-accent" onClick={() => setMode('approve')}>
+          <button type="button" className="btn-accent" onClick={() => switchMode('approve')}>
             {t('approve')}
           </button>
           {can('request_changes') && (
-            <button type="button" className="btn-outline" onClick={() => setMode('changes')}>
+            <button type="button" className="btn-outline" onClick={() => switchMode('changes')}>
               {t('changes', { count: revisionsLeft })}
             </button>
           )}
@@ -100,7 +107,7 @@ export function TradeActions({
             >
               {t('approveNow')}
             </button>
-            <button type="button" className="btn-outline" onClick={() => setMode(null)}>
+            <button type="button" className="btn-outline" onClick={() => switchMode(null)}>
               {t('back')}
             </button>
           </div>
@@ -116,10 +123,10 @@ export function TradeActions({
         >
           {messageField(t('changesMessage'))}
           <div className="flex flex-wrap gap-3">
-            <button className="btn-primary" disabled={busy || !message.trim()}>
+            <button type="submit" className="btn-primary" disabled={busy || !message.trim()}>
               {t('changesSend')}
             </button>
-            <button type="button" className="btn-outline" onClick={() => setMode(null)}>
+            <button type="button" className="btn-outline" onClick={() => switchMode(null)}>
               {t('back')}
             </button>
           </div>

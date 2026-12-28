@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from '@/i18n/navigation';
 import { call } from '@/lib/client';
 import { useRealtime } from '@/lib/realtime';
+import { toast } from '@/lib/toast';
 import { PanelLoader } from '@/components/ui/Spinner';
 
 export interface AppNotification {
@@ -48,12 +49,24 @@ export function NotificationBell({ initialUnread }: { initialUnread: number }) {
   const [unread, setUnread] = useState(initialUnread);
   const [items, setItems] = useState<AppNotification[] | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const seqRef = useRef(0);
 
   useEffect(() => {
     const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && open) {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, []);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
 
   useRealtime<AppNotification>('notification', (n) => {
     setUnread((u) => u + 1);
@@ -64,17 +77,39 @@ export function NotificationBell({ initialUnread }: { initialUnread: number }) {
     const next = !open;
     setOpen(next);
     if (!next) return;
-    const list = await call<AppNotification[]>('/api/bff/notifications').catch(() => []);
-    setItems(list);
-    if (unread > 0) {
+    const seq = ++seqRef.current;
+    try {
+      const list = await call<AppNotification[]>('/api/bff/notifications');
+      if (seq !== seqRef.current) return;
+      setItems(list);
+    } catch (err) {
+      if (seq !== seqRef.current) return;
+      setItems((prev) => prev ?? []);
+      toast.error((err as Error).message);
+      return;
+    }
+    const previousUnread = unread;
+    if (previousUnread > 0) {
       setUnread(0);
-      await call('/api/bff/notifications/read', { body: {} }).catch(() => undefined);
+      try {
+        await call('/api/bff/notifications/read', { body: {} });
+      } catch (err) {
+        setUnread((cur) => cur + previousUnread);
+        toast.error((err as Error).message);
+      }
     }
   };
 
   return (
-    <div ref={ref} className="relative">
+    <div
+      ref={ref}
+      className="relative"
+      onBlur={(e) => {
+        if (open && !ref.current?.contains(e.relatedTarget as Node)) setOpen(false);
+      }}
+    >
       <button
+        ref={triggerRef}
         type="button"
         onClick={toggle}
         className="relative grid min-h-[44px] min-w-[44px] place-items-center rounded-lg hover:bg-white/15"
@@ -83,7 +118,7 @@ export function NotificationBell({ initialUnread }: { initialUnread: number }) {
       >
         <Bell className="h-5 w-5" />
         {unread > 0 && (
-          <span className="absolute top-0.5 right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[11px] font-bold text-white">
+          <span className="absolute top-0.5 right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-rose-700 px-1 text-[11px] font-bold text-white">
             {unread > 9 ? '9+' : unread}
           </span>
         )}

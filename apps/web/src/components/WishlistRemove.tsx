@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useRouter } from '@/i18n/navigation';
 import { call } from '@/lib/client';
+import { toast } from '@/lib/toast';
 import { Spinner } from '@/components/ui/Spinner';
 
 export function WishlistRemove({ productId }: { productId: string }) {
@@ -19,10 +20,16 @@ export function WishlistRemove({ productId }: { productId: string }) {
       title={t('remove')}
       onClick={async () => {
         setBusy(true);
-        await call(`/api/bff/wishlist/${productId}`, { method: 'DELETE' }).catch(() => undefined);
-        router.refresh();
+        try {
+          await call(`/api/bff/wishlist/${productId}`, { method: 'DELETE' });
+          router.refresh();
+        } catch (err) {
+          toast.error((err as Error).message);
+        } finally {
+          setBusy(false);
+        }
       }}
-      className="grid h-8 w-8 place-items-center rounded-full bg-white ring-1 ring-stone-200 hover:ring-ink"
+      className="grid h-9 w-9 place-items-center rounded-full bg-white ring-1 ring-stone-200 hover:ring-ink"
     >
       {busy ? <Spinner /> : <X className="h-4 w-4" />}
     </button>

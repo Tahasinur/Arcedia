@@ -6,6 +6,8 @@ import { useRouter } from '@/i18n/navigation';
 import { call } from '@/lib/client';
 import { money } from '@/lib/format';
 import type { DisputeView } from '@/lib/types';
+import { ConfirmButton } from '../ui/ConfirmButton';
+import { Spinner } from '../ui/Spinner';
 
 export function DisputeThread({ dispute }: { dispute: DisputeView }) {
   const t = useTranslations('disputes');
@@ -13,10 +15,13 @@ export function DisputeThread({ dispute }: { dispute: DisputeView }) {
   const router = useRouter();
   const [text, setText] = useState('');
   const [amount, setAmount] = useState('');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const fmt = (n: number) => money(n, dispute.currency, locale);
 
   const act = async (path: string, body: unknown) => {
+    if (busy) return;
+    setBusy(true);
     setError('');
     try {
       await call(`/api/bff${path}`, { body });
@@ -24,6 +29,8 @@ export function DisputeThread({ dispute }: { dispute: DisputeView }) {
       router.refresh();
     } catch (err) {
       setError((err as Error).message);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -51,87 +58,116 @@ export function DisputeThread({ dispute }: { dispute: DisputeView }) {
             if (text.trim()) void act(`/disputes/${dispute.id}/messages`, { text });
           }}
         >
+          <label htmlFor="dispute-message" className="sr-only">
+            {t('message')}
+          </label>
           <input
+            id="dispute-message"
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={t('message')}
             className="field"
           />
-          <button className="btn-primary">{t('send')}</button>
+          <button disabled={busy || !text.trim()} className="btn-primary min-h-[44px]">
+            {busy && <Spinner className="h-4 w-4" />}
+            {t('send')}
+          </button>
         </form>
       )}
       <div className="flex flex-wrap gap-2">
         {dispute.viewerRole === 'buyer' && ['open', 'seller_rejected'].includes(dispute.status) && (
-          <button
-            type="button"
-            className="btn-outline"
-            onClick={() => act(`/disputes/${dispute.id}/escalate`, {})}
-          >
-            {t('escalate')}
-          </button>
+          <ConfirmButton
+            label={t('escalate')}
+            confirmLabel={t('confirmAction')}
+            disabled={busy}
+            className="btn-outline min-h-[44px]"
+            confirmClassName="btn-primary min-h-[44px]"
+            onConfirm={() => act(`/disputes/${dispute.id}/escalate`, {})}
+          />
         )}
         {dispute.viewerRole === 'seller' && dispute.status === 'open' && (
           <>
-            <button
-              type="button"
-              className="btn-accent"
-              onClick={() => act(`/disputes/${dispute.id}/respond`, { action: 'accept', text })}
-            >
-              {t('accept')} ({fmt(dispute.requestedAmount)})
-            </button>
-            <button
-              type="button"
-              className="btn-outline"
-              onClick={() => act(`/disputes/${dispute.id}/respond`, { action: 'reject', text })}
-            >
-              {t('reject')}
-            </button>
+            <ConfirmButton
+              label={`${t('accept')} (${fmt(dispute.requestedAmount)})`}
+              confirmLabel={t('confirmAction')}
+              disabled={busy}
+              className="btn-accent min-h-[44px]"
+              confirmClassName="btn bg-rose-700 min-h-[44px] text-white hover:bg-rose-800"
+              onConfirm={() => act(`/disputes/${dispute.id}/respond`, { action: 'accept', text })}
+            />
+            <ConfirmButton
+              label={t('reject')}
+              confirmLabel={t('confirmAction')}
+              disabled={busy}
+              className="btn-outline min-h-[44px]"
+              confirmClassName="btn-primary min-h-[44px]"
+              onConfirm={() => act(`/disputes/${dispute.id}/respond`, { action: 'reject', text })}
+            />
           </>
         )}
         {dispute.viewerRole === 'admin' && !closed && (
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              className="btn-accent"
-              onClick={() =>
+            <ConfirmButton
+              label={t('resolution.refund')}
+              confirmLabel={t('confirmAction')}
+              disabled={busy}
+              className="btn-accent min-h-[44px]"
+              confirmClassName="btn bg-rose-700 min-h-[44px] text-white hover:bg-rose-800"
+              onConfirm={() =>
                 act(`/admin/disputes/${dispute.id}/resolve`, { resolution: 'refund', text })
               }
-            >
-              {t('resolution.refund')}
-            </button>
+            />
+            <label htmlFor="dispute-partial-amount" className="sr-only">
+              {t('amountLabel')}
+            </label>
             <input
+              id="dispute-partial-amount"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               type="number"
-              placeholder="$"
+              min="0.01"
+              step="0.01"
+              placeholder={dispute.currency === 'BDT' ? '৳' : '$'}
               className="field w-32"
             />
-            <button
-              type="button"
-              className="btn-outline"
-              onClick={() =>
-                act(`/admin/disputes/${dispute.id}/resolve`, {
+            <ConfirmButton
+              label={t('resolution.partial_refund')}
+              confirmLabel={t('confirmAction')}
+              disabled={busy}
+              className="btn-outline min-h-[44px]"
+              confirmClassName="btn bg-rose-700 min-h-[44px] text-white hover:bg-rose-800"
+              onConfirm={() => {
+                const parsed = Number(amount);
+                const minor = Math.round(parsed * 100);
+                if (!Number.isFinite(parsed) || minor <= 0) {
+                  setError(t('invalidAmount'));
+                  return;
+                }
+                return act(`/admin/disputes/${dispute.id}/resolve`, {
                   resolution: 'partial_refund',
-                  amount: Math.round(Number(amount) * 100),
+                  amount: minor,
                   text,
-                })
-              }
-            >
-              {t('resolution.partial_refund')}
-            </button>
-            <button
-              type="button"
-              className="btn-outline"
-              onClick={() =>
+                });
+              }}
+            />
+            <ConfirmButton
+              label={t('resolution.rejected')}
+              confirmLabel={t('confirmAction')}
+              disabled={busy}
+              className="btn-outline min-h-[44px]"
+              confirmClassName="btn-primary min-h-[44px]"
+              onConfirm={() =>
                 act(`/admin/disputes/${dispute.id}/resolve`, { resolution: 'rejected', text })
               }
-            >
-              {t('resolution.rejected')}
-            </button>
+            />
           </div>
         )}
       </div>
-      {error && <p className="text-sm text-rose-600">{error}</p>}
+      {error && (
+        <p className="text-sm text-rose-600" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

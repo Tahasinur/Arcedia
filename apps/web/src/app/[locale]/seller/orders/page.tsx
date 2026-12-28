@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { Currency } from '@arcedia/contracts';
 import { StatusPill } from '@/components/commerce/StatusPill';
@@ -5,6 +6,11 @@ import { Link } from '@/i18n/navigation';
 import { api } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
 import type { OrderLineView, TradeView } from '@/lib/types';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('seller');
+  return { title: `${t('orders')} · ${t('title')}` };
+}
 
 interface Row {
   id: string;

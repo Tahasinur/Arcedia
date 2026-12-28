@@ -89,7 +89,7 @@ export function CopywriterPanel({
           <select
             value={tone}
             onChange={(e) => setTone(e.target.value)}
-            className="rounded-lg border border-stone-300 bg-white px-2 py-1"
+            className="min-h-[36px] rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-base sm:text-sm"
           >
             {(['professional', 'friendly', 'premium'] as const).map((k) => (
               <option key={k} value={k}>

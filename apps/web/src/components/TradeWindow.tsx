@@ -19,7 +19,7 @@ export async function TradeWindow({ product }: { product: ProductSummary }) {
         <div className="grid grid-cols-[2fr_3fr] gap-2 sm:gap-3">
           <div className={slot}>
             <p className="text-sm text-stone-200">{t('you')}</p>
-            <div className="grid flex-1 animate-[drop-in_0.5s_0.3s_cubic-bezier(0.3,1.4,0.6,1)_both] place-items-center py-3 text-center">
+            <div className="grid flex-1 motion-safe:animate-[drop-in_0.5s_0.3s_cubic-bezier(0.3,1.4,0.6,1)_both] place-items-center py-3 text-center">
               <div>
                 <p className="text-2xl font-bold text-gold sm:text-3xl">
                   {money(product.price, product.currency, locale)}
@@ -45,8 +45,11 @@ export async function TradeWindow({ product }: { product: ProductSummary }) {
             <p className="font-medium text-white group-hover:underline">{product.title}</p>
           </Link>
         </div>
-        <div className="relative mt-2 overflow-hidden bg-night sm:mt-3">
-          <span className="absolute inset-0 origin-left animate-[seal_0.6s_0.9s_ease-out_both] bg-gold" />
+        <div className="relative mt-2 overflow-hidden bg-gold sm:mt-3">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 origin-left bg-white/25 motion-safe:animate-[seal_0.5s_0.15s_ease-out_both]"
+          />
           <p className="relative flex items-center justify-center gap-2 px-3 py-2.5 text-center text-sm font-semibold text-ink">
             <Lock className="h-4 w-4 shrink-0" /> {t('status')}
           </p>
