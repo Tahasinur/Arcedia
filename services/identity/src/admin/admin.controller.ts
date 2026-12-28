@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -10,7 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { ArrayNotEmpty, IsArray, IsIn, IsOptional } from 'class-validator';
+import { ArrayNotEmpty, ArrayUnique, IsArray, IsIn, IsOptional } from 'class-validator';
 import { desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { ROLES } from '@arcedia/contracts';
 import type pg from 'pg';
@@ -31,6 +32,7 @@ class UpdateUserDto {
   @IsOptional()
   @IsArray()
   @ArrayNotEmpty()
+  @ArrayUnique()
   @IsIn(ROLES, { each: true })
   roles?: string[];
 }
@@ -84,6 +86,12 @@ export class AdminController {
     @CurrentUser() admin: AuthUser,
     @Meta() meta: RequestMeta,
   ) {
+    if (
+      id === admin.sub &&
+      (dto.status === 'suspended' || (dto.roles && !dto.roles.includes('admin')))
+    ) {
+      throw new BadRequestException('Cannot suspend or remove admin role from your own account');
+    }
     const [user] = await this.db
       .update(users)
       .set({ ...dto, updatedAt: new Date() })

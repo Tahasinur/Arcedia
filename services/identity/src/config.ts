@@ -17,6 +17,16 @@ export const config = () => ({
   refreshTtlDays: Number(serviceEnv(S, 'REFRESH_TOKEN_TTL_DAYS', '30')),
   googleClientId: optionalServiceEnv(S, 'GOOGLE_CLIENT_ID'),
   googleClientSecret: optionalServiceEnv(S, 'GOOGLE_CLIENT_SECRET'),
+  /** Explicit allowlist of OAuth callback URIs (comma-separated). Also allows SITE_URL & CORS_ORIGINS callbacks. */
+  googleRedirectUris: (optionalServiceEnv(S, 'GOOGLE_REDIRECT_URIS') ?? '')
+    .split(',')
+    .map((u) => u.trim())
+    .filter(Boolean),
+  corsOrigins: (optionalServiceEnv(S, 'CORS_ORIGINS') ?? '')
+    .split(',')
+    .map((u) => u.trim())
+    .filter(Boolean),
+  siteUrl: optionalServiceEnv(S, 'SITE_URL')?.replace(/\/$/, ''),
   /** cloudinary://key:secret@cloud: signs the browser's direct avatar uploads. */
   cloudinaryUrl: optionalServiceEnv(S, 'CLOUDINARY_URL'),
   /** One-click sign-in as a demo buyer or seller, and their published password. */

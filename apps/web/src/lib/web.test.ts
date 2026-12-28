@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { SignJWT } from 'jose';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { call } from './client';
+import { contentSecurityPolicy } from './csp';
 import { discountPercent, money } from './format';
 import { refreshTokensDetailed } from './gateway';
 import { disconnectRealtime, sharedSocket } from './realtime';
@@ -167,5 +168,14 @@ describe('Sprint 1 regressions', () => {
       ),
     );
     expect(await pending).toBeNull();
+  });
+
+  it('claimsOf rejects expired tokens (SEC-10) and CSP safely handles invalid gateway URLs (REL-07)', async () => {
+    expect(claimsOf(await jwt(-5))).toBeNull();
+    expect(isExpired(await jwt(-5), 0)).toBe(true);
+    expect(() => contentSecurityPolicy('not a url')).not.toThrow();
+    expect(contentSecurityPolicy('https://api.arcedia.example')).toContain(
+      'wss://api.arcedia.example',
+    );
   });
 });

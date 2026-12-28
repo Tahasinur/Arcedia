@@ -162,7 +162,11 @@ export class AuthService {
     if (user.status !== 'active') throw new ForbiddenException('Account suspended');
     await this.throttle.spendCodeAttempt(user.id);
 
-    if (await this.totp.check(user.totpSecret, code)) {
+    const totpStep = await this.totp.verifyStep(user.totpSecret, code);
+    if (totpStep !== null) {
+      if (!(await this.throttle.consumeTotpStep(user.id, totpStep))) {
+        throw new UnauthorizedException('Verification code already used, wait for the next code');
+      }
       if (!(await this.throttle.consumeMfaToken(jti))) {
         throw new UnauthorizedException('Verification expired, sign in again');
       }
@@ -208,12 +212,14 @@ export class AuthService {
     code: string,
     redirectUri: string,
     meta: RequestMeta,
+    codeVerifier?: string,
   ): Promise<LoginResult> {
-    const profile = await this.google.exchange(code, redirectUri);
+    const profile = await this.google.exchange(code, redirectUri, codeVerifier);
     let [user] = await this.db.select().from(users).where(eq(users.googleSub, profile.sub));
     if (!user) {
       const existing = await this.findByEmail(profile.email);
       if (existing) {
+        if (existing.status !== 'active') throw new ForbiddenException('Account suspended');
         // Sign-up does not verify the email, so someone else may have made this account and be
         // waiting inside it. Google proves who owns the address: the old password and every
         // open session stop working. An account with two-factor is never linked on its own.
@@ -233,21 +239,36 @@ export class AuthService {
         await this.tokens.revokeAll(existing.id);
         await this.audit.record('google_linked', existing.id, meta);
       } else {
-        [user] = await this.db
-          .insert(users)
-          .values({
-            email: profile.email.toLowerCase(),
-            name: profile.name,
-            googleSub: profile.sub,
-            avatarUrl: profile.picture,
-          })
-          .returning();
-        await this.bus.publish('user.registered', {
-          userId: user.id,
-          email: user.email,
-          name: user.name,
-          locale: user.locale,
-        });
+        const client = await this.pool.connect();
+        try {
+          await client.query('BEGIN');
+          const { rows } = await client.query<{ id: string }>(
+            `INSERT INTO users (email, name, google_sub, avatar_url)
+             VALUES ($1, $2, $3, $4) RETURNING id`,
+            [
+              profile.email.toLowerCase(),
+              profile.name.trim() || profile.email.toLowerCase(),
+              profile.sub,
+              profile.picture ?? null,
+            ],
+          );
+          await stageEvent(
+            client,
+            this.bus.build('user.registered', {
+              userId: rows[0].id,
+              email: profile.email.toLowerCase(),
+              name: profile.name.trim() || profile.email.toLowerCase(),
+              locale: 'en',
+            }),
+          );
+          await client.query('COMMIT');
+          [user] = await this.db.select().from(users).where(eq(users.id, rows[0].id));
+        } catch (error) {
+          await client.query('ROLLBACK').catch(() => undefined);
+          throw error;
+        } finally {
+          client.release();
+        }
         await this.audit.record('register', user.id, meta, { provider: 'google' });
       }
     }
@@ -256,13 +277,13 @@ export class AuthService {
   }
 
   /** One-click access to the seeded demo accounts (see DEMO_LOGIN and DEMO_ADMIN). */
-  async demoLogin(role: 'buyer' | 'seller' | 'admin', meta: RequestMeta): Promise<AuthTokens> {
+  async demoLogin(role: 'buyer' | 'seller' | 'admin', meta: RequestMeta): Promise<LoginResult> {
     if (!this.demoAllowed(role === 'admin')) throw new NotFoundException();
     const email = { buyer: BUYERS[0].email, seller: SELLERS[0].email, admin: ADMIN.email }[role];
     const user = await this.findByEmail(email);
     if (!user) throw new NotFoundException('Demo data not loaded yet');
-    await this.audit.record('login_demo', user.id, meta, { role });
-    return this.tokens.issue(user, meta);
+    if (user.status !== 'active') throw new ForbiddenException('Account suspended');
+    return this.completeLogin(user, meta, 'login_demo');
   }
 
   async logout(refreshToken: string, meta: RequestMeta) {
@@ -272,6 +293,7 @@ export class AuthService {
 
   async setupTotp(userId: string) {
     const [user] = await this.db.select().from(users).where(eq(users.id, userId));
+    if (!user) throw new NotFoundException();
     if (user.totpEnabled) throw new ConflictException('Two-factor authentication is already on');
     const { secret, otpauthUrl, qrCode, encrypted } = await this.totp.createSecret(user.email);
     await this.db.update(users).set({ totpSecret: encrypted }).where(eq(users.id, userId));
@@ -280,10 +302,12 @@ export class AuthService {
 
   async enableTotp(userId: string, code: string, meta: RequestMeta) {
     const [user] = await this.db.select().from(users).where(eq(users.id, userId));
+    if (!user) throw new NotFoundException();
     if (!user.totpSecret) throw new BadRequestException('Start the setup first');
     if (user.totpEnabled) throw new ConflictException('Two-factor authentication is already on');
     await this.throttle.spendCodeAttempt(userId);
-    if (!(await this.totp.check(user.totpSecret, code))) {
+    const step = await this.totp.verifyStep(user.totpSecret, code);
+    if (step === null || !(await this.throttle.consumeTotpStep(userId, step))) {
       throw new BadRequestException('Invalid verification code');
     }
     await this.throttle.resetCodeAttempts(userId);
@@ -299,18 +323,49 @@ export class AuthService {
 
   async disableTotp(userId: string, code: string, meta: RequestMeta) {
     const [user] = await this.db.select().from(users).where(eq(users.id, userId));
+    if (!user) throw new NotFoundException();
     if (!user.totpEnabled || !user.totpSecret)
       throw new BadRequestException('Two-factor authentication is off');
     await this.throttle.spendCodeAttempt(userId);
-    if (!(await this.totp.check(user.totpSecret, code))) {
-      throw new BadRequestException('Invalid verification code');
+    const totpStep = await this.totp.verifyStep(user.totpSecret, code);
+    if (totpStep !== null) {
+      if (!(await this.throttle.consumeTotpStep(userId, totpStep))) {
+        throw new BadRequestException('Verification code already used, wait for the next code');
+      }
+      await this.db.transaction(async (tx) => {
+        await tx
+          .update(users)
+          .set({ totpEnabled: false, totpSecret: null })
+          .where(eq(users.id, userId));
+        await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, userId));
+      });
+    } else {
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN');
+        const { rowCount } = await client.query(
+          `UPDATE recovery_codes SET used_at = now()
+           WHERE user_id = $1 AND code_hash = $2 AND used_at IS NULL`,
+          [userId, sha256(code.trim().toLowerCase())],
+        );
+        if (!rowCount) {
+          await client.query('ROLLBACK');
+          throw new BadRequestException('Invalid verification code');
+        }
+        await client.query(
+          `UPDATE users SET totp_enabled = false, totp_secret = null WHERE id = $1`,
+          [userId],
+        );
+        await client.query(`DELETE FROM recovery_codes WHERE user_id = $1`, [userId]);
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
+      }
     }
     await this.throttle.resetCodeAttempts(userId);
-    await this.db
-      .update(users)
-      .set({ totpEnabled: false, totpSecret: null })
-      .where(eq(users.id, userId));
-    await this.db.delete(recoveryCodes).where(eq(recoveryCodes.userId, userId));
     await this.audit.record('2fa_disabled', userId, meta);
   }
 }

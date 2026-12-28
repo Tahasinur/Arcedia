@@ -1,8 +1,18 @@
-import { Controller, HttpCode, Inject, Post, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Controller,
+  ForbiddenException,
+  HttpCode,
+  Inject,
+  Post,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { v2 as cloudinary } from 'cloudinary';
+import type { Model } from 'mongoose';
 import { CurrentUser, Roles, type AuthUser } from '@arcedia/service-kit';
 import { CONFIG, type CatalogConfig } from '../config.js';
+import { StoreView } from '../stores/store.schema.js';
 
 /**
  * Signed direct uploads: the browser sends images straight to Cloudinary with a signature
@@ -14,7 +24,10 @@ import { CONFIG, type CatalogConfig } from '../config.js';
 export class UploadsController {
   private readonly credentials?: { cloudName: string; apiKey: string; apiSecret: string };
 
-  constructor(@Inject(CONFIG) config: CatalogConfig) {
+  constructor(
+    @Inject(CONFIG) config: CatalogConfig,
+    @InjectModel(StoreView.name) private readonly stores: Model<StoreView>,
+  ) {
     const match = config.cloudinaryUrl?.match(/^cloudinary:\/\/(\d+):([^@]+)@(.+)$/);
     if (match) this.credentials = { apiKey: match[1], apiSecret: match[2], cloudName: match[3] };
   }
@@ -23,7 +36,10 @@ export class UploadsController {
   @Post('signature')
   @HttpCode(200)
   @ApiOperation({ summary: 'Parameters for a signed Cloudinary upload' })
-  sign(@CurrentUser() user: AuthUser) {
+  async sign(@CurrentUser() user: AuthUser) {
+    if (!user.storeId) throw new ForbiddenException('Open a store first');
+    const store = await this.stores.findById(user.storeId).lean();
+    if (store?.suspended) throw new ForbiddenException('This store is suspended');
     if (!this.credentials) {
       throw new ServiceUnavailableException(
         'Image uploads are not configured; paste image URLs instead',

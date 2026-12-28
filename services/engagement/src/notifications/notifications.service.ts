@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { ServiceClients } from '../clients/clients.js';
@@ -77,6 +77,8 @@ const fill = (text: string, params: Params) =>
 
 @Injectable()
 export class NotificationsService {
+  private readonly logger = new Logger(NotificationsService.name);
+
   constructor(
     @InjectModel(Notification.name) private readonly notifications: Model<Notification>,
     @Inject(CONFIG) private readonly config: EngagementConfig,
@@ -91,21 +93,68 @@ export class NotificationsService {
     this.realtime.toUser(userId, 'notification', doc.toObject());
     if (email && EMAIL[type]) {
       const [contact] = await this.clients.contacts([userId]);
-      if (contact) {
-        const copy = EMAIL[type][contact.locale === 'en' ? 'en' : 'es'];
-        await this.mailer.send(
-          contact.email,
-          fill(copy[0], params),
-          fill(copy[0], params),
-          fill(copy[1], params),
-          {
-            label: contact.locale === 'en' ? 'Open Arcedia' : 'Ir a Arcedia',
-            url: `${this.config.siteUrl}/${contact.locale === 'en' ? 'en' : 'es'}${link}`,
-          },
-        );
-      }
+      if (contact) await this.sendEmail(contact, type, params, link);
     }
     return doc;
+  }
+
+  /** Batched fan-out: bulk inserts notifications, batches contact lookups (200/req), and caps SMTP concurrency. */
+  async notifyMany(
+    userIds: string[],
+    type: string,
+    params: Params,
+    link: string,
+    email = false,
+    emailConcurrency = 5,
+  ) {
+    const unique = [...new Set(userIds.filter(Boolean))];
+    if (!unique.length) return;
+    const workers = Math.max(1, Math.floor(emailConcurrency));
+    const CHUNK = 200;
+    for (let i = 0; i < unique.length; i += CHUNK) {
+      const batch = unique.slice(i, i + CHUNK);
+      const docs = await this.notifications.insertMany(
+        batch.map((userId) => ({ userId, type, params, link })),
+        { ordered: false },
+      );
+      for (const doc of docs) {
+        this.realtime.toUser(doc.userId, 'notification', doc.toObject());
+      }
+      if (email && EMAIL[type]) {
+        const contacts = await this.clients.contacts(batch);
+        let cursor = 0;
+        const worker = async () => {
+          while (cursor < contacts.length) {
+            const contact = contacts[cursor++];
+            try {
+              await this.sendEmail(contact, type, params, link);
+            } catch (err) {
+              this.logger.warn(`email send failed for ${contact.id}: ${(err as Error).message}`);
+            }
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(workers, contacts.length) }, worker));
+      }
+    }
+  }
+
+  private async sendEmail(
+    contact: { email: string; locale: string },
+    type: string,
+    params: Params,
+    link: string,
+  ) {
+    const copy = EMAIL[type][contact.locale === 'en' ? 'en' : 'es'];
+    await this.mailer.send(
+      contact.email,
+      fill(copy[0], params),
+      fill(copy[0], params),
+      fill(copy[1], params),
+      {
+        label: contact.locale === 'en' ? 'Open Arcedia' : 'Ir a Arcedia',
+        url: `${this.config.siteUrl}/${contact.locale === 'en' ? 'en' : 'es'}${link}`,
+      },
+    );
   }
 
   list(userId: string) {

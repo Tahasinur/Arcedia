@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { isProduction } from '@arcedia/service-kit';
 import { CONFIG, type IdentityConfig } from '../config.js';
 
 export interface GoogleProfile {
@@ -15,8 +16,9 @@ export interface GoogleProfile {
 }
 
 const GOOGLE_JWKS = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
+const CALLBACK_PATH = '/api/auth/google/callback';
 
-/** OAuth 2.0 authorization-code flow with Google, done server side (no client secret in the browser). */
+/** OAuth 2.0 authorization-code + PKCE (S256) flow with Google, done server side. */
 @Injectable()
 export class GoogleService {
   constructor(@Inject(CONFIG) private readonly config: IdentityConfig) {}
@@ -25,21 +27,63 @@ export class GoogleService {
     return Boolean(this.config.googleClientId && this.config.googleClientSecret);
   }
 
-  authorizationUrl(redirectUri: string, state: string) {
+  /** Rejects arbitrary redirect URIs to prevent open-redirect / code interception (RFC 9700). */
+  assertAllowedRedirectUri(redirectUri: string): string {
+    let parsed: URL;
+    try {
+      parsed = new URL(redirectUri);
+    } catch {
+      throw new BadRequestException('Invalid redirect URI');
+    }
+    if (isProduction() && parsed.protocol !== 'https:') {
+      throw new BadRequestException('HTTPS redirect URI required in production');
+    }
+    if (parsed.pathname !== CALLBACK_PATH || parsed.search || parsed.hash) {
+      throw new BadRequestException('Redirect URI not allowed');
+    }
+    const normalized = parsed.toString();
+    const allowlist = new Set<string>();
+    const addAllowed = (candidate: string) => {
+      try {
+        allowlist.add(new URL(candidate).toString());
+      } catch {
+        // Ignore malformed configuration entries
+      }
+    };
+    for (const uri of this.config.googleRedirectUris) addAllowed(uri);
+    if (this.config.siteUrl) addAllowed(`${this.config.siteUrl}${CALLBACK_PATH}`);
+    for (const origin of this.config.corsOrigins ?? []) {
+      addAllowed(`${origin.replace(/\/$/, '')}${CALLBACK_PATH}`);
+    }
+    if (!isProduction()) {
+      const localHost = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+      if (parsed.protocol === 'http:' && localHost) return normalized;
+    }
+    if (allowlist.has(normalized)) return normalized;
+    throw new BadRequestException('Redirect URI not allowed');
+  }
+
+  authorizationUrl(redirectUri: string, state: string, codeChallenge?: string) {
     if (!this.enabled) throw new ServiceUnavailableException('Google sign-in is not configured');
+    const safeRedirect = this.assertAllowedRedirectUri(redirectUri);
     const params = new URLSearchParams({
       client_id: this.config.googleClientId!,
-      redirect_uri: redirectUri,
+      redirect_uri: safeRedirect,
       response_type: 'code',
       scope: 'openid email profile',
       state,
       prompt: 'select_account',
+      ...(codeChallenge && {
+        code_challenge: codeChallenge,
+        code_challenge_method: 'S256',
+      }),
     });
     return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
   }
 
-  async exchange(code: string, redirectUri: string): Promise<GoogleProfile> {
+  async exchange(code: string, redirectUri: string, codeVerifier?: string): Promise<GoogleProfile> {
     if (!this.enabled) throw new ServiceUnavailableException('Google sign-in is not configured');
+    const safeRedirect = this.assertAllowedRedirectUri(redirectUri);
     const response = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -47,8 +91,9 @@ export class GoogleService {
         code,
         client_id: this.config.googleClientId!,
         client_secret: this.config.googleClientSecret!,
-        redirect_uri: redirectUri,
+        redirect_uri: safeRedirect,
         grant_type: 'authorization_code',
+        ...(codeVerifier && { code_verifier: codeVerifier }),
       }),
       signal: AbortSignal.timeout(8000),
     });

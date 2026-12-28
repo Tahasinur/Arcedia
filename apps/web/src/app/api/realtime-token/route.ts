@@ -3,10 +3,8 @@ import { clientHeadersOf } from '@/lib/bff';
 import { refreshTokensDetailed, type RefreshedTokens } from '@/lib/gateway';
 import { ACCESS_COOKIE, authCookies, isExpired, REFRESH_COOKIE } from '@/lib/session';
 
-const PUBLIC_GATEWAY_URL = (process.env.PUBLIC_GATEWAY_URL ?? 'http://localhost:4000').replace(
-  /\/$/,
-  '',
-);
+const publicGatewayUrl = () =>
+  (process.env.PUBLIC_GATEWAY_URL || 'http://localhost:4000').replace(/\/$/, '');
 
 /**
  * WebSockets can't go through the BFF, so the browser connects to the gateway directly. This
@@ -38,7 +36,7 @@ export async function GET(request: NextRequest) {
   }
 
   const response = NextResponse.json(
-    { token: access, url: PUBLIC_GATEWAY_URL, path: '/api/realtime/socket.io' },
+    { token: access, url: publicGatewayUrl(), path: '/api/realtime/socket.io' },
     { headers: { 'Cache-Control': 'no-store' } },
   );
   if (renewed)

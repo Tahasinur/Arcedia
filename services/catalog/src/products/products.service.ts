@@ -383,7 +383,7 @@ export class ProductsService implements OnModuleInit {
   }
 
   async related(slug: string, currency: Currency) {
-    const product = await this.products.findOne({ slug }).lean();
+    const product = await this.products.findOne({ slug, ...LIVE }).lean();
     if (!product) throw new NotFoundException();
     const items = await this.products
       .find({ _id: { $ne: product._id }, ...LIVE, category: product.category })
@@ -571,6 +571,12 @@ export class ProductsService implements OnModuleInit {
     const product = await this.owned(id, user);
     if (product.status === 'blocked')
       throw new ForbiddenException('This product was blocked by moderation');
+    if (!user.roles.includes('admin')) {
+      const store = await this.stores.findById(product.storeId).lean();
+      if (product.storeSuspended || store?.suspended) {
+        throw new ForbiddenException('This store is suspended');
+      }
+    }
     const wasActive = product.status === 'active';
     const oldPrice = product.priceUsd;
 

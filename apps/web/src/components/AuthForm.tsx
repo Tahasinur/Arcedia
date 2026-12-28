@@ -41,14 +41,28 @@ function GoogleButton() {
 
 export type DemoRole = 'buyer' | 'seller' | 'admin';
 
-function DemoAccess({ roles, onDone }: { roles: DemoRole[]; onDone: () => void }) {
+function DemoAccess({
+  roles,
+  onDone,
+  onMfa,
+  onError,
+}: {
+  roles: DemoRole[];
+  onDone: () => void;
+  onMfa: () => void;
+  onError: (msg: string) => void;
+}) {
   const t = useTranslations('auth');
   const [busy, setBusy] = useState('');
   const login = async (role: DemoRole) => {
     setBusy(role);
+    onError('');
     try {
-      await call('/api/auth/demo', { body: { role } });
+      const result = await call<{ mfaRequired?: boolean }>('/api/auth/demo', { body: { role } });
+      if (result.mfaRequired) return onMfa();
       onDone();
+    } catch (err) {
+      onError((err as Error).message);
     } finally {
       setBusy('');
     }
@@ -89,7 +103,7 @@ export function AuthForm({ mode, demo }: { mode: 'login' | 'register'; demo: Dem
     return code ? t(`errors.${code}` as 'errors.google_failed') : '';
   });
   const [busy, setBusy] = useState(false);
-  const [mfaToken, setMfaToken] = useState(params.get('mfa') ?? '');
+  const [mfaPending, setMfaPending] = useState(params.get('mfa') === '1');
 
   const done = () => {
     const safe = safeNext(params.get('next'));
@@ -103,14 +117,14 @@ export function AuthForm({ mode, demo }: { mode: 'login' | 'register'; demo: Dem
     setBusy(true);
     setError('');
     try {
-      if (mfaToken) {
-        await call('/api/auth/login-2fa', { body: { mfaToken, code: String(form.code).trim() } });
+      if (mfaPending) {
+        await call('/api/auth/login-2fa', { body: { code: String(form.code).trim() } });
         return done();
       }
-      const result = await call<{ mfaRequired?: boolean; mfaToken?: string }>(`/api/auth/${mode}`, {
+      const result = await call<{ mfaRequired?: boolean }>(`/api/auth/${mode}`, {
         body: form,
       });
-      if (result.mfaRequired) return setMfaToken(result.mfaToken!);
+      if (result.mfaRequired) return setMfaPending(true);
       done();
     } catch (err) {
       setError((err as Error).message);
@@ -119,7 +133,7 @@ export function AuthForm({ mode, demo }: { mode: 'login' | 'register'; demo: Dem
     }
   };
 
-  if (mfaToken) {
+  if (mfaPending) {
     return (
       <form onSubmit={submit} className="space-y-4">
         <h1 className="font-display text-3xl">{t('mfaTitle')}</h1>
@@ -147,7 +161,14 @@ export function AuthForm({ mode, demo }: { mode: 'login' | 'register'; demo: Dem
       <h1 className="font-display text-3xl">
         {mode === 'login' ? t('loginTitle') : t('registerTitle')}
       </h1>
-      {demo.length > 0 && <DemoAccess roles={demo} onDone={done} />}
+      {demo.length > 0 && (
+        <DemoAccess
+          roles={demo}
+          onDone={done}
+          onMfa={() => setMfaPending(true)}
+          onError={setError}
+        />
+      )}
       <GoogleButton />
       <p className="text-center text-xs text-stone-500">{t('or')}</p>
       <form onSubmit={submit} className="space-y-4">

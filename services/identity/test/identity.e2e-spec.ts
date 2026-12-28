@@ -143,11 +143,16 @@ describe('Identity service (e2e)', () => {
         .post('/auth/login/2fa')
         .send({ mfaToken: step1.body.mfaToken, code: '123456' })
         .expect(401);
+      // enableTotp consumed the current time-step; use +30s (within ±30s tolerance).
+      const nextStepCode = await generate({
+        secret: setup.body.secret,
+        epoch: Math.floor(Date.now() / 1000) + 30,
+      });
       const ok = await http()
         .post('/auth/login/2fa')
         .send({
           mfaToken: step1.body.mfaToken,
-          code: await generate({ secret: setup.body.secret }),
+          code: nextStepCode,
         })
         .expect(200);
       expect(ok.body.user.totpEnabled).toBe(true);
@@ -339,6 +344,123 @@ describe('Identity service (e2e)', () => {
 
       const removed = await http().patch('/users/me').set(auth).send({ avatarUrl: null });
       expect(removed.body.avatarUrl).toBeNull();
+    });
+  });
+
+  describe('Sprint 2 security, outbox & index regressions', () => {
+    it('blocks TOTP code replay (including enable code) and allows recovery code to disable 2FA (SEC-14)', async () => {
+      const { body } = await register('totpreplay@example.com').expect(201);
+      const auth = { Authorization: `Bearer ${body.accessToken}` };
+      const { secret } = (await http().post('/auth/2fa/setup').set(auth).expect(201)).body;
+      const enableCode = await generate({ secret });
+      const enabled = await http()
+        .post('/auth/2fa/enable')
+        .set(auth)
+        .send({ code: enableCode })
+        .expect(200);
+
+      // Replaying the code used during 2FA enable must fail immediately.
+      const replayEnable = await login('totpreplay@example.com', 'Secreta123').expect(200);
+      await http()
+        .post('/auth/login/2fa')
+        .send({ mfaToken: replayEnable.body.mfaToken, code: enableCode })
+        .expect(401);
+
+      // A fresh time-step code works once and then cannot be replayed on a new mfaToken.
+      const freshCode = await generate({ secret, epoch: Math.floor(Date.now() / 1000) + 30 });
+      const first = await login('totpreplay@example.com', 'Secreta123').expect(200);
+      await http()
+        .post('/auth/login/2fa')
+        .send({ mfaToken: first.body.mfaToken, code: freshCode })
+        .expect(200);
+
+      const second = await login('totpreplay@example.com', 'Secreta123').expect(200);
+      await http()
+        .post('/auth/login/2fa')
+        .send({ mfaToken: second.body.mfaToken, code: freshCode })
+        .expect(401);
+
+      // Recovery code can disable 2FA cleanly when authenticator is lost.
+      await http()
+        .post('/auth/2fa/disable')
+        .set(auth)
+        .send({ code: enabled.body.recoveryCodes[0] })
+        .expect(204);
+    });
+
+    it('rejects >200-char currentPassword, blocks Google-only password attach, blocks admin self-suspension, allows clearing logoUrl to null, and stages store.updated outbox', async () => {
+      const { body } = await register('pwcheck@example.com').expect(201);
+      await http()
+        .post('/users/me/password')
+        .set('Authorization', `Bearer ${body.accessToken}`)
+        .send({ currentPassword: 'a'.repeat(201), newPassword: 'NewPassword1' })
+        .expect(400);
+
+      // Google-only account cannot attach a password directly via a stolen JWT (SEC-11).
+      const { GoogleService } = await import('../src/auth/google.service.js');
+      const { AuthService } = await import('../src/auth/auth.service.js');
+      vi.spyOn(app.get(GoogleService), 'exchange').mockResolvedValueOnce({
+        sub: 'google-pw-block',
+        email: 'googleonly@example.com',
+        name: 'Google Only',
+      });
+      const gTokens = (await app
+        .get(AuthService)
+        .loginWithGoogle('code', 'http://localhost:3000/api/auth/google/callback', {})) as {
+        accessToken: string;
+      };
+      await http()
+        .post('/users/me/password')
+        .set('Authorization', `Bearer ${gTokens.accessToken}`)
+        .send({ newPassword: 'NewPassword1' })
+        .expect(403);
+
+      const admin = await http().post('/auth/demo').send({ role: 'admin' }).expect(200);
+      await http()
+        .patch(`/admin/users/${admin.body.user.id}`)
+        .set('Authorization', `Bearer ${admin.body.accessToken}`)
+        .send({ status: 'suspended' })
+        .expect(400);
+      await http()
+        .patch(`/admin/users/${admin.body.user.id}`)
+        .set('Authorization', `Bearer ${admin.body.accessToken}`)
+        .send({ roles: ['buyer'] })
+        .expect(400);
+
+      const seller = await http().post('/auth/demo').send({ role: 'seller' }).expect(200);
+      await http()
+        .patch('/stores/mine')
+        .set('Authorization', `Bearer ${seller.body.accessToken}`)
+        .send({ logoUrl: 'http://evil.example/track.gif' })
+        .expect(400);
+      const setLogo = await http()
+        .patch('/stores/mine')
+        .set('Authorization', `Bearer ${seller.body.accessToken}`)
+        .send({ city: 'Dhaka', logoUrl: 'https://res.cloudinary.com/demo/image/upload/logo.png' })
+        .expect(200);
+      expect(setLogo.body.logoUrl).toBe('https://res.cloudinary.com/demo/image/upload/logo.png');
+      const clearedLogo = await http()
+        .patch('/stores/mine')
+        .set('Authorization', `Bearer ${seller.body.accessToken}`)
+        .send({ logoUrl: null })
+        .expect(200);
+      expect(clearedLogo.body.logoUrl).toBeNull();
+
+      const { POOL } = await import('../src/db/database.module.js');
+      const outboxEvents = await app
+        .get(POOL)
+        .query(`SELECT 1 FROM outbox WHERE payload->>'type' = 'store.updated'`);
+      expect(outboxEvents.rowCount).toBeGreaterThan(0);
+
+      const indexes = await app
+        .get(POOL)
+        .query<{ indexname: string }>(
+          `SELECT indexname FROM pg_indexes WHERE schemaname = 'public'`,
+        );
+      const names = new Set(indexes.rows.map((r) => r.indexname));
+      expect(names.has('outbox_unpublished_idx')).toBe(true);
+      expect(names.has('refresh_tokens_user_idx')).toBe(true);
+      expect(names.has('recovery_codes_user_idx')).toBe(true);
     });
   });
 

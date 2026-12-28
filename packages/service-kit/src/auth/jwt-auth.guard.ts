@@ -23,6 +23,7 @@ export interface AuthOptions {
 }
 
 function safeEqual(a: string, b: string) {
+  if (!a || !b) return false;
   const left = Buffer.from(a);
   const right = Buffer.from(b);
   return left.length === right.length && timingSafeEqual(left, right);
@@ -39,7 +40,11 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     @Inject(AUTH_OPTIONS) private readonly options: AuthOptions,
-  ) {}
+  ) {
+    if (!this.options.internalKey?.trim()) {
+      throw new Error('AuthOptions.internalKey must be a non-empty string');
+    }
+  }
 
   private flag<T>(key: string, context: ExecutionContext): T | undefined {
     return this.reflector.getAllAndOverride<T>(key, [context.getHandler(), context.getClass()]);
@@ -56,6 +61,14 @@ export class JwtAuthGuard implements CanActivate {
       audience: JWT_AUDIENCE,
       algorithms: ['RS256'],
     });
+    if (
+      typeof payload.sub !== 'string' ||
+      !payload.sub ||
+      !Array.isArray(payload.roles) ||
+      !payload.roles.every((r) => typeof r === 'string')
+    ) {
+      throw new UnauthorizedException('Malformed token claims');
+    }
     return payload as unknown as AccessTokenClaims;
   }
 

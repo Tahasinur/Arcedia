@@ -6,6 +6,7 @@ import { Meta } from '../request-meta.js';
 import { AuthService } from './auth.service.js';
 import {
   DemoLoginDto,
+  DisableTotpDto,
   GoogleCallbackDto,
   GoogleUrlDto,
   LoginDto,
@@ -66,7 +67,7 @@ export class AuthController {
   @Get('google/url')
   googleUrl(@Query() dto: GoogleUrlDto) {
     return {
-      url: this.google.authorizationUrl(dto.redirectUri, dto.state),
+      url: this.google.authorizationUrl(dto.redirectUri, dto.state, dto.codeChallenge),
       enabled: this.google.enabled,
     };
   }
@@ -81,7 +82,7 @@ export class AuthController {
   @Post('google')
   @HttpCode(200)
   googleLogin(@Body() dto: GoogleCallbackDto, @Meta() meta: RequestMeta) {
-    return this.auth.loginWithGoogle(dto.code, dto.redirectUri, meta);
+    return this.auth.loginWithGoogle(dto.code, dto.redirectUri, meta, dto.codeVerifier);
   }
 
   @Public()
@@ -112,7 +113,7 @@ export class AuthController {
   @HttpCode(204)
   async disable(
     @CurrentUser() user: AuthUser,
-    @Body() dto: TotpCodeDto,
+    @Body() dto: DisableTotpDto,
     @Meta() meta: RequestMeta,
   ) {
     await this.auth.disableTotp(user.sub, dto.code, meta);

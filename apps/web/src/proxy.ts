@@ -7,10 +7,6 @@ import { isCrossSite, visitorHeaders } from './lib/visitor';
 import { routing } from './i18n/routing';
 
 const intl = createMiddleware(routing);
-const csp = contentSecurityPolicy(
-  process.env.PUBLIC_GATEWAY_URL ?? 'http://localhost:4000',
-  process.env.NODE_ENV === 'development',
-);
 
 /**
  * 0. API routes: refuses changes sent by another site's page.
@@ -43,7 +39,13 @@ export default async function proxy(request: NextRequest) {
     // Upstream gateway unavailable/timed out: preserve refresh cookie and render gracefully.
   }
   const response = intl(request);
-  response.headers.set('Content-Security-Policy', csp);
+  response.headers.set(
+    'Content-Security-Policy',
+    contentSecurityPolicy(
+      process.env.PUBLIC_GATEWAY_URL || 'http://localhost:4000',
+      process.env.NODE_ENV === 'development',
+    ),
+  );
   return response;
 }
 

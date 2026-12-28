@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiProperty,
@@ -68,6 +77,7 @@ export class ReviewsController {
   @Roles('seller')
   @Get('seller/reviews')
   forStore(@CurrentUser() user: AuthUser) {
-    return this.reviews.forStore(user.storeId!);
+    if (!user.storeId) throw new ForbiddenException('Open a store first');
+    return this.reviews.forStore(user.storeId);
   }
 }

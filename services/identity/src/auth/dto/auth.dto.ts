@@ -73,6 +73,12 @@ export class GoogleUrlDto {
   @IsString()
   @Length(8, 200)
   state: string;
+
+  @ApiProperty({ description: 'PKCE S256 code_challenge (RFC 7636)' })
+  @IsString()
+  @Length(43, 128)
+  @Matches(/^[A-Za-z0-9\-._~]+$/)
+  codeChallenge: string;
 }
 
 export class GoogleCallbackDto {
@@ -83,6 +89,12 @@ export class GoogleCallbackDto {
   @ApiProperty()
   @IsUrl({ require_tld: false })
   redirectUri: string;
+
+  @ApiProperty({ description: 'PKCE code_verifier matching the authorization request' })
+  @IsString()
+  @Length(43, 128)
+  @Matches(/^[A-Za-z0-9\-._~]+$/)
+  codeVerifier: string;
 }
 
 export class DemoLoginDto {
@@ -94,5 +106,15 @@ export class DemoLoginDto {
 export class TotpCodeDto {
   @ApiProperty({ example: '123456' })
   @Matches(/^\d{6}$/)
+  code: string;
+}
+
+export class DisableTotpDto {
+  @ApiProperty({
+    example: '123456',
+    description: '6-digit TOTP code or a recovery code (xxxx-xxxx)',
+  })
+  @IsString()
+  @Length(6, 9)
   code: string;
 }

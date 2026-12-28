@@ -1,6 +1,14 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { IsHexColor, IsOptional, IsString, IsUrl, Length } from 'class-validator';
+import {
+  IsHexColor,
+  IsOptional,
+  IsString,
+  IsUrl,
+  Length,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
 import { CurrentUser, Public, Roles, type AuthUser } from '@arcedia/service-kit';
 import type { RequestMeta } from '../audit/audit.service.js';
 import { Meta } from '../request-meta.js';
@@ -37,10 +45,12 @@ class UpdateStoreDto extends OpenStoreDto {
   @Length(3, 60)
   declare name: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ nullable: true })
   @IsOptional()
-  @IsUrl()
-  logoUrl?: string;
+  @ValidateIf((_, value) => value !== null)
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(500)
+  logoUrl?: string | null;
 }
 
 @ApiTags('stores')

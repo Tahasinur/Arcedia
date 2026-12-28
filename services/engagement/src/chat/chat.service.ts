@@ -1,4 +1,9 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import type { AuthUser } from '@arcedia/service-kit';
@@ -35,6 +40,9 @@ export class ChatService {
     const product = input.productId
       ? (await this.clients.products([input.productId]))[0]
       : undefined;
+    if (input.productId && (!product || product.store.id !== store._id)) {
+      throw new BadRequestException('Product does not belong to this store');
+    }
     const conversation = await this.conversations.findOneAndUpdate(
       { buyerId: user.sub, storeId: store._id, productId: product?.id ?? null },
       {

@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   Inject,
@@ -31,7 +32,9 @@ import { CurrentUser, Internal, type AuthUser } from '@arcedia/service-kit';
 import { AuditService, type RequestMeta } from '../audit/audit.service.js';
 import { CONFIG, type IdentityConfig } from '../config.js';
 import { hashPassword } from '../auth/auth.service.js';
+import { LoginThrottleService } from '../auth/login-throttle.service.js';
 import { TokensService } from '../auth/tokens.service.js';
+import { TotpService } from '../auth/totp.service.js';
 import { DB, type Database } from '../db/database.module.js';
 import { users } from '../db/schema.js';
 import { Meta } from '../request-meta.js';
@@ -65,13 +68,24 @@ class UpdateProfileDto {
 }
 
 class ChangePasswordDto {
-  @ApiProperty()
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsString()
-  currentPassword: string;
+  @MaxLength(200)
+  currentPassword?: string;
 
   @ApiProperty()
   @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,72}$/)
   newPassword: string;
+
+  @ApiPropertyOptional({
+    description:
+      '6-digit TOTP code required when 2FA is enabled or setting password on OAuth account',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/)
+  totpCode?: string;
 }
 
 @ApiTags('users')
@@ -85,6 +99,8 @@ export class UsersController {
     @Inject(CONFIG) config: IdentityConfig,
     private readonly tokens: TokensService,
     private readonly audit: AuditService,
+    private readonly totp: TotpService,
+    private readonly throttle: LoginThrottleService,
   ) {
     const match = config.cloudinaryUrl?.match(/^cloudinary:\/\/(\d+):([^@]+)@(.+)$/);
     if (match) this.cloudinary = { apiKey: match[1], apiSecret: match[2], cloudName: match[3] };
@@ -107,7 +123,7 @@ export class UsersController {
     if (
       cloud &&
       cloud.hostname === 'res.cloudinary.com' &&
-      !cloud.pathname.startsWith(`/${this.cloudinary?.cloudName}/`)
+      (!this.cloudinary || !cloud.pathname.startsWith(`/${this.cloudinary.cloudName}/`))
     ) {
       throw new BadRequestException('The photo must be uploaded to Arcedia');
     }
@@ -158,8 +174,24 @@ export class UsersController {
     @Meta() meta: RequestMeta,
   ) {
     const user = await this.load(current.sub);
-    if (user.passwordHash && !(await verify(user.passwordHash, dto.currentPassword))) {
+    if (!user.passwordHash) {
+      throw new ForbiddenException(
+        'Google-linked accounts sign in with Google and cannot set a password directly',
+      );
+    }
+    if (!dto.currentPassword || !(await verify(user.passwordHash, dto.currentPassword))) {
       throw new BadRequestException('Current password is wrong');
+    }
+    if (user.totpEnabled && user.totpSecret) {
+      if (!dto.totpCode) {
+        throw new BadRequestException('Two-factor verification code is required');
+      }
+      await this.throttle.spendCodeAttempt(user.id);
+      const step = await this.totp.verifyStep(user.totpSecret, dto.totpCode);
+      if (step === null || !(await this.throttle.consumeTotpStep(user.id, step))) {
+        throw new BadRequestException('Invalid verification code');
+      }
+      await this.throttle.resetCodeAttempts(user.id);
     }
     await this.db
       .update(users)

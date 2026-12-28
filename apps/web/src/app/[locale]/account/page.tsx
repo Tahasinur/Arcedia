@@ -61,7 +61,7 @@ export default async function AccountPage() {
       </section>
       <section className={section}>
         <h2 className="text-lg font-semibold">{t('changePassword')}</h2>
-        <PasswordForm />
+        <PasswordForm totpEnabled={user.totpEnabled} />
       </section>
       <section className={section}>
         <h2 className="text-lg font-semibold">{t('sessions')}</h2>

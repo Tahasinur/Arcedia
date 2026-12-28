@@ -75,4 +75,15 @@ describe('JwtAuthGuard', () => {
       guard.canActivate(context({ 'x-internal-key': 'nope' }, meta).ctx),
     ).rejects.toThrow(ForbiddenException);
   });
+
+  it('rejects empty internalKey configuration and malformed role claims (SEC-11)', async () => {
+    expect(
+      () =>
+        new JwtAuthGuard(new Reflector(), { localKey: async () => ({}) as never, internalKey: '' }),
+    ).toThrow(/internalKey/);
+    const badRolesToken = await sign({ roles: 'admin' });
+    await expect(
+      guard.canActivate(context({ authorization: `Bearer ${badRolesToken}` }).ctx),
+    ).rejects.toThrow(UnauthorizedException);
+  });
 });

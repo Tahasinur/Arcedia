@@ -1,6 +1,10 @@
 const origin = (url: string) => {
-  const { protocol, host } = new URL(url);
-  return `${protocol}//${host} ${protocol === 'https:' ? 'wss' : 'ws'}://${host}`;
+  try {
+    const { protocol, host } = new URL(url);
+    return `${protocol}//${host} ${protocol === 'https:' ? 'wss' : 'ws'}://${host}`;
+  } catch {
+    return '';
+  }
 };
 
 /**
@@ -8,7 +12,8 @@ const origin = (url: string) => {
  * Inline scripts stay allowed: the pages are cached, so they cannot carry a one-time nonce.
  */
 export function contentSecurityPolicy(gateway: string, development = false) {
-  const connect = `'self' ${origin(gateway)} https://api.stripe.com https://api.cloudinary.com`;
+  const gwOrigin = origin(gateway);
+  const connect = `'self'${gwOrigin ? ` ${gwOrigin}` : ''} https://api.stripe.com https://api.cloudinary.com`;
   return [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline' https://js.stripe.com${development ? " 'unsafe-eval'" : ''}`,

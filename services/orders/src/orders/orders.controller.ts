@@ -1,4 +1,13 @@
-import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import {
+  Controller,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Internal, Roles, type AuthUser } from '@arcedia/service-kit';
 import {
@@ -37,13 +46,15 @@ export class OrdersController {
   @Get('seller/orders')
   @ApiQuery({ name: 'status', enum: SELLER_ORDER_STATUSES, required: false })
   sellerOrders(@CurrentUser() user: AuthUser, @Query('status') status?: SellerOrderStatus) {
-    return this.orders.sellerList(user.storeId!, status);
+    if (!user.storeId) throw new ForbiddenException('Open a store first');
+    return this.orders.sellerList(user.storeId, status);
   }
 
   @Roles('seller')
   @Get('seller/sales')
   sales(@CurrentUser() user: AuthUser) {
-    return this.orders.sellerSales(user.storeId!);
+    if (!user.storeId) throw new ForbiddenException('Open a store first');
+    return this.orders.sellerSales(user.storeId);
   }
 
   // ----- admin -----

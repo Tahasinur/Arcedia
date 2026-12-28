@@ -92,20 +92,54 @@ export class StoresService {
     return this.tokens.issue(user, meta);
   }
 
-  async update(userId: string, patch: Partial<OpenStoreInput> & { logoUrl?: string }) {
+  async update(userId: string, patch: Partial<OpenStoreInput> & { logoUrl?: string | null }) {
     const [store] = await this.db.select().from(stores).where(eq(stores.ownerId, userId));
     if (!store) throw new NotFoundException('You do not have a store');
-    const [updated] = await this.db
-      .update(stores)
-      .set(patch)
-      .where(eq(stores.id, store.id))
-      .returning();
-    await this.bus.publish('store.updated', {
-      storeId: updated.id,
-      name: updated.name,
-      slug: updated.slug,
-      logoUrl: updated.logoUrl,
-    });
+    if (store.status !== 'active') throw new ForbiddenException('This store is suspended');
+
+    const sets: string[] = [];
+    const values: unknown[] = [store.id];
+    const add = (col: string, val: unknown) => {
+      values.push(val);
+      sets.push(`${col} = $${values.length}`);
+    };
+    if (patch.name !== undefined) add('name', patch.name.trim());
+    if (patch.description !== undefined) add('description', patch.description);
+    if (patch.city !== undefined) add('city', patch.city);
+    if (patch.accentColor !== undefined) add('accent_color', patch.accentColor);
+    if (patch.logoUrl !== undefined) add('logo_url', patch.logoUrl);
+    if (!sets.length) return store;
+
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query<{
+        id: string;
+        name: string;
+        slug: string;
+        logo_url: string | null;
+      }>(
+        `UPDATE stores SET ${sets.join(', ')} WHERE id = $1 RETURNING id, name, slug, logo_url`,
+        values,
+      );
+      if (!rows[0]) throw new NotFoundException('You do not have a store');
+      await stageEvent(
+        client,
+        this.bus.build('store.updated', {
+          storeId: rows[0].id,
+          name: rows[0].name,
+          slug: rows[0].slug,
+          logoUrl: rows[0].logo_url,
+        }),
+      );
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+    const [updated] = await this.db.select().from(stores).where(eq(stores.id, store.id));
     return updated;
   }
 

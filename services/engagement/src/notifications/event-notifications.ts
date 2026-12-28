@@ -146,16 +146,16 @@ export class EventNotifications implements OnModuleInit {
       if (data.newPriceUsd >= data.oldPriceUsd) return;
       const watchers = await this.wishlist
         .find({ productId: data.productId, priceUsdAtAdd: { $gt: data.newPriceUsd } })
+        .select({ userId: 1 })
+        .limit(2000)
         .lean();
-      for (const w of watchers) {
-        await this.notifications.notify(
-          w.userId,
-          'price_drop',
-          { title: data.title, productId: data.productId },
-          '/wishlist',
-          true,
-        );
-      }
+      await this.notifications.notifyMany(
+        watchers.map((w) => w.userId),
+        'price_drop',
+        { title: data.title, productId: data.productId },
+        '/wishlist',
+        true,
+      );
     });
   }
 }

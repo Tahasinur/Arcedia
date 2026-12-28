@@ -109,8 +109,7 @@ export function TwoFactorPanel({ enabled }: { enabled: boolean }) {
           <input
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            inputMode="numeric"
-            maxLength={6}
+            maxLength={9}
             placeholder="123456"
             className="field w-40 text-center tracking-widest"
           />

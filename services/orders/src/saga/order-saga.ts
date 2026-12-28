@@ -10,6 +10,7 @@ import { OrdersService } from '../orders/orders.service.js';
 export class OrderSaga implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(OrderSaga.name);
   private sweeper?: NodeJS.Timeout;
+  private sweeping = false;
 
   constructor(
     private readonly bus: EventBus,
@@ -32,13 +33,18 @@ export class OrderSaga implements OnModuleInit, OnModuleDestroy {
     this.bus.on('refund.succeeded', ({ data }) =>
       this.orders.applyRefund(data.sellerOrderId, data.refundedTotal),
     );
-    this.sweeper = setInterval(async () => {
-      try {
-        const n = await this.orders.cancelExpired();
-        if (n) this.logger.log(`cancelled ${n} unpaid order(s)`);
-      } catch (error) {
-        this.logger.error(`expiry sweep failed: ${String(error)}`);
-      }
+    this.sweeper = setInterval(() => {
+      if (this.sweeping) return;
+      this.sweeping = true;
+      void this.orders
+        .cancelExpired()
+        .then((n) => {
+          if (n) this.logger.log(`cancelled ${n} unpaid order(s)`);
+        })
+        .catch((error) => this.logger.error(`expiry sweep failed: ${String(error)}`))
+        .finally(() => {
+          this.sweeping = false;
+        });
     }, 60_000);
   }
 

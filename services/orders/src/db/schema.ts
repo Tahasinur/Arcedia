@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import type { Delivery, ListingType } from '@arcedia/contracts';
 import {
   bigserial,
@@ -155,27 +156,43 @@ export const orderLines = pgTable(
     taxRate: numeric('tax_rate', { precision: 5, scale: 4 }).notNull(),
     total: integer('total').notNull(),
   },
-  (t) => [index('order_lines_buyer_product').on(t.productId)],
+  (t) => [
+    index('order_lines_buyer_product').on(t.productId),
+    index('order_lines_order_idx').on(t.orderId),
+    index('order_lines_seller_order_idx').on(t.sellerOrderId),
+  ],
 );
 
-export const statusHistory = pgTable('status_history', {
-  id: bigserial('id', { mode: 'number' }).primaryKey(),
-  orderId: uuid('order_id')
-    .notNull()
-    .references(() => orders.id, { onDelete: 'cascade' }),
-  sellerOrderId: uuid('seller_order_id'),
-  status: varchar('status', { length: 20 }).notNull(),
-  note: text('note'),
-  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const statusHistory = pgTable(
+  'status_history',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    sellerOrderId: uuid('seller_order_id'),
+    status: varchar('status', { length: 20 }).notNull(),
+    note: text('note'),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('status_history_order_idx').on(t.orderId)],
+);
 
-export const outbox = pgTable('outbox', {
-  id: bigserial('id', { mode: 'number' }).primaryKey(),
-  eventId: uuid('event_id').notNull().unique(),
-  payload: jsonb('payload').notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  publishedAt: timestamp('published_at', { withTimezone: true }),
-});
+export const outbox = pgTable(
+  'outbox',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    eventId: uuid('event_id').notNull().unique(),
+    payload: jsonb('payload').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('outbox_unpublished_idx')
+      .on(t.id)
+      .where(sql`${t.publishedAt} IS NULL`),
+  ],
+);
 
 export type Order = typeof orders.$inferSelect;
 export type SellerOrder = typeof sellerOrders.$inferSelect;

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { GATEWAY_URL, readError } from './gateway';
-import { authCookies, type TokenPair } from './session';
+import { authCookies, MFA_COOKIE, mfaCookieOptions, type TokenPair } from './session';
 import { visitorHeaders } from './visitor';
 
 export function clientHeadersOf(request: NextRequest): Record<string, string> {
@@ -27,7 +27,11 @@ export async function sessionResponse(upstream: Response) {
     mfaRequired?: boolean;
     mfaToken?: string;
   };
-  if (body.mfaRequired) return NextResponse.json({ mfaRequired: true, mfaToken: body.mfaToken });
+  if (body.mfaRequired && body.mfaToken) {
+    const response = NextResponse.json({ mfaRequired: true });
+    response.cookies.set(MFA_COOKIE, body.mfaToken, mfaCookieOptions());
+    return response;
+  }
   const response = NextResponse.json({ user: body.user });
   for (const c of authCookies(body)) response.cookies.set(c.name, c.value, c.options);
   return response;

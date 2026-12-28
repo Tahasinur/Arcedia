@@ -47,8 +47,9 @@ export class ServiceClients {
   }
 
   async hasPurchased(buyerId: string, productId: string): Promise<boolean> {
+    const query = new URLSearchParams({ buyerId, productId });
     const res = await this.json<{ purchased: boolean }>(
-      `${this.config.ordersUrl}/internal/purchases?buyerId=${buyerId}&productId=${productId}`,
+      `${this.config.ordersUrl}/internal/purchases?${query}`,
     );
     return res?.purchased ?? false;
   }
@@ -58,7 +59,7 @@ export class ServiceClients {
     buyerId: string;
     sellers: { sellerOrderId: string; storeId: string; storeName: string }[];
   } | null> {
-    return this.json(`${this.config.ordersUrl}/internal/orders/${orderId}`);
+    return this.json(`${this.config.ordersUrl}/internal/orders/${encodeURIComponent(orderId)}`);
   }
 
   async contacts(

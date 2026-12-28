@@ -56,6 +56,16 @@ async function connect(expectedGen: number): Promise<Socket | null> {
         .catch(() => cb({}));
     },
   });
+  // Server disconnects sockets when their short-lived JWT expires (`io server disconnect`).
+  // Socket.IO disables auto-reconnect on server-initiated disconnects, so re-trigger connect()
+  // once after a brief backoff so the `auth` callback refreshes the token seamlessly.
+  s.on('disconnect', (reason) => {
+    if (reason === 'io server disconnect' && generation === expectedGen) {
+      setTimeout(() => {
+        if (generation === expectedGen && socket === s && !s.connected) s.connect();
+      }, 500);
+    }
+  });
   socket = s;
   return s;
 }

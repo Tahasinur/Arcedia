@@ -495,7 +495,14 @@ export class PaymentsService {
       [olderThanSeconds],
     );
     for (const t of releasing) await this.finishRelease(t.id);
-    return pending.length + releasing.length;
+    // Recover transfers where a partial refund finished before a crash prevented release().
+    const { rows: heldReady } = await this.pool.query<{ seller_order_id: string }>(
+      `SELECT seller_order_id FROM transfers
+       WHERE status = 'held' AND payout_due AND refunded >= refund_due
+       LIMIT 100`,
+    );
+    for (const t of heldReady) await this.release(t.seller_order_id);
+    return pending.length + releasing.length + heldReady.length;
   }
 
   // ----- sellers -----

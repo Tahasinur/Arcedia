@@ -64,6 +64,12 @@ export const trades = pgTable(
     index('trades_store').on(t.storeId, t.updatedAt),
     index('trades_deliver_by').on(t.deliverBy),
     index('trades_review_until').on(t.reviewUntil),
+    index('trades_unsettled_announced_idx')
+      .on(t.state, t.announcedAt)
+      .where(sql`${t.settledAt} IS NULL AND ${t.state} IN ('completed', 'refunded')`),
+    index('trades_awaiting_payment_updated_idx')
+      .on(t.updatedAt)
+      .where(sql`${t.state} = 'awaiting_payment'`),
     check(
       'trades_state_known',
       sql`${t.state} IN ('awaiting_payment','in_progress','reviewing','disputed','completed','refunded','cancelled')`,
@@ -137,26 +143,38 @@ export const disputes = pgTable(
   ],
 );
 
-export const disputeMessages = pgTable('dispute_messages', {
-  id: bigserial('id', { mode: 'number' }).primaryKey(),
-  disputeId: uuid('dispute_id')
-    .notNull()
-    .references(() => disputes.id, { onDelete: 'cascade' }),
-  authorId: uuid('author_id'),
-  authorRole: varchar('author_role', { length: 10 })
-    .$type<'buyer' | 'seller' | 'admin' | 'system'>()
-    .notNull(),
-  text: text('text').notNull(),
-  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const disputeMessages = pgTable(
+  'dispute_messages',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    disputeId: uuid('dispute_id')
+      .notNull()
+      .references(() => disputes.id, { onDelete: 'cascade' }),
+    authorId: uuid('author_id'),
+    authorRole: varchar('author_role', { length: 10 })
+      .$type<'buyer' | 'seller' | 'admin' | 'system'>()
+      .notNull(),
+    text: text('text').notNull(),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('dispute_messages_dispute_idx').on(t.disputeId)],
+);
 
-export const outbox = pgTable('outbox', {
-  id: bigserial('id', { mode: 'number' }).primaryKey(),
-  eventId: uuid('event_id').notNull().unique(),
-  payload: jsonb('payload').notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  publishedAt: timestamp('published_at', { withTimezone: true }),
-});
+export const outbox = pgTable(
+  'outbox',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    eventId: uuid('event_id').notNull().unique(),
+    payload: jsonb('payload').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('outbox_unpublished_idx')
+      .on(t.id)
+      .where(sql`${t.publishedAt} IS NULL`),
+  ],
+);
 
 export type Trade = typeof trades.$inferSelect;
 export type Dispute = typeof disputes.$inferSelect;

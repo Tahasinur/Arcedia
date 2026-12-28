@@ -16,7 +16,10 @@ export const config = () => ({
   /** e.g. smtp://localhost:1025 (Mailpit). Without it emails are only logged. */
   smtpUrl: optionalServiceEnv(S, 'SMTP_URL'),
   mailFrom: serviceEnv(S, 'MAIL_FROM', 'Arcedia <no-reply@arcedia.dev>'),
-  corsOrigins: serviceEnv(S, 'CORS_ORIGINS', 'http://localhost:3000').split(','),
+  corsOrigins: serviceEnv(S, 'CORS_ORIGINS', 'http://localhost:3000')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean),
   seed: serviceEnv(S, 'SEED_DEMO_DATA', 'true') === 'true',
   consumeEvents: serviceEnv(S, 'CONSUME_EVENTS', 'true') === 'true',
 });

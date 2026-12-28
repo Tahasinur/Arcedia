@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { IsInt, IsString, Length, Matches, Max, Min } from 'class-validator';
 import { CurrentUser, Roles, type AuthUser } from '@arcedia/service-kit';
@@ -51,7 +60,8 @@ export class PaymentsController {
   @Roles('seller')
   @Get('seller/payouts')
   payouts(@CurrentUser() user: AuthUser) {
-    return this.payments.payouts(user.storeId!);
+    if (!user.storeId) throw new ForbiddenException('Open a store first');
+    return this.payments.payouts(user.storeId);
   }
 
   @Roles('seller')
@@ -61,6 +71,7 @@ export class PaymentsController {
     summary: 'Stripe Connect Express onboarding link (enabled directly in simulated mode)',
   })
   onboard(@CurrentUser() user: AuthUser) {
+    if (!user.storeId) throw new ForbiddenException('Open a store first');
     return this.payments.onboard(user);
   }
 

@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { asc, desc, eq } from 'drizzle-orm';
@@ -53,6 +54,8 @@ export interface MoveOptions {
 
 @Injectable()
 export class TradesService {
+  private readonly logger = new Logger(TradesService.name);
+
   constructor(
     @Inject(DB) private readonly db: Database,
     @Inject(POOL) private readonly pool: pg.Pool,
@@ -413,15 +416,25 @@ export class TradesService {
   /** The same protection for the other direction: ask orders about trades still unpaid. */
   async checkUnpaid(afterSeconds = 300) {
     const { rows } = await this.pool.query<{ orderId: string }>(
-      `UPDATE trades SET updated_at = now()
-       WHERE state = 'awaiting_payment' AND updated_at < now() - $1 * interval '1 second'
+      `WITH due AS (
+         SELECT id FROM trades
+         WHERE state = 'awaiting_payment' AND updated_at < now() - $1 * interval '1 second'
+         ORDER BY updated_at ASC
+         LIMIT 100
+       )
+       UPDATE trades SET updated_at = now()
+       WHERE id IN (SELECT id FROM due)
        RETURNING order_id AS "orderId"`,
       [afterSeconds],
     );
     for (const orderId of new Set(rows.map((r) => r.orderId))) {
-      const { status } = await this.orders.get(orderId);
-      if (status === 'cancelled') await this.cancelOrder(orderId);
-      else if (status !== 'pending_payment') await this.fundOrder(orderId);
+      try {
+        const { status } = await this.orders.get(orderId);
+        if (status === 'cancelled') await this.cancelOrder(orderId);
+        else if (status !== 'pending_payment') await this.fundOrder(orderId);
+      } catch (error) {
+        this.logger.warn(`checkUnpaid skipped order ${orderId}: ${String(error)}`);
+      }
     }
   }
 }

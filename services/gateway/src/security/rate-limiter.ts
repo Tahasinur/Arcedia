@@ -1,4 +1,4 @@
-import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { Redis } from 'ioredis';
 import { redisEnabled } from '@arcedia/service-kit';
@@ -7,7 +7,16 @@ import { normalizePath } from '../routing/routes.js';
 import { rateLimitClient } from './client-ip.js';
 
 const WINDOW_SECONDS = 60;
-const AUTH_PATHS = /^\/api\/auth\/(login|register|login\/2fa|google|demo)/i;
+const AUTH_PATHS =
+  /^\/api\/(auth\/(login|register|login\/2fa|google|demo|refresh|2fa(\/|$))|users\/me\/password(\/|$))/i;
+/** Atomic INCR + EXPIRE so a crash between commands can never leave a permanent TTL=-1 key. */
+const ATOMIC_INCR_LUA = `
+local c = redis.call('INCR', KEYS[1])
+if c == 1 or redis.call('TTL', KEYS[1]) < 0 then
+  redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
+end
+return c
+`;
 
 /**
  * Fixed-window limits per client IP stored in Redis, so every gateway replica shares them.
@@ -16,6 +25,7 @@ const AUTH_PATHS = /^\/api\/auth\/(login|register|login\/2fa|google|demo)/i;
  */
 @Injectable()
 export class RateLimiter implements OnModuleDestroy {
+  private readonly logger = new Logger(RateLimiter.name);
   readonly redis?: Redis;
   private readonly local = new Map<string, number>();
   private localWindow = 0;
@@ -27,6 +37,7 @@ export class RateLimiter implements OnModuleDestroy {
         maxRetriesPerRequest: 1,
         enableOfflineQueue: true,
       });
+      this.redis.on('error', (err) => this.logger.warn(`redis error: ${err.message}`));
     }
   }
 
@@ -41,9 +52,7 @@ export class RateLimiter implements OnModuleDestroy {
       return count;
     }
     if (this.redis.status === 'wait') await this.redis.connect();
-    const count = await this.redis.incr(key);
-    if (count === 1) await this.redis.expire(key, WINDOW_SECONDS);
-    return count;
+    return Number(await this.redis.eval(ATOMIC_INCR_LUA, 1, key, String(WINDOW_SECONDS)));
   }
 
   bucket(path: string, method: string): { name: 'auth' | 'write' | 'read'; limit: number } {
