@@ -449,4 +449,48 @@ describe('Orders service (e2e)', () => {
       expect(res.body.total).toBe(order.total);
     });
   });
+
+  describe('Sprint 3 integrity, bigint & analytics regressions', () => {
+    it('rejects non-UUID x-cart-id with 400 (API-08) and handles concurrent cart adds atomically (FUN-12)', async () => {
+      await http().get('/cart').set('x-cart-id', 'not-a-uuid').expect(400);
+
+      const cartId = '0f3a5c1e-7777-4a1b-8c1d-000000000077';
+      await Promise.all([
+        addItem('TILES', 1, { 'x-cart-id': cartId }).expect(204),
+        addItem('TILES', 1, { 'x-cart-id': cartId }).expect(204),
+      ]);
+      const cart = await http().get('/cart').set('x-cart-id', cartId).expect(200);
+      expect(cart.body.count).toBe(2);
+    });
+
+    it('reduces commission proportionally on partial refund, emits status_changed on full refund, and stores bigint > 2^31 (FUN-08, FUN-11, DATA-03)', async () => {
+      const order = await placeOrder(buyer);
+      await orders.markPaid(order.id);
+      const so = order.sellerOrders[0];
+      const before = so.commission;
+      await orders.applyRefund(so.id, Math.floor(so.total / 2));
+      const mid = await http().get(`/orders/${order.id}`).set('Authorization', `Bearer ${buyer}`);
+      const midSo = mid.body.sellerOrders.find((s: { id: string }) => s.id === so.id);
+      expect(midSo.commission).toBeLessThan(before);
+      expect(midSo.commission).toBeGreaterThan(0);
+
+      await orders.applyRefund(so.id, so.total);
+      const after = await http().get(`/orders/${order.id}`).set('Authorization', `Bearer ${buyer}`);
+      const afterSo = after.body.sellerOrders.find((s: { id: string }) => s.id === so.id);
+      expect(afterSo.commission).toBe(0);
+      expect(afterSo.status).toBe('refunded');
+      const types = await outboxTypes(order.id);
+      expect(types).toContain('seller_order.status_changed');
+
+      const { POOL } = await import('../src/db/database.module.js');
+      const bigAmount = 2_500_000_000;
+      const { rows } = await app
+        .get(POOL)
+        .query<{ total: string }>(`UPDATE orders SET total = $2 WHERE id = $1 RETURNING total`, [
+          order.id,
+          bigAmount,
+        ]);
+      expect(Number(rows[0].total)).toBe(bigAmount);
+    });
+  });
 });

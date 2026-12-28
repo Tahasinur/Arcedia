@@ -46,6 +46,14 @@ export class StockService implements OnModuleInit, OnModuleDestroy {
     if (await this.reservations.exists({ _id: orderId })) return;
     const wanted = new Map<string, { productId: string; sku: string; quantity: number }>();
     for (const line of lines) {
+      if (!Number.isInteger(line.quantity) || line.quantity < 1) {
+        await this.bus.publish(
+          'stock.rejected',
+          { orderId, reason: 'invalid_quantity', sku: line.variantSku },
+          orderId,
+        );
+        return;
+      }
       const current = wanted.get(line.variantSku);
       wanted.set(line.variantSku, {
         productId: line.productId,
@@ -62,6 +70,7 @@ export class StockService implements OnModuleInit, OnModuleDestroy {
             {
               _id: line.productId,
               ...LIVE,
+              ...(line.quantity > 1 && { listingType: { $ne: 'commission' } }),
               variants: { $elemMatch: { sku: line.sku, stock: { $gte: line.quantity } } },
             },
             { $inc: { 'variants.$.stock': -line.quantity, totalStock: -line.quantity } },
@@ -96,34 +105,55 @@ export class StockService implements OnModuleInit, OnModuleDestroy {
     await this.bus.publish('stock.reserved', { orderId }, orderId);
   }
 
-  /** Gives reserved units back (cancelled, failed or expired checkout). */
+  /** Gives reserved units back atomically (cancelled, failed or expired checkout). */
   async release(orderId: string, correlationId = orderId): Promise<boolean> {
-    const reservation = await this.reservations.findOneAndUpdate(
-      { _id: orderId, status: 'reserved' },
-      { status: 'released' },
-    );
-    if (!reservation) return false;
-    for (const line of reservation.lines) {
-      await this.products.updateOne(
-        { _id: line.productId, 'variants.sku': line.sku },
-        { $inc: { 'variants.$.stock': line.quantity, totalStock: line.quantity } },
-      );
+    let released = false;
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        released = false;
+        const reservation = await this.reservations.findOneAndUpdate(
+          { _id: orderId, status: 'reserved' },
+          { status: 'released' },
+          { session },
+        );
+        if (!reservation) return;
+        for (const line of reservation.lines) {
+          await this.products.updateOne(
+            { _id: line.productId, 'variants.sku': line.sku },
+            { $inc: { 'variants.$.stock': line.quantity, totalStock: line.quantity } },
+            { session },
+          );
+        }
+        released = true;
+      });
+    } finally {
+      await session.endSession();
     }
-    await this.bus.publish('stock.released', { orderId }, correlationId);
-    return true;
+    if (released) await this.bus.publish('stock.released', { orderId }, correlationId);
+    return released;
   }
 
   async commit(orderId: string) {
-    const reservation = await this.reservations.findOneAndUpdate(
-      { _id: orderId, status: 'reserved' },
-      { status: 'committed' },
-    );
-    if (!reservation) return;
-    for (const line of reservation.lines) {
-      await this.products.updateOne(
-        { _id: line.productId },
-        { $inc: { salesCount: line.quantity } },
-      );
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const reservation = await this.reservations.findOneAndUpdate(
+          { _id: orderId, status: 'reserved' },
+          { status: 'committed' },
+          { session },
+        );
+        if (!reservation) return;
+        for (const line of reservation.lines) {
+          await this.products.updateOne(
+            { _id: line.productId },
+            { $inc: { salesCount: line.quantity } },
+            { session },
+          );
+        }
+      });
+    } finally {
+      await session.endSession();
     }
   }
 

@@ -19,14 +19,19 @@ export class HealthRegistry {
     const results: Record<string, 'up' | 'down'> = {};
     await Promise.all(
       [...this.checks].map(async ([name, check]) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
         try {
           await Promise.race([
             check(),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000)),
+            new Promise((_, reject) => {
+              timer = setTimeout(() => reject(new Error('timeout')), 3000);
+            }),
           ]);
           results[name] = 'up';
         } catch {
           results[name] = 'down';
+        } finally {
+          if (timer) clearTimeout(timer);
         }
       }),
     );

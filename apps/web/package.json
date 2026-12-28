@@ -6,7 +6,7 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "build:pages": "opennextjs-cloudflare build --config wrangler.bundle.jsonc && node scripts/pages.mjs",
-    "start": "next start --port ${PORT:-3000}",
+    "start": "node scripts/start.mjs",
     "lint": "oxlint src",
     "test": "vitest run"
   },

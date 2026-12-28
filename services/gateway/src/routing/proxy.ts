@@ -92,6 +92,12 @@ export function createProxies(registry: ServiceRegistry, internalKey: string) {
         pathRewrite: (path) =>
           rewriteCanonicalUrl(path, new RegExp(`^/api/_svc/${service}(?=/|$)`, 'i')),
         proxyTimeout: 30_000,
+        on: {
+          error: (error, _req, res) => {
+            logger.warn(`_svc/${service}: ${error.message}`);
+            if ('writeHead' in res) unavailable(res, service, 'upstream_error', 0);
+          },
+        },
       }),
     ]),
   ) as Record<ServiceName, RequestHandler<Request, Response>>;

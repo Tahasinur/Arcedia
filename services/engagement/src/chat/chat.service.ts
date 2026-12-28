@@ -59,36 +59,45 @@ export class ChatService {
   }
 
   async send(id: string, user: AuthUser, text: string) {
+    const cleanText = text.trim();
+    if (!cleanText) throw new BadRequestException('Message cannot be empty');
     const { conversation, role } = await this.access(id, user);
     const message = await this.messages.create({
       conversationId: id,
       senderId: user.sub,
       senderRole: role,
-      text: text.trim(),
+      text: cleanText,
     });
-    conversation.lastMessage = message.text.slice(0, 140);
-    conversation.lastAt = message.createdAt;
-    if (role === 'buyer') conversation.unreadSeller += 1;
-    else conversation.unreadBuyer += 1;
-    await conversation.save();
+    // Atomic increment prevents lost unread counts under concurrent sends.
+    const updated =
+      (await this.conversations
+        .findByIdAndUpdate(
+          id,
+          {
+            $set: { lastMessage: message.text.slice(0, 140), lastAt: message.createdAt },
+            $inc: role === 'buyer' ? { unreadSeller: 1 } : { unreadBuyer: 1 },
+          },
+          { new: true },
+        )
+        .lean()) ?? conversation.toObject();
 
-    const payload = { conversation: conversation.toObject(), message: message.toObject() };
+    const payload = { conversation: updated, message: message.toObject() };
     if (role === 'buyer') {
-      this.realtime.toStore(conversation.storeId, 'message', payload);
-      const store = await this.stores.findById(conversation.storeId).lean();
+      this.realtime.toStore(updated.storeId, 'message', payload);
+      const store = await this.stores.findById(updated.storeId).lean();
       if (store)
         await this.notifications.notify(
           store.ownerId,
           'new_message',
-          { from: conversation.buyerName },
+          { from: updated.buyerName },
           `/messages/${id}`,
         );
     } else {
-      this.realtime.toUser(conversation.buyerId, 'message', payload);
+      this.realtime.toUser(updated.buyerId, 'message', payload);
       await this.notifications.notify(
-        conversation.buyerId,
+        updated.buyerId,
         'new_message',
-        { from: conversation.storeName },
+        { from: updated.storeName },
         `/messages/${id}`,
       );
     }
@@ -101,17 +110,26 @@ export class ChatService {
     return this.conversations.find(filter).sort({ lastAt: -1 }).limit(50).lean();
   }
 
-  async history(id: string, user: AuthUser) {
+  async history(id: string, user: AuthUser, before?: string) {
     const { conversation, role } = await this.access(id, user);
-    await this.conversations.updateOne(
-      { _id: id },
-      role === 'buyer' ? { unreadBuyer: 0 } : { unreadSeller: 0 },
-    );
-    const messages = await this.messages
-      .find({ conversationId: id })
-      .sort({ createdAt: 1 })
-      .limit(500)
+    const clearedField = role === 'buyer' ? { unreadBuyer: 0 } : { unreadSeller: 0 };
+    await this.conversations.updateOne({ _id: id }, { $set: clearedField });
+    const filter: Record<string, unknown> = { conversationId: id };
+    if (before) {
+      const beforeDate = new Date(before);
+      if (!Number.isNaN(beforeDate.getTime())) filter.createdAt = { $lt: beforeDate };
+    }
+    const page = await this.messages
+      .find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(100)
       .lean();
-    return { conversation: conversation.toObject(), role, messages };
+    const messages = page.reverse();
+    return {
+      conversation: { ...conversation.toObject(), ...clearedField },
+      role,
+      messages,
+      nextCursor: page.length === 100 && messages[0]?.createdAt ? messages[0].createdAt : null,
+    };
   }
 }

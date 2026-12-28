@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   bigserial,
   check,
   index,
@@ -33,8 +34,8 @@ export const payments = pgTable(
     provider: varchar('provider', { length: 10 }).$type<'stripe' | 'mock'>().notNull(),
     /** Stripe PaymentIntent id (or mock reference). */
     providerRef: varchar('provider_ref', { length: 80 }),
-    amount: integer('amount').notNull(),
-    refunded: integer('refunded').notNull().default(0),
+    amount: bigint('amount', { mode: 'number' }).notNull(),
+    refunded: bigint('refunded', { mode: 'number' }).notNull().default(0),
     currency: varchar('currency', { length: 3 }).notNull(),
     status: varchar('status', { length: 20 })
       .$type<PaymentStatus>()
@@ -74,16 +75,16 @@ export const transfers = pgTable(
     sellerOrderId: uuid('seller_order_id').notNull(),
     storeId: uuid('store_id').notNull(),
     storeName: varchar('store_name', { length: 80 }).notNull(),
-    gross: integer('gross').notNull(),
-    commission: integer('commission').notNull(),
+    gross: bigint('gross', { mode: 'number' }).notNull(),
+    commission: bigint('commission', { mode: 'number' }).notNull(),
     /** The creator's share. Always gross = amount + commission + refunded. */
-    amount: integer('amount').notNull(),
-    refunded: integer('refunded').notNull().default(0),
+    amount: bigint('amount', { mode: 'number' }).notNull(),
+    refunded: bigint('refunded', { mode: 'number' }).notNull().default(0),
     currency: varchar('currency', { length: 3 }).notNull(),
     status: varchar('status', { length: 12 }).$type<TransferStatus>().notNull().default('held'),
     /** The trade was completed: after `refundDue` goes back to the buyer, pay the creator. */
     payoutDue: boolean('payout_due').notNull().default(false),
-    refundDue: integer('refund_due').notNull().default(0),
+    refundDue: bigint('refund_due', { mode: 'number' }).notNull().default(0),
     /** When `releasing` or `refunding` was claimed, to find work a crash left unfinished. */
     claimedAt: timestamp('claimed_at', { withTimezone: true }),
     providerRef: varchar('provider_ref', { length: 80 }),
@@ -113,7 +114,7 @@ export const refunds = pgTable(
       .notNull()
       .references(() => payments.id),
     sellerOrderId: uuid('seller_order_id').notNull(),
-    amount: integer('amount').notNull(),
+    amount: bigint('amount', { mode: 'number' }).notNull(),
     reason: varchar('reason', { length: 60 }).notNull(),
     providerRef: varchar('provider_ref', { length: 80 }),
     status: varchar('status', { length: 10 })
@@ -174,6 +175,9 @@ export const paymentMethods = pgTable(
   (t) => [
     index('payment_methods_user').on(t.userId, t.createdAt),
     uniqueIndex('payment_methods_ref_key').on(t.providerRef),
+    uniqueIndex('payment_methods_user_default_key')
+      .on(t.userId, t.provider)
+      .where(sql`${t.isDefault} = true`),
   ],
 );
 

@@ -20,7 +20,7 @@ export const STORE = '11111111-1111-4111-8111-111111111111';
 const orders = new Map<string, { status: string; body: object }>();
 
 /** Adds an order with one line per listing type, as the orders service would describe it. */
-export function addOrder(types: ListingType[], revisions = 1) {
+export function addOrder(types: ListingType[], revisions = 1, total = 5000) {
   const id = randomUUID();
   const body = {
     id,
@@ -34,7 +34,7 @@ export function addOrder(types: ListingType[], revisions = 1) {
       sellerOrderId: randomUUID(),
       storeId: STORE,
       storeName: 'Pixel Foundry',
-      total: 5000,
+      total,
       line: {
         productId: 'p-1',
         title: listingType === 'commission' ? 'Custom character' : 'Tileset',

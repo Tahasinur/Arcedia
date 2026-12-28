@@ -462,6 +462,39 @@ describe('Identity service (e2e)', () => {
       expect(names.has('refresh_tokens_user_idx')).toBe(true);
       expect(names.has('recovery_codes_user_idx')).toBe(true);
     });
+
+    it('trims blank names (FUN-13), validates lookup UUIDs (API-08), and preserves lastLoginAt on refresh (DATA-05)', async () => {
+      await http()
+        .post('/auth/register')
+        .send({ email: 'blankname@example.com', password: 'Secreta123', name: '     ' })
+        .expect(400);
+
+      await http()
+        .post('/users/internal/lookup')
+        .set('x-internal-key', 'dev-internal-key')
+        .send({ ids: ['not-a-valid-uuid'] })
+        .expect(400);
+
+      const { body } = await register('refreshlogin@example.com').expect(201);
+      const { POOL } = await import('../src/db/database.module.js');
+      const before = await app
+        .get(POOL)
+        .query<{ last_login_at: Date }>(`SELECT last_login_at FROM users WHERE id = $1`, [
+          body.user.id,
+        ]);
+      await new Promise((r) => setTimeout(r, 25));
+      await http().post('/auth/refresh').send({ refreshToken: body.refreshToken }).expect(200);
+      const after = await app
+        .get(POOL)
+        .query<{ last_login_at: Date }>(`SELECT last_login_at FROM users WHERE id = $1`, [
+          body.user.id,
+        ]);
+      expect(after.rows[0].last_login_at.getTime()).toBe(before.rows[0].last_login_at.getTime());
+
+      // Fractional limit must floor to an integer rather than throwing a PG 22P02 500 error.
+      const storesRes = await http().get('/stores?limit=1.5').expect(200);
+      expect(storesRes.body).toHaveLength(1);
+    });
   });
 
   describe('service to service', () => {

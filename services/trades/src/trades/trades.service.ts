@@ -253,21 +253,32 @@ export class TradesService {
     for (const t of list) await this.move(t.id, 'cancel', 'system');
   }
 
+  /** Reads the actual move reason recorded in `trade_events` for the trade's terminal state. */
+  private async terminalReason(
+    tx: Tx,
+    tradeId: string,
+    state: 'completed' | 'refunded',
+  ): Promise<MoveName> {
+    const { rows } = await tx.query<{ reason: MoveName }>(
+      `SELECT reason FROM trade_events WHERE trade_id = $1 AND to_state = $2 ORDER BY id DESC LIMIT 1`,
+      [tradeId, state],
+    );
+    return rows[0]?.reason ?? (state === 'completed' ? 'approve' : 'decide_buyer');
+  }
+
   /** Payments confirmed that the money reached the creator or went back to the buyer. */
   async settle(sellerOrderId: string, by: 'payout' | 'refund') {
     await this.tx(async (tx) => {
+      const targetState = by === 'payout' ? 'completed' : 'refunded';
       const { rows } = await tx.query<Trade>(
         `UPDATE trades SET settled_at = now(), updated_at = now()
          WHERE seller_order_id = $1 AND state = $2 AND settled_at IS NULL RETURNING ${COLUMNS}`,
-        [sellerOrderId, by === 'payout' ? 'completed' : 'refunded'],
+        [sellerOrderId, targetState],
       );
-      if (rows[0])
-        await this.stage(
-          tx,
-          'trade.settled',
-          rows[0],
-          by === 'payout' ? 'approve' : 'decide_buyer',
-        );
+      if (rows[0]) {
+        const reason = await this.terminalReason(tx, rows[0].id, targetState);
+        await this.stage(tx, 'trade.settled', rows[0], reason);
+      }
     });
   }
 
@@ -401,13 +412,8 @@ export class TradesService {
       );
       for (const t of rows) {
         const paid = t.state === 'completed';
-        await this.stage(
-          tx,
-          paid ? 'trade.completed' : 'trade.refund_due',
-          t,
-          paid ? 'approve' : 'decide_buyer',
-          true,
-        );
+        const reason = await this.terminalReason(tx, t.id, paid ? 'completed' : 'refunded');
+        await this.stage(tx, paid ? 'trade.completed' : 'trade.refund_due', t, reason, true);
       }
       return rows.length;
     });

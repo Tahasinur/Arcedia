@@ -38,7 +38,10 @@ export const config = () => ({
   webKey: optionalServiceEnv(S, 'WEB_PROXY_KEY') || (isProduction() ? undefined : 'dev-web-key'),
   /** API documentation pages. */
   docs: developmentFlag(S, 'API_DOCS'),
-  corsOrigins: serviceEnv(S, 'CORS_ORIGINS', 'http://localhost:3000').split(','),
+  corsOrigins: serviceEnv(S, 'CORS_ORIGINS', 'http://localhost:3000')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean),
   breakerThreshold: Number(serviceEnv(S, 'BREAKER_THRESHOLD', '5')),
   breakerCooldownMs: Number(serviceEnv(S, 'BREAKER_COOLDOWN_MS', '10000')),
   rateLimits: {

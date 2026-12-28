@@ -27,6 +27,10 @@ export default {
     }
     // The site refuses changes sent from other sites, so its own pages must look like its own.
     if (headers.get('origin') === here.origin) headers.set('origin', site.origin);
+    const referer = headers.get('referer');
+    if (referer === here.origin || referer?.startsWith(`${here.origin}/`)) {
+      headers.set('referer', site.origin + referer.slice(here.origin.length));
+    }
 
     let response;
     try {
@@ -38,7 +42,7 @@ export default {
       });
     }
     const location = response.headers.get('location');
-    if (!location?.startsWith(`${site.origin}/`)) return response;
+    if (location !== site.origin && !location?.startsWith(`${site.origin}/`)) return response;
     const relayed = new Response(response.body, response);
     relayed.headers.set('location', here.origin + location.slice(site.origin.length));
     return relayed;

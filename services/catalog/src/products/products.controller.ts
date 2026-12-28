@@ -132,8 +132,12 @@ export class ProductsController {
   @Internal()
   @Get('internal/products/export')
   @ApiOperation({ summary: 'Searchable product text for the AI service (ids: comma-separated)' })
-  export(@Query('ids') ids?: string) {
-    return this.products.export(ids ? ids.split(',').filter(Boolean) : undefined);
+  export(@Query('ids') ids?: string, @Query('limit') limit?: string, @Query('skip') skip?: string) {
+    return this.products.export(
+      ids ? ids.split(',').filter(Boolean) : undefined,
+      limit ? Number(limit) : undefined,
+      skip ? Number(skip) : undefined,
+    );
   }
 
   @Internal()

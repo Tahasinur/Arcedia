@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsHexColor,
   IsOptional,
@@ -14,8 +15,11 @@ import type { RequestMeta } from '../audit/audit.service.js';
 import { Meta } from '../request-meta.js';
 import { StoresService } from './stores.service.js';
 
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
 class OpenStoreDto {
   @ApiProperty({ example: 'Café de la Sierra' })
+  @Transform(trim)
   @IsString()
   @Length(3, 60)
   name: string;
@@ -41,6 +45,7 @@ class OpenStoreDto {
 class UpdateStoreDto extends OpenStoreDto {
   @ApiPropertyOptional()
   @IsOptional()
+  @Transform(trim)
   @IsString()
   @Length(3, 60)
   declare name: string;
@@ -60,8 +65,8 @@ export class StoresController {
 
   @Public()
   @Get()
-  list(@Query('search') search?: string) {
-    return this.stores.list(search);
+  list(@Query('search') search?: string, @Query('limit') limit?: string) {
+    return this.stores.list(search, limit ? Number(limit) : undefined);
   }
 
   @ApiBearerAuth()

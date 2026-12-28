@@ -66,6 +66,7 @@ export class VariantDto {
   @IsOptional()
   @IsString()
   @Length(2, 60)
+  @Matches(/^[A-Za-z0-9-]+$/, { message: 'SKU may only contain letters, digits and hyphens' })
   sku?: string;
 
   @ApiProperty({ example: { size: 'M' } })
@@ -179,6 +180,8 @@ export class CreateProductDto {
 
   @ApiPropertyOptional({ type: [OptionDto] })
   @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
   @ValidateNested({ each: true })
   @Type(() => OptionDto)
   options?: OptionDto[];
@@ -212,6 +215,7 @@ export class UpdateProductDto {
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(15)
   @IsString({ each: true })
   tags?: string[];
 
@@ -219,6 +223,7 @@ export class UpdateProductDto {
   @IsOptional()
   @IsArray()
   @ArrayMinSize(1)
+  @ArrayMaxSize(8)
   @Matches(IMAGE, { each: true, message: 'Images must be https addresses' })
   images?: string[];
 
@@ -236,15 +241,19 @@ export class UpdateProductDto {
 
   @ApiPropertyOptional({ type: [OptionDto] })
   @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
   @ValidateNested({ each: true })
   @Type(() => OptionDto)
   options?: OptionDto[];
 
   @ApiPropertyOptional({ type: [VariantDto] })
   @IsOptional()
+  @IsArray()
   @ValidateNested({ each: true })
   @Type(() => VariantDto)
   @ArrayMinSize(1)
+  @ArrayMaxSize(100)
   variants?: VariantDto[];
 
   @ApiPropertyOptional({ enum: ['draft', 'active', 'archived'] })

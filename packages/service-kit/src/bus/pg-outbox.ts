@@ -34,6 +34,7 @@ export class OutboxRelay {
   private busy = false;
   private stopped = false;
   private inFlight?: Promise<void>;
+  private lastPrunedAt = 0;
 
   constructor(
     private readonly pool: Pool,
@@ -75,13 +76,26 @@ export class OutboxRelay {
     return published;
   }
 
+  /** Removes published outbox rows older than 7 days to keep the table bounded. */
+  async prunePublished(retentionDays = 7) {
+    await this.pool.query(
+      `DELETE FROM outbox WHERE published_at IS NOT NULL AND published_at < now() - $1 * interval '1 day'`,
+      [retentionDays],
+    );
+  }
+
   start() {
     this.stopped = false;
     this.timer = setInterval(() => {
       if (this.busy || this.stopped) return;
       this.busy = true;
       this.inFlight = this.publishPending()
-        .then(() => undefined)
+        .then(async () => {
+          if (Date.now() - this.lastPrunedAt > 3_600_000) {
+            this.lastPrunedAt = Date.now();
+            await this.prunePublished().catch(() => undefined);
+          }
+        })
         .catch((error) => {
           this.logger.error(`outbox relay failed: ${String(error)}`);
         })

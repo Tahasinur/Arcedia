@@ -336,4 +336,49 @@ describe('Trades service (e2e)', () => {
     await expect(db.query(`UPDATE trade_events SET note = 'edited'`)).rejects.toThrow(/cannot be/);
     await expect(db.query('DELETE FROM trade_events')).rejects.toThrow(/cannot be/);
   });
+
+  it('rejects seller response after expired deadline (FUN-08), trims blank dispute text (FUN-13), and preserves terminal move reason in settle() (FUN-11)', async () => {
+    const { id: tradeId } = await paid('asset');
+    await post(buyer, '/disputes', {
+      tradeId,
+      reason: 'files_broken',
+      description: '          ',
+    }).expect(400);
+
+    const { body: opened } = await post(buyer, '/disputes', {
+      tradeId,
+      reason: 'files_broken',
+      description: 'Files are corrupted on download',
+    }).expect(201);
+    await db.query(
+      `UPDATE disputes SET seller_deadline = now() - interval '2 minutes' WHERE id = $1`,
+      [opened.id],
+    );
+    await post(seller, `/disputes/${opened.id}/respond`, { action: 'reject' }).expect(409);
+
+    // Auto-approved trade via review_ended preserves reason='review_ended' in trade.settled.
+    const { id: autoId, sellerOrderId } = await paid('asset');
+    await db.query(`UPDATE trades SET review_until = now() - interval '1 minute' WHERE id = $1`, [
+      autoId,
+    ]);
+    await trades.applyTimers();
+    await trades.settle(sellerOrderId, 'payout');
+    const settled = (await events(autoId)).find((e) => e.type === 'trade.settled');
+    expect(settled?.data.reason).toBe('review_ended');
+
+    // Trades and disputes store amounts in BIGINT (handles values > 2^31-1 safely).
+    const bigAmount = 3_000_000_000;
+    const bigOrderId = addOrder(['asset'], 1, bigAmount);
+    await trades.fundOrder(bigOrderId);
+    const [bigTrade] = await trades.createForOrder(bigOrderId);
+    expect(bigTrade.amount).toBe(bigAmount);
+    const bigDispute = await post(buyer, '/disputes', {
+      tradeId: bigTrade.id,
+      reason: 'files_broken',
+      description: 'High value order files are corrupted',
+      amount: bigAmount,
+    }).expect(201);
+    expect(bigDispute.body.requestedAmount).toBe(bigAmount);
+    expect(bigDispute.body.maxAmount).toBe(bigAmount);
+  });
 });

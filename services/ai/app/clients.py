@@ -57,15 +57,42 @@ class Services:
     # ----- catalog -----
 
     async def export_products(
-        self, ids: list[str] | None = None, *, strict: bool = False
+        self, ids: list[str] | None = None, *, strict: bool = False, page_size: int = 2000
     ) -> list[dict]:
-        query = f"?ids={quote(','.join(ids))}" if ids else ""
-        rows = await self._get(f"{self.cfg.catalog_url}/internal/products/export{query}")
-        if rows is None:
-            if strict:
-                raise RuntimeError("Catalog export failed")
-            return []
-        return rows
+        if ids is not None:
+            if not ids:
+                return []
+            all_rows: list[dict] = []
+            # Catalog caps /internal/products/export at 500 explicit IDs per request.
+            for start in range(0, len(ids), 500):
+                chunk = ids[start : start + 500]
+                rows = await self._get(
+                    f"{self.cfg.catalog_url}/internal/products/export?ids={quote(','.join(chunk))}"
+                )
+                if rows is None:
+                    if strict:
+                        raise RuntimeError("Catalog export failed")
+                    return []
+                all_rows.extend(rows)
+            return all_rows
+
+        all_rows = []
+        skip = 0
+        # Paginate through the entire active catalog so products beyond the per-page cap
+        # are indexed instead of silently purged by Indexer.sync_all().
+        while True:
+            rows = await self._get(
+                f"{self.cfg.catalog_url}/internal/products/export?limit={page_size}&skip={skip}"
+            )
+            if rows is None:
+                if strict:
+                    raise RuntimeError("Catalog export failed")
+                return []
+            all_rows.extend(rows)
+            if len(rows) < page_size:
+                break
+            skip += len(rows)
+        return all_rows
 
     async def products_by_ids(self, ids: list[str], currency: str = "USD") -> list[dict]:
         """Display-ready summaries (price in the viewer's currency), in the order given."""

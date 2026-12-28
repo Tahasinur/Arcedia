@@ -7,29 +7,40 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const traced = process.argv.includes('--traced');
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
+const windows = process.platform === 'win32';
+const exe = (name) => (windows ? `${name}.exe` : name);
 const colours = [31, 32, 33, 34, 35, 36, 91, 92];
 
 const node = ['identity', 'catalog', 'orders', 'payments', 'trades', 'engagement', 'gateway'];
-const services = node.map((name) => ({
-  name,
-  cmd: process.execPath,
-  args: [
-    ...(traced ? ['--import', '@opentelemetry/auto-instrumentations-node/register'] : []),
-    `services/${name}/dist/main.js`,
-  ],
-  ready: existsSync(`${root}services/${name}/dist/main.js`),
-}));
+const services = node.map((name) => {
+  const entry = join(root, 'services', name, 'dist', 'main.js');
+  return {
+    name,
+    cmd: process.execPath,
+    args: [
+      ...(traced ? ['--import', '@opentelemetry/auto-instrumentations-node/register'] : []),
+      entry,
+    ],
+    ready: existsSync(entry),
+  };
+});
+const aiDir = join(root, 'services', 'ai');
+const venvBin = join(aiDir, '.venv', windows ? 'Scripts' : 'bin');
+const uvicornBin = join(venvBin, exe('uvicorn'));
+const otelBin = join(venvBin, exe('opentelemetry-instrument'));
 services.push({
   name: 'ai',
-  cmd: `${root}services/ai/.venv/bin/${traced ? 'opentelemetry-instrument' : 'uvicorn'}`,
+  cmd: traced ? otelBin : uvicornBin,
   args: traced
-    ? [`${root}services/ai/.venv/bin/uvicorn`, 'app.main:app', '--port', '8000']
+    ? [uvicornBin, 'app.main:app', '--port', '8000']
     : ['app.main:app', '--port', '8000'],
-  cwd: `${root}services/ai`,
-  ready: existsSync(`${root}services/ai/.venv`),
+  cwd: aiDir,
+  ready: existsSync(traced ? otelBin : uvicornBin),
 });
 
 const children = [];
@@ -59,6 +70,7 @@ services.forEach((svc, i) => {
     });
   pipe(child.stdout, process.stdout);
   pipe(child.stderr, process.stderr);
+  child.on('error', (err) => console.error(`${prefix}spawn error: ${err.message}`));
   child.on('exit', (code) => console.log(`${prefix}exited (${code})`));
   children.push(child);
 });

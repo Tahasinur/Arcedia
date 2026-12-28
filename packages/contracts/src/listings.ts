@@ -70,9 +70,19 @@ export function listingProblem(
   }
   const { deliveryDays, revisions } = details;
   if (type === 'commission') {
-    if (!deliveryDays || deliveryDays < 1 || deliveryDays > MAX_DELIVERY_DAYS)
+    if (
+      typeof deliveryDays !== 'number' ||
+      !Number.isInteger(deliveryDays) ||
+      deliveryDays < 1 ||
+      deliveryDays > MAX_DELIVERY_DAYS
+    )
       return `Delivery time must be between 1 and ${MAX_DELIVERY_DAYS} days`;
-    if (revisions === null || revisions < 0 || revisions > MAX_REVISIONS)
+    if (
+      typeof revisions !== 'number' ||
+      !Number.isInteger(revisions) ||
+      revisions < 0 ||
+      revisions > MAX_REVISIONS
+    )
       return `Revisions must be between 0 and ${MAX_REVISIONS}`;
   } else if (deliveryDays !== null || revisions !== null) {
     return 'Only commissions have a delivery time and revisions';

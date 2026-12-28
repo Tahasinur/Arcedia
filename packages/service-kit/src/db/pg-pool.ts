@@ -3,6 +3,10 @@ import pg from 'pg';
 
 const logger = new Logger('Postgres');
 
+// All bigint / bigserial columns in Arcedia use safe integer mode (`mode: 'number'`).
+// Parse INT8 (OID 20) as JS numbers consistently across raw pg queries and Drizzle ORM.
+pg.types.setTypeParser(pg.types.builtins.INT8, (val) => Number(val));
+
 /**
  * A pg pool that survives dropped server connections. Serverless Postgres (Neon) and poolers
  * close connections at will; without listeners, pg emits an unhandled `error` event on the

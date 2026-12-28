@@ -23,4 +23,11 @@ describe('money', () => {
     expect(formatMoney({ amount: 122_000, currency: 'BDT' })).toBe('৳1,220');
     expect(formatMoney({ amount: 9_760, currency: 'BDT' })).toBe('৳97.60');
   });
+
+  it('rejects non-positive exchange rates, NaN/Infinity amounts, and negative tax rates (FUN-10)', () => {
+    expect(() => convert(100, 'USD', 'BDT', 0)).toThrow(RangeError);
+    expect(() => convert(100, 'BDT', 'USD', -120)).toThrow(RangeError);
+    expect(() => convert(Number.NaN, 'USD', 'BDT', 120)).toThrow(RangeError);
+    expect(() => splitTax(1000, -0.1)).toThrow(RangeError);
+  });
 });

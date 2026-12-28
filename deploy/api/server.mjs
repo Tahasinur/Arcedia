@@ -49,6 +49,7 @@ async function ensureDatabases() {
 }
 
 function configure() {
+  if (!env.DATABASE_URL) throw new Error('DATABASE_URL is required');
   setDefault('NODE_ENV', 'production');
   // Otherwise the host may take the first open port, a service's, for the public one.
   setDefault('SERVICE_HOST', '127.0.0.1');
@@ -99,7 +100,10 @@ for (const [name, path, fn] of services) {
 const mb = Math.round(process.memoryUsage().rss / 1024 / 1024);
 console.log(`Arcedia API bundle ready in ${Math.round((Date.now() - started) / 1000)} s, RSS ${mb} MB`);
 
+let shuttingDown = false;
 async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
   for (const app of apps.reverse()) await app.close().catch(() => undefined);
   process.exit(0);
 }

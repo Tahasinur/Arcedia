@@ -167,7 +167,7 @@ export function PayClient({
     run(async () => {
       const current = await openPayment();
       const p = await call<Payment>(`/api/bff/payments/${current.id}/pay-saved`, {
-        body: { methodId },
+        body: { methodId, locale: locale === 'es' ? 'es' : 'en' },
       });
       if (p.nextActionClientSecret) {
         // 3-D Secure: Stripe shows the bank's challenge, then the webhook settles it.

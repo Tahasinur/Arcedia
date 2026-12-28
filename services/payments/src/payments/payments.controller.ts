@@ -9,12 +9,12 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
-import { IsInt, IsString, Length, Matches, Max, Min } from 'class-validator';
+import { IsInt, IsUUID, Matches, Max, Min } from 'class-validator';
 import { CurrentUser, Roles, type AuthUser } from '@arcedia/service-kit';
 import { PaymentsService } from './payments.service.js';
 
 class StartPaymentDto {
-  @ApiProperty() @IsString() @Length(36, 36) orderId: string;
+  @ApiProperty() @IsUUID() orderId: string;
 }
 
 class MockCardDto {

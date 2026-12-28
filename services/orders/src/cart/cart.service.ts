@@ -13,6 +13,7 @@ export interface CartOwner {
 }
 
 const MAX_QUANTITY = 20;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const OWN_LISTING = 'You cannot buy your own listing';
 
 const whyNot = (line?: QuoteLine) =>
@@ -32,6 +33,9 @@ export class CartService {
    * cart are merged into the account cart and the guest cart is removed.
    */
   async resolve({ userId, guestCartId }: CartOwner): Promise<string> {
+    if (guestCartId && !UUID_RE.test(guestCartId)) {
+      throw new BadRequestException('Invalid cart id');
+    }
     if (!userId) {
       if (!guestCartId) throw new BadRequestException('Missing cart id');
       await this.db.insert(carts).values({ id: guestCartId }).onConflictDoNothing();
@@ -110,10 +114,19 @@ export class CartService {
     if (!line?.title) throw new BadRequestException('This listing is not available');
     if (!line.available) throw new BadRequestException(whyNot(line));
     if (ownStoreId && line.storeId === ownStoreId) throw new BadRequestException(OWN_LISTING);
+    // Atomic increment prevents lost updates under concurrent add-to-cart clicks, bounded by
+    // live available stock and MAX_QUANTITY (and 1 for commissions).
+    const cap =
+      line.listingType === 'commission'
+        ? 1
+        : Math.min(MAX_QUANTITY, Math.max(1, line.stock ?? MAX_QUANTITY));
     await this.db
       .insert(cartItems)
-      .values({ cartId, productId, sku, quantity: wanted })
-      .onConflictDoUpdate({ target: [cartItems.cartId, cartItems.sku], set: { quantity: wanted } });
+      .values({ cartId, productId, sku, quantity: Math.min(quantity, cap) })
+      .onConflictDoUpdate({
+        target: [cartItems.cartId, cartItems.sku],
+        set: { quantity: sql`LEAST(${cartItems.quantity} + ${quantity}, ${cap})` },
+      });
     await this.touch(cartId);
   }
 

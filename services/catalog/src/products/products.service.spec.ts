@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { LIVE } from './product.schema.js';
 import { ProductsService } from './products.service.js';
@@ -56,5 +56,75 @@ describe('ProductsService', () => {
         } as never,
       ),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('rejects compareAt <= price, priceUsd < 1, and updates ratings atomically via pipeline (FUN-09, FUN-10)', async () => {
+    const updateOne = vi.fn().mockResolvedValue({ modifiedCount: 1 });
+    const svc = new ProductsService(
+      { updateOne, exists: vi.fn().mockResolvedValue(false) } as never,
+      {
+        findById: vi.fn().mockReturnValue({
+          lean: vi.fn().mockResolvedValue({ _id: 's1', name: 'S', slug: 's' }),
+        }),
+      } as never,
+      {} as never,
+      {
+        toUsd: (amount: number, cur: string) => (cur === 'USD' ? amount : Math.round(amount / 250)),
+      } as never,
+      {} as never,
+    );
+
+    await expect(
+      svc.create(
+        {
+          title: 'Pack',
+          description: 'Desc',
+          listingType: 'asset',
+          category: 'art-2d',
+          details: {
+            license: 'personal',
+            engines: ['any'],
+            formats: ['PNG'],
+            aiUse: 'none',
+            game: null,
+            deliveryDays: null,
+            revisions: null,
+          },
+          images: ['https://example.com/a.png'],
+          price: { amount: 1000, currency: 'USD' },
+          compareAt: { amount: 900, currency: 'USD' },
+          variants: [{ sku: 'OK-1', options: {}, stock: 5 }],
+        } as never,
+        { sub: 'u1', roles: ['seller'], storeId: 's1' } as never,
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      svc.create(
+        {
+          title: 'Tiny',
+          description: 'Desc',
+          listingType: 'asset',
+          category: 'art-2d',
+          details: {
+            license: 'personal',
+            engines: ['any'],
+            formats: ['PNG'],
+            aiUse: 'none',
+            game: null,
+            deliveryDays: null,
+            revisions: null,
+          },
+          images: ['https://example.com/a.png'],
+          price: { amount: 100, currency: 'BDT' },
+          variants: [{ sku: 'OK-2', options: {}, stock: 5 }],
+        } as never,
+        { sub: 'u1', roles: ['seller'], storeId: 's1' } as never,
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await svc.applyRating('p1', 5);
+    expect(updateOne).toHaveBeenCalledTimes(1);
+    expect(Array.isArray(updateOne.mock.calls[0][1])).toBe(true);
   });
 });

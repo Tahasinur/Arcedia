@@ -1,6 +1,7 @@
 import type { Currency, ListingType, TradeActor, TradeMove, TradeState } from '@arcedia/contracts';
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   bigserial,
   check,
   index,
@@ -34,7 +35,7 @@ export const trades = pgTable(
     buyerName: varchar('buyer_name', { length: 120 }).notNull(),
     storeId: uuid('store_id').notNull(),
     storeName: varchar('store_name', { length: 80 }).notNull(),
-    amount: integer('amount').notNull(),
+    amount: bigint('amount', { mode: 'number' }).notNull(),
     currency: varchar('currency', { length: 3 }).$type<Currency>().notNull(),
     state: varchar('state', { length: 20 })
       .$type<TradeState>()
@@ -48,7 +49,7 @@ export const trades = pgTable(
     /** Set only while the buyer is checking. */
     reviewUntil: timestamp('review_until', { withTimezone: true }),
     /** Part of the price sent back to the buyer when a problem is settled halfway. */
-    refundAmount: integer('refund_amount').notNull().default(0),
+    refundAmount: bigint('refund_amount', { mode: 'number' }).notNull().default(0),
     /** When payments was last told to move the money, and when it confirmed. */
     announcedAt: timestamp('announced_at', { withTimezone: true }),
     settledAt: timestamp('settled_at', { withTimezone: true }),
@@ -122,14 +123,14 @@ export const disputes = pgTable(
     buyerId: uuid('buyer_id').notNull(),
     reason: varchar('reason', { length: 20 }).notNull(),
     description: text('description').notNull(),
-    requestedAmount: integer('requested_amount').notNull(),
-    maxAmount: integer('max_amount').notNull(),
+    requestedAmount: bigint('requested_amount', { mode: 'number' }).notNull(),
+    maxAmount: bigint('max_amount', { mode: 'number' }).notNull(),
     currency: varchar('currency', { length: 3 }).$type<Currency>().notNull(),
     status: varchar('status', { length: 20 }).$type<DisputeStatus>().notNull().default('open'),
     resolution: varchar('resolution', { length: 20 }).$type<
       'refund' | 'partial_refund' | 'rejected'
     >(),
-    refundAmount: integer('refund_amount'),
+    refundAmount: bigint('refund_amount', { mode: 'number' }),
     sellerDeadline: timestamp('seller_deadline', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

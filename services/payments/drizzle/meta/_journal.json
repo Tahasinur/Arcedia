@@ -29,6 +29,13 @@
       "when": 1798500000000,
       "tag": "0003_sprint2_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798600000000,
+      "tag": "0004_bigint_money_and_default_method",
+      "breakpoints": true
     }
   ]
 }

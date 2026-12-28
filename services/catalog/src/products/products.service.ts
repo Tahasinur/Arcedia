@@ -119,12 +119,21 @@ export class ProductsService implements OnModuleInit {
     return this.rates.fromUsd(amountUsd, currency);
   }
 
-  /** What is stored for a price the creator typed. */
+  /** What is stored for a price the creator typed. Rejects values rounding below $0.01 USD. */
   private stored(price: Money | null | undefined) {
+    if (!price) return { usd: null, bdt: null };
+    const usd = this.rates.toUsd(price.amount, price.currency);
+    if (usd < 1) throw new BadRequestException('Price must be at least $0.01 USD');
     return {
-      usd: price ? this.rates.toUsd(price.amount, price.currency) : null,
-      bdt: price?.currency === 'BDT' ? price.amount : null,
+      usd,
+      bdt: price.currency === 'BDT' ? price.amount : null,
     };
+  }
+
+  private assertValidCompareAt(priceUsd: number, compareAtUsd: number | null) {
+    if (compareAtUsd !== null && compareAtUsd <= priceUsd) {
+      throw new BadRequestException('Compare-at price must be higher than the selling price');
+    }
   }
 
   /** The currency the creator chose for this listing. */
@@ -397,8 +406,15 @@ export class ProductsService implements OnModuleInit {
    * Searchable text of active products, for the AI service's embeddings. With `ids`, returns
    * those products whatever their status, so the caller can drop the unpublished ones.
    */
-  async export(ids?: string[]) {
-    const filter: QueryFilter<Product> = ids?.length ? { _id: { $in: ids } } : { ...LIVE };
+  async export(ids?: string[], limit?: number, skip?: number) {
+    const filter: QueryFilter<Product> = ids?.length
+      ? { _id: { $in: ids.slice(0, 500) } }
+      : { ...LIVE };
+    const safeLimit = Math.min(
+      2000,
+      Math.max(1, Number.isFinite(limit) ? Math.floor(Number(limit)) : 2000),
+    );
+    const safeSkip = Math.max(0, Number.isFinite(skip) ? Math.floor(Number(skip)) : 0);
     const rows = await this.products
       .find(filter)
       .select({
@@ -419,6 +435,9 @@ export class ProductsService implements OnModuleInit {
         storeSuspended: 1,
         updatedAt: 1,
       })
+      .sort({ _id: 1 })
+      .skip(safeSkip)
+      .limit(safeLimit)
       .lean();
     return rows.map(({ _id, storeSuspended, status, ...rest }) => ({
       id: _id,
@@ -498,6 +517,7 @@ export class ProductsService implements OnModuleInit {
       )
         .toUpperCase()
         .replace(/[^A-Z0-9-]/g, '');
+      if (sku.length < 2) throw new BadRequestException('SKU must contain at least 2 characters');
       if (skus.has(sku)) throw new BadRequestException(`Duplicate SKU ${sku}`);
       skus.add(sku);
       return { sku, options: v.options, stock: v.stock };
@@ -535,6 +555,7 @@ export class ProductsService implements OnModuleInit {
     const variants = this.normaliseVariants(dto.variants, slug);
     const price = this.stored(dto.price);
     const compareAt = this.stored(dto.compareAt);
+    this.assertValidCompareAt(price.usd!, compareAt.usd);
     try {
       const product = await this.products.create({
         storeId: store._id,
@@ -596,6 +617,7 @@ export class ProductsService implements OnModuleInit {
       product.compareAtUsd = next.usd;
       product.compareAtBdt = next.bdt;
     }
+    this.assertValidCompareAt(product.priceUsd, product.compareAtUsd ?? null);
     if (variants) {
       product.variants = this.normaliseVariants(variants, product.slug) as never;
       product.totalStock = variants.reduce((n, v) => n + v.stock, 0);
@@ -689,13 +711,34 @@ export class ProductsService implements OnModuleInit {
   // ---------- event projections ----------
 
   async applyRating(productId: string, rating: number) {
-    const product = await this.products.findById(productId, { ratingAvg: 1, ratingCount: 1 });
-    if (!product) return;
-    const count = product.ratingCount + 1;
-    const avg = (product.ratingAvg * product.ratingCount + rating) / count;
-    await this.products.updateOne(
-      { _id: productId },
-      { ratingCount: count, ratingAvg: Math.round(avg * 100) / 100 },
-    );
+    // Atomic MongoDB aggregation-pipeline update prevents lost updates under concurrent reviews.
+    await this.products.updateOne({ _id: productId }, [
+      {
+        $set: {
+          ratingAvg: {
+            $round: [
+              {
+                $divide: [
+                  {
+                    $add: [
+                      {
+                        $multiply: [
+                          { $ifNull: ['$ratingAvg', 0] },
+                          { $ifNull: ['$ratingCount', 0] },
+                        ],
+                      },
+                      rating,
+                    ],
+                  },
+                  { $add: [{ $ifNull: ['$ratingCount', 0] }, 1] },
+                ],
+              },
+              2,
+            ],
+          },
+          ratingCount: { $add: [{ $ifNull: ['$ratingCount', 0] }, 1] },
+        },
+      },
+    ]);
   }
 }

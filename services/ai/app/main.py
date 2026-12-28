@@ -216,7 +216,7 @@ async def semantic_search(
     currency: Currency = "USD",
     limit: int = Query(12, ge=1, le=48),
     category: str | None = None,
-    maxPrice: float | None = Query(None, gt=0),  # noqa: N803 (public query name)
+    maxPrice: float | None = Query(None, gt=0, le=1e9, allow_inf_nan=False),  # noqa: N803 (public query name)
     user: User | None = Depends(optional_user),
 ):
     await rate_limit(request, user, "search", settings().search_limit)

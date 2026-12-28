@@ -96,28 +96,41 @@ export class PaymentsService {
       currency: order.currency,
       buyerEmail: order.buyerEmail,
     });
-    const [payment] = existing
-      ? await this.db
-          .update(payments)
-          .set({
-            status: 'requires_payment',
-            providerRef: intent.ref,
-            failureReason: null,
-            updatedAt: new Date(),
-          })
-          .where(eq(payments.id, existing.id))
-          .returning()
-      : await this.db
-          .insert(payments)
-          .values({
-            orderId,
-            buyerId: user.sub,
-            provider: this.provider.name,
-            providerRef: intent.ref,
-            amount: order.total,
-            currency: order.currency,
-          })
-          .returning();
+    let payment: Payment | undefined;
+    if (existing) {
+      [payment] = await this.db
+        .update(payments)
+        .set({
+          status: 'requires_payment',
+          providerRef: intent.ref,
+          failureReason: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(payments.id, existing.id))
+        .returning();
+    } else {
+      [payment] = await this.db
+        .insert(payments)
+        .values({
+          orderId,
+          buyerId: user.sub,
+          provider: this.provider.name,
+          providerRef: intent.ref,
+          amount: order.total,
+          currency: order.currency,
+        })
+        .onConflictDoNothing({ target: payments.orderId })
+        .returning();
+      if (!payment) {
+        const [winner] = await this.db.select().from(payments).where(eq(payments.orderId, orderId));
+        if (!winner) throw new ConflictException('Payment already started');
+        const secret =
+          winner.status === 'requires_payment' && winner.providerRef
+            ? await this.provider.clientSecret(winner.providerRef)
+            : null;
+        return this.view(winner, secret);
+      }
+    }
     return this.view(payment, intent.clientSecret);
   }
 
@@ -331,19 +344,19 @@ export class PaymentsService {
     beforePayout = false,
   ) {
     const claimed = await this.tx(async (tx) => {
-      const { rows } = await tx.query<{ payment_id: string; amount: number }>(
+      const { rows } = await tx.query<{ payment_id: string; amount: string | number }>(
         `UPDATE transfers SET status = 'refunding', claimed_at = now()
          WHERE seller_order_id = $1 AND status = 'held' AND payout_due = $3
            AND refunded < gross
            AND NOT EXISTS (SELECT 1 FROM refunds WHERE source_id = $4)
-         RETURNING payment_id, LEAST($2, gross - refunded)::int AS amount`,
+         RETURNING payment_id, LEAST($2::bigint, gross - refunded)::bigint AS amount`,
         [sellerOrderId, amount, beforePayout, sourceId],
       );
       if (!rows[0]) return null;
       const { rows: created } = await tx.query<{ id: string }>(
         `INSERT INTO refunds (payment_id, seller_order_id, amount, reason, source_id)
          VALUES ($1,$2,$3,$4,$5) RETURNING id`,
-        [rows[0].payment_id, sellerOrderId, rows[0].amount, reason, sourceId],
+        [rows[0].payment_id, sellerOrderId, Number(rows[0].amount), reason, sourceId],
       );
       return created[0].id;
     });
@@ -388,14 +401,19 @@ export class PaymentsService {
       [refund.paymentId, refund.amount],
     );
     // The fee shrinks with the sale: a full refund leaves no fee, half a refund leaves half.
-    const { rows } = await tx.query<{ gross: number; commission: number; refunded: number }>(
-      'SELECT gross, commission, refunded FROM transfers WHERE seller_order_id = $1 FOR UPDATE',
-      [refund.sellerOrderId],
-    );
-    const before = rows[0];
-    const refunded = before.refunded + refund.amount;
-    const kept = before.gross - refunded;
-    const fee = Math.round((before.commission * kept) / (before.gross - before.refunded));
+    const { rows } = await tx.query<{
+      gross: string | number;
+      commission: string | number;
+      refunded: string | number;
+    }>('SELECT gross, commission, refunded FROM transfers WHERE seller_order_id = $1 FOR UPDATE', [
+      refund.sellerOrderId,
+    ]);
+    const gross = Number(rows[0].gross);
+    const commission = Number(rows[0].commission);
+    const prevRefunded = Number(rows[0].refunded);
+    const refunded = prevRefunded + Number(refund.amount);
+    const kept = gross - refunded;
+    const fee = Math.round((commission * kept) / (gross - prevRefunded));
     await tx.query(
       `UPDATE transfers SET refunded = $2, commission = $3, amount = $4, claimed_at = NULL,
          status = $5 WHERE seller_order_id = $1`,
@@ -406,7 +424,11 @@ export class PaymentsService {
        FROM transfers WHERE seller_order_id = $1`,
       [refund.sellerOrderId],
     );
-    await this.stageRefund(tx, after[0], refund.amount);
+    await this.stageRefund(
+      tx,
+      { ...after[0], refunded: Number(after[0].refunded) },
+      Number(refund.amount),
+    );
   }
 
   /** Pays the creator. Does nothing unless the money is held and the trade is completed. */

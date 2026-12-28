@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Delivery, ListingType } from '@arcedia/contracts';
 import {
+  bigint,
   bigserial,
   index,
   integer,
@@ -82,9 +83,9 @@ export const orders = pgTable(
     currency: varchar('currency', { length: 3 }).notNull(),
     /** BDT per USD used for this order. */
     fxRate: numeric('fx_rate', { precision: 12, scale: 4 }).notNull(),
-    subtotal: integer('subtotal').notNull(),
-    taxTotal: integer('tax_total').notNull(),
-    total: integer('total').notNull(),
+    subtotal: bigint('subtotal', { mode: 'number' }).notNull(),
+    taxTotal: bigint('tax_total', { mode: 'number' }).notNull(),
+    total: bigint('total', { mode: 'number' }).notNull(),
     status: varchar('status', { length: 20 })
       .$type<OrderStatus>()
       .notNull()
@@ -113,12 +114,12 @@ export const sellerOrders = pgTable(
       .$type<SellerOrderStatus>()
       .notNull()
       .default('pending_payment'),
-    subtotal: integer('subtotal').notNull(),
-    tax: integer('tax').notNull(),
-    total: integer('total').notNull(),
+    subtotal: bigint('subtotal', { mode: 'number' }).notNull(),
+    tax: bigint('tax', { mode: 'number' }).notNull(),
+    total: bigint('total', { mode: 'number' }).notNull(),
     /** Marketplace fee retained from the seller's payout. */
-    commission: integer('commission').notNull(),
-    refunded: integer('refunded').notNull().default(0),
+    commission: bigint('commission', { mode: 'number' }).notNull(),
+    refunded: bigint('refunded', { mode: 'number' }).notNull().default(0),
     /** Version of the last trade event applied; older events that arrive late are ignored. */
     tradeVersion: integer('trade_version').notNull().default(0),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -152,9 +153,9 @@ export const orderLines = pgTable(
     deliveryDays: integer('delivery_days'),
     revisions: integer('revisions'),
     quantity: integer('quantity').notNull(),
-    unitPrice: integer('unit_price').notNull(),
+    unitPrice: bigint('unit_price', { mode: 'number' }).notNull(),
     taxRate: numeric('tax_rate', { precision: 5, scale: 4 }).notNull(),
-    total: integer('total').notNull(),
+    total: bigint('total', { mode: 'number' }).notNull(),
   },
   (t) => [
     index('order_lines_buyer_product').on(t.productId),

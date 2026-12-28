@@ -5,7 +5,7 @@ import type { TradeEvent } from '@arcedia/contracts';
 import { EventBus } from '@arcedia/service-kit';
 import { ServiceClients } from '../clients/clients.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
-import { StoreOwner, WishlistItem } from '../schemas.js';
+import { Conversation, StoreOwner, WishlistItem } from '../schemas.js';
 import { NotificationsService } from './notifications.service.js';
 
 /** Turns platform events into notifications for buyers and sellers. */
@@ -18,6 +18,7 @@ export class EventNotifications implements OnModuleInit {
     private readonly realtime: RealtimeGateway,
     @InjectModel(StoreOwner.name) private readonly stores: Model<StoreOwner>,
     @InjectModel(WishlistItem.name) private readonly wishlist: Model<WishlistItem>,
+    @InjectModel(Conversation.name) private readonly conversations: Model<Conversation>,
   ) {}
 
   private async ownerOf(storeId: string) {
@@ -39,7 +40,13 @@ export class EventNotifications implements OnModuleInit {
       );
     });
     this.bus.on('store.updated', async ({ data }) => {
-      await this.stores.updateOne({ _id: data.storeId }, { name: data.name, slug: data.slug });
+      await Promise.all([
+        this.stores.updateOne({ _id: data.storeId }, { name: data.name, slug: data.slug }),
+        this.conversations.updateMany(
+          { storeId: data.storeId },
+          { $set: { storeName: data.name } },
+        ),
+      ]);
     });
 
     this.bus.on('order.paid', async ({ data }) => {

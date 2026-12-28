@@ -36,6 +36,12 @@ describe('listing rules', () => {
     expect(
       listingProblem('commission', 'audio', { ...asset, deliveryDays: 5, revisions: null }),
     ).toMatch(/Revisions/);
+    expect(
+      listingProblem('commission', 'audio', { ...asset, deliveryDays: 3.5, revisions: 1 }),
+    ).toMatch(/Delivery time/);
+    expect(
+      listingProblem('commission', 'audio', { ...asset, deliveryDays: 5, revisions: Number.NaN }),
+    ).toMatch(/Revisions/);
     expect(listingProblem('asset', 'audio', { ...asset, deliveryDays: 5 })).toMatch(/Only comm/);
   });
 });

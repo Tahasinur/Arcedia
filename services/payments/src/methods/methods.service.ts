@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, desc, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { AuthUser } from '@arcedia/service-kit';
 import { CONFIG, type PaymentsConfig } from '../config.js';
@@ -112,50 +112,95 @@ export class MethodsService {
 
   /** The first card becomes the default one. The same Stripe card saved twice is kept once. */
   async store(userId: string, card: SavedCard) {
-    const current = await this.list(userId);
-    const duplicate = current.find(
-      (m) =>
-        m.brand === card.brand &&
-        m.last4 === card.last4 &&
-        m.expMonth === card.expMonth &&
-        m.expYear === card.expYear,
-    );
-    if (duplicate) {
-      if (this.provider.name === 'stripe') await this.provider.detach(card.ref);
-      return duplicate;
-    }
-    const [saved] = await this.db
-      .insert(paymentMethods)
-      .values({
-        userId,
-        provider: this.provider.name,
-        providerRef: card.ref,
-        brand: card.brand,
-        last4: card.last4,
-        expMonth: card.expMonth,
-        expYear: card.expYear,
-        isDefault: current.length === 0,
-      })
-      .returning();
-    return this.view(saved);
+    let detachDuplicate = false;
+    const result = await this.db.transaction(async (tx) => {
+      // Serialize concurrent card saves for the same user so exactly one row becomes isDefault.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${userId}))`);
+      const current = await tx
+        .select()
+        .from(paymentMethods)
+        .where(
+          and(eq(paymentMethods.userId, userId), eq(paymentMethods.provider, this.provider.name)),
+        );
+      const duplicate = current.find(
+        (m) =>
+          m.brand === card.brand &&
+          m.last4 === card.last4 &&
+          m.expMonth === card.expMonth &&
+          m.expYear === card.expYear,
+      );
+      if (duplicate) {
+        detachDuplicate = true;
+        return this.view(duplicate);
+      }
+      const existingDefault = await tx
+        .select({ id: paymentMethods.id })
+        .from(paymentMethods)
+        .where(
+          and(
+            eq(paymentMethods.userId, userId),
+            eq(paymentMethods.provider, this.provider.name),
+            eq(paymentMethods.isDefault, true),
+          ),
+        );
+      const [saved] = await tx
+        .insert(paymentMethods)
+        .values({
+          userId,
+          provider: this.provider.name,
+          providerRef: card.ref,
+          brand: card.brand,
+          last4: card.last4,
+          expMonth: card.expMonth,
+          expYear: card.expYear,
+          isDefault: existingDefault.length === 0,
+        })
+        .returning();
+      return this.view(saved);
+    });
+    if (detachDuplicate && this.provider.name === 'stripe') await this.provider.detach(card.ref);
+    return result;
   }
 
   private async own(userId: string, id: string) {
     const [method] = await this.db
       .select()
       .from(paymentMethods)
-      .where(and(eq(paymentMethods.id, id), eq(paymentMethods.userId, userId)));
+      .where(
+        and(
+          eq(paymentMethods.id, id),
+          eq(paymentMethods.userId, userId),
+          eq(paymentMethods.provider, this.provider.name),
+        ),
+      );
     if (!method) throw new NotFoundException();
     return method;
   }
 
   async makeDefault(userId: string, id: string) {
-    await this.own(userId, id);
     await this.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${userId}))`);
+      const [method] = await tx
+        .select({ id: paymentMethods.id })
+        .from(paymentMethods)
+        .where(
+          and(
+            eq(paymentMethods.id, id),
+            eq(paymentMethods.userId, userId),
+            eq(paymentMethods.provider, this.provider.name),
+          ),
+        );
+      if (!method) throw new NotFoundException();
       await tx
         .update(paymentMethods)
         .set({ isDefault: false })
-        .where(and(eq(paymentMethods.userId, userId), ne(paymentMethods.id, id)));
+        .where(
+          and(
+            eq(paymentMethods.userId, userId),
+            eq(paymentMethods.provider, this.provider.name),
+            ne(paymentMethods.id, id),
+          ),
+        );
       await tx.update(paymentMethods).set({ isDefault: true }).where(eq(paymentMethods.id, id));
     });
     return this.list(userId);
@@ -164,28 +209,58 @@ export class MethodsService {
   async remove(userId: string, id: string) {
     const method = await this.own(userId, id);
     await this.provider.detach(method.providerRef);
-    await this.db.delete(paymentMethods).where(eq(paymentMethods.id, id));
-    if (method.isDefault) {
-      const [next] = await this.list(userId);
-      if (next) await this.makeDefault(userId, next.id);
-    }
+    await this.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${userId}))`);
+      const [deleted] = await tx
+        .delete(paymentMethods)
+        .where(
+          and(
+            eq(paymentMethods.id, id),
+            eq(paymentMethods.userId, userId),
+            eq(paymentMethods.provider, this.provider.name),
+          ),
+        )
+        .returning({ isDefault: paymentMethods.isDefault });
+      if (deleted?.isDefault) {
+        const [next] = await tx
+          .select({ id: paymentMethods.id })
+          .from(paymentMethods)
+          .where(
+            and(eq(paymentMethods.userId, userId), eq(paymentMethods.provider, this.provider.name)),
+          )
+          .orderBy(desc(paymentMethods.createdAt))
+          .limit(1);
+        if (next) {
+          await tx
+            .update(paymentMethods)
+            .set({ isDefault: true })
+            .where(eq(paymentMethods.id, next.id));
+        }
+      }
+    });
   }
 
   /**
    * Pays an order with a saved card. Stripe may still ask for 3-D Secure: then the browser
    * finishes it with the returned client secret and the webhook records the result.
    */
-  async payWithSaved(paymentId: string, user: AuthUser, methodId: string) {
+  async payWithSaved(
+    paymentId: string,
+    user: AuthUser,
+    methodId: string,
+    requestedLocale?: 'en' | 'es',
+  ) {
     const [payment] = await this.db.select().from(payments).where(eq(payments.id, paymentId));
     if (!payment || payment.buyerId !== user.sub) throw new NotFoundException();
     if (payment.status !== 'requires_payment')
       throw new ConflictException(`Payment is ${payment.status}`);
     const method = await this.own(user.sub, methodId);
+    const locale = requestedLocale === 'es' ? 'es' : 'en';
     const result = await this.provider.chargeSaved(
       payment.providerRef!,
       await this.customerOf(user),
       { ref: method.providerRef, brand: method.brand, last4: method.last4 },
-      `${this.config.siteUrl}/es/pay/${payment.orderId}`,
+      `${this.config.siteUrl}/${locale}/pay/${payment.orderId}`,
     );
     if (result.status === 'succeeded')
       await this.payments.succeed(payment.providerRef!, result.card);

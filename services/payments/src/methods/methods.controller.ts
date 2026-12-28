@@ -8,8 +8,14 @@ import {
   ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
-import { IsInt, IsString, Length, Matches, Max, Min } from 'class-validator';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiTags,
+} from '@nestjs/swagger';
+import { IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, Min } from 'class-validator';
 import { CurrentUser, type AuthUser } from '@arcedia/service-kit';
 import { MethodsService } from './methods.service.js';
 
@@ -25,7 +31,11 @@ class CompleteSetupDto {
 }
 
 class PayWithSavedDto {
-  @ApiProperty() @IsString() @Length(36, 36) methodId: string;
+  @ApiProperty() @IsUUID() methodId: string;
+  @ApiPropertyOptional({ enum: ['en', 'es'] })
+  @IsOptional()
+  @IsIn(['en', 'es'])
+  locale?: 'en' | 'es';
 }
 
 @ApiTags('payment methods')
@@ -81,6 +91,6 @@ export class MethodsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: PayWithSavedDto,
   ) {
-    return this.methods.payWithSaved(id, user, dto.methodId);
+    return this.methods.payWithSaved(id, user, dto.methodId, dto.locale);
   }
 }

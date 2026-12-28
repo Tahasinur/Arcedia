@@ -119,7 +119,8 @@ export class AdminController {
       })
       .from(stores)
       .innerJoin(users, eq(users.id, stores.ownerId))
-      .orderBy(stores.name);
+      .orderBy(stores.name)
+      .limit(200);
   }
 
   @Patch('stores/:id')

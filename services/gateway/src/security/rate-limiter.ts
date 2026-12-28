@@ -4,7 +4,7 @@ import { Redis } from 'ioredis';
 import { redisEnabled } from '@arcedia/service-kit';
 import { CONFIG, type GatewayConfig } from '../config.js';
 import { normalizePath } from '../routing/routes.js';
-import { rateLimitClient } from './client-ip.js';
+import { rateLimitClient, sameSecret } from './client-ip.js';
 
 const WINDOW_SECONDS = 60;
 const AUTH_PATHS =
@@ -84,6 +84,13 @@ export class RateLimiter implements OnModuleDestroy {
       }
       if (!/^\/api(\/|$)/i.test(canonical) || /^\/api\/webhooks(\/|$)/i.test(canonical))
         return next();
+      // Exempt authenticated service-to-service traffic from public IP rate limits.
+      if (
+        /^\/api\/_svc(\/|$)/i.test(canonical) &&
+        sameSecret(req.headers['x-internal-key'], this.config.internalKey)
+      ) {
+        return next();
+      }
       const ip = rateLimitClient(String(req.headers['x-client-ip'])); // set by clientIdentity
       const { name, limit } = this.bucket(canonical, req.method);
       const window = Math.floor(Date.now() / 1000 / WINDOW_SECONDS);

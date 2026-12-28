@@ -70,6 +70,14 @@ describe('Cloudflare relay', () => {
     const own = await go('https://site.test/en?x=1');
     assert.deepEqual([own.status, own.headers.get('location')], [307, 'https://pages.test/en?x=1']);
     assert.deepEqual(own.headers.getSetCookie(), ['a=1', 'b=2']);
+    const exactOrigin = await go('https://site.test');
+    assert.equal(exactOrigin.headers.get('location'), 'https://pages.test');
+    const refSent = (
+      await visit('/api/x', {
+        init: { method: 'POST', headers: { referer: 'https://pages.test/en/cart' } },
+      })
+    ).sent;
+    assert.equal(refSent.headers.get('referer'), 'https://site.test/en/cart');
     for (const other of ['/en', 'https://site.test.evil.test/', 'https://accounts.google.com/x'])
       assert.equal((await go(other)).headers.get('location'), other);
   });

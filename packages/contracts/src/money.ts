@@ -9,7 +9,11 @@ export interface Money {
 
 /** Converts between currencies with a quoted rate (1 USD = `usdToBdt` BDT). */
 export function convert(amount: number, from: Currency, to: Currency, usdToBdt: number): number {
-  if (from === to) return amount;
+  if (!Number.isFinite(amount)) throw new RangeError('amount must be finite');
+  if (from === to) return Math.round(amount);
+  if (!Number.isFinite(usdToBdt) || usdToBdt <= 0) {
+    throw new RangeError('usdToBdt must be a positive finite number');
+  }
   return from === 'USD' ? Math.round(amount * usdToBdt) : Math.round(amount / usdToBdt);
 }
 
@@ -18,6 +22,8 @@ export function convert(amount: number, from: Currency, to: Currency, usdToBdt: 
  * `rate` is a fraction, e.g. 0.19.
  */
 export function splitTax(grossAmount: number, rate: number): { net: number; tax: number } {
+  if (!Number.isFinite(grossAmount)) throw new RangeError('grossAmount must be finite');
+  if (!Number.isFinite(rate) || rate < 0) throw new RangeError('rate must be non-negative');
   const net = Math.round(grossAmount / (1 + rate));
   return { net, tax: grossAmount - net };
 }

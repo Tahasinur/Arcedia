@@ -210,3 +210,130 @@ def test_local_rate_limiter_enforces_lru_cap():
     finally:
         main.MAX_LOCAL_RATE_KEYS = orig_cap
         main._local_counts.clear()
+
+
+def test_price_bounds_reject_infinity_nan_and_overflow():
+    assert extract_budget("sprites under $9999999999999999") == (
+        "sprites under $9999999999999999",
+        None,
+    )
+    with pytest.raises(ValueError):
+        to_usd_cents(float("inf"), "USD", 120)
+    with pytest.raises(ValueError):
+        to_usd_cents(1000, "BDT", 0)
+
+
+async def test_for_user_batches_seed_vectors_in_one_query():
+    from app.auth import User
+    from app.search import SearchService
+
+    class FakeServices:
+        async def wishlist_ids(self, token):
+            return ["p1", "p2", "p3"]
+
+        async def my_orders(self, token):
+            return [{"items": [{"productId": "p2"}, {"productId": "p4"}]}]
+
+        async def products_by_ids(self, ids, currency):
+            return [{"id": i, "title": i} for i in ids]
+
+    class FakeStore:
+        def __init__(self):
+            self.get_many_calls = 0
+
+        async def get_many(self, ids):
+            self.get_many_calls += 1
+            return {i: {"_id": i, "vector": [1.0, 0.0]} for i in ids}
+
+        async def search(self, vec, limit, where):
+            return [("p9", 0.91)]
+
+    store = FakeStore()
+    svc = SearchService(FakeServices(), store, HashingEmbedder())
+    user = User(id="u1", name="Ana", roles=["buyer"], store_id=None, token="tok")
+    out = await svc.for_user(user, "USD", 4)
+    assert store.get_many_calls == 1
+    assert out["basedOn"] == 4
+    assert out["items"][0]["id"] == "p9"
+
+
+async def test_atlas_vector_search_does_not_fallback_on_legitimate_empty_filter():
+    from app.vectors import SearchFilter, VectorStore
+
+    class EmptyCursor:
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            raise StopAsyncIteration
+
+    class QueryableIdxCursor:
+        def __init__(self):
+            self._done = False
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            if self._done:
+                raise StopAsyncIteration
+            self._done = True
+            return {"name": "vector_index", "queryable": True}
+
+    class FakeCol:
+        async def aggregate(self, pipeline):
+            return EmptyCursor()
+
+        async def estimated_document_count(self):
+            return 50
+
+        async def list_search_indexes(self, name):
+            return QueryableIdxCursor()
+
+    store = VectorStore.__new__(VectorStore)
+    store.col = FakeCol()
+    store.atlas = True
+    store._cache = None
+    assert await store._atlas([1.0, 0.0], 5, SearchFilter(category="audio")) == []
+
+
+async def test_export_products_paginates_and_aborts_on_mid_pagination_failure():
+    from dataclasses import replace
+
+    import httpx
+
+    from app.clients import Services
+    from app.config import settings
+
+    calls: list[str] = []
+
+    def paginated_handler(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url.query, "utf-8"))
+        skip = int(request.url.params.get("skip", "0"))
+        if skip == 0:
+            return httpx.Response(200, json=[{"id": "p1"}, {"id": "p2"}])
+        return httpx.Response(200, json=[{"id": "p3"}])
+
+    cfg = replace(settings(), catalog_url="http://catalog.test", internal_key="test-key")
+    services = Services(cfg, transport=httpx.MockTransport(paginated_handler))
+    try:
+        rows = await services.export_products(page_size=2)
+        assert [r["id"] for r in rows] == ["p1", "p2", "p3"]
+        assert calls == ["limit=2&skip=0", "limit=2&skip=2"]
+    finally:
+        await services.close()
+
+    def failing_second_page(request: httpx.Request) -> httpx.Response:
+        skip = int(request.url.params.get("skip", "0"))
+        if skip == 0:
+            return httpx.Response(200, json=[{"id": "p1"}, {"id": "p2"}])
+        return httpx.Response(503, json={"message": "temporary failure"})
+
+    services_fail = Services(cfg, transport=httpx.MockTransport(failing_second_page))
+    try:
+        # Must NOT return partial page 1 (which would cause sync_all to delete products 3+).
+        assert await services_fail.export_products(page_size=2) == []
+        with pytest.raises(RuntimeError, match="Catalog export failed"):
+            await services_fail.export_products(page_size=2, strict=True)
+    finally:
+        await services_fail.close()

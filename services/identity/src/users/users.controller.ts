@@ -16,11 +16,15 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { verify } from '@node-rs/argon2';
+import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsIn,
   IsOptional,
   IsString,
   IsUrl,
+  IsUUID,
   Length,
   Matches,
   MaxLength,
@@ -40,10 +44,12 @@ import { users } from '../db/schema.js';
 import { Meta } from '../request-meta.js';
 
 const AVATAR_HOSTS = ['res.cloudinary.com', 'lh3.googleusercontent.com'];
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 class UpdateProfileDto {
   @ApiPropertyOptional()
   @IsOptional()
+  @Transform(trim)
   @IsString()
   @Length(2, 120)
   name?: string;
@@ -86,6 +92,14 @@ class ChangePasswordDto {
   @IsString()
   @Matches(/^\d{6}$/)
   totpCode?: string;
+}
+
+class LookupUsersDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsUUID('all', { each: true })
+  ids: string[];
 }
 
 @ApiTags('users')
@@ -227,11 +241,11 @@ export class UsersController {
   @Internal()
   @Post('internal/lookup')
   @HttpCode(200)
-  async lookup(@Body() body: { ids: string[] }) {
-    if (!Array.isArray(body.ids) || body.ids.length === 0) return [];
+  async lookup(@Body() body: LookupUsersDto) {
+    if (body.ids.length === 0) return [];
     return this.db
       .select({ id: users.id, email: users.email, name: users.name, locale: users.locale })
       .from(users)
-      .where(inArray(users.id, body.ids.slice(0, 200)));
+      .where(inArray(users.id, body.ids));
   }
 }

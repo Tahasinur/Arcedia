@@ -52,29 +52,35 @@ export class SeedService implements OnApplicationBootstrap {
     if (n > 0) return;
     const passwordHash = await hashPassword(DEMO_PASSWORD);
     await this.db.transaction(async (tx) => {
-      await tx.insert(users).values(
-        USERS.map((u) => ({
-          id: u.id,
-          email: u.email,
-          name: u.name,
-          roles: u.roles,
-          locale: u.locale,
-          currency: 'USD',
-          passwordHash,
-        })),
-      );
-      await tx.insert(stores).values(
-        STORES.map((s) => ({
-          id: s.id,
-          ownerId: s.ownerId,
-          name: s.name,
-          slug: s.slug,
-          city: s.city,
-          description: s.description.en,
-          accentColor: s.accent,
-          payoutsEnabled: true,
-        })),
-      );
+      await tx
+        .insert(users)
+        .values(
+          USERS.map((u) => ({
+            id: u.id,
+            email: u.email,
+            name: u.name,
+            roles: u.roles,
+            locale: u.locale,
+            currency: 'USD',
+            passwordHash,
+          })),
+        )
+        .onConflictDoNothing();
+      await tx
+        .insert(stores)
+        .values(
+          STORES.map((s) => ({
+            id: s.id,
+            ownerId: s.ownerId,
+            name: s.name,
+            slug: s.slug,
+            city: s.city,
+            description: s.description.en,
+            accentColor: s.accent,
+            payoutsEnabled: true,
+          })),
+        )
+        .onConflictDoNothing();
     });
     this.logger.log(`demo data loaded: ${USERS.length} users, ${STORES.length} stores`);
   }

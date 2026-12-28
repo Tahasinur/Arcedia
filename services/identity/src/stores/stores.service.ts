@@ -63,7 +63,7 @@ export class StoresService {
           slug,
           input.description ?? '',
           input.city ?? '',
-          input.accentColor ?? '#6366f1',
+          input.accentColor ?? '#8246c1',
         ],
       );
       await client.query(
@@ -82,7 +82,14 @@ export class StoresService {
       );
       await client.query('COMMIT');
     } catch (error) {
-      await client.query('ROLLBACK');
+      await client.query('ROLLBACK').catch(() => undefined);
+      const pgErr = error as { code?: string; constraint?: string };
+      if (pgErr.code === '23505') {
+        if (pgErr.constraint === 'stores_owner_key') {
+          throw new ConflictException('You already have a store');
+        }
+        throw new ConflictException('Store name already taken, please try again');
+      }
       throw error;
     } finally {
       client.release();
@@ -149,7 +156,11 @@ export class StoresService {
     return store;
   }
 
-  list(search?: string) {
+  list(search?: string, limit?: number) {
+    const safeLimit = Math.min(
+      200,
+      Math.max(1, Number.isFinite(limit) ? Math.floor(Number(limit)) : 100),
+    );
     return this.db
       .select({
         id: stores.id,
@@ -165,7 +176,8 @@ export class StoresService {
       .where(
         and(eq(stores.status, 'active'), search ? ilike(stores.name, `%${search}%`) : undefined),
       )
-      .orderBy(asc(stores.name));
+      .orderBy(asc(stores.name))
+      .limit(safeLimit);
   }
 
   async bySlug(slug: string) {

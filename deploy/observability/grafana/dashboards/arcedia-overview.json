@@ -66,20 +66,7 @@
       "gridPos": {
         "x": 6,
         "y": 0,
-        "w": [
-          {
-            "color": "green",
-            "value": null
-          },
-          {
-            "color": "orange",
-            "value": 0.01
-          },
-          {
-            "color": "red",
-            "value": 0.05
-          }
-        ],
+        "w": 6,
         "h": 4
       },
       "fieldConfig": {
@@ -91,6 +78,14 @@
               {
                 "color": "green",
                 "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
               }
             ]
           }
@@ -122,20 +117,7 @@
       "gridPos": {
         "x": 12,
         "y": 0,
-        "w": [
-          {
-            "color": "green",
-            "value": null
-          },
-          {
-            "color": "orange",
-            "value": 0.5
-          },
-          {
-            "color": "red",
-            "value": 1
-          }
-        ],
+        "w": 6,
         "h": 4
       },
       "fieldConfig": {
@@ -147,6 +129,14 @@
               {
                 "color": "green",
                 "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.5
+              },
+              {
+                "color": "red",
+                "value": 1
               }
             ]
           }

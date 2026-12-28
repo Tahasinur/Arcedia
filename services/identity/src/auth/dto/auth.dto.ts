@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsEmail,
   IsIn,
@@ -11,6 +12,7 @@ import {
 } from 'class-validator';
 
 const STRONG = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,72}$/;
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 export class RegisterDto {
   @ApiProperty({ example: 'ana@example.com' })
@@ -25,6 +27,7 @@ export class RegisterDto {
   password: string;
 
   @ApiProperty({ example: 'Ana Ruiz' })
+  @Transform(trim)
   @IsString()
   @Length(2, 120)
   name: string;

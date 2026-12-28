@@ -108,11 +108,12 @@ export class ProductQueryDto {
   @IsIn(CURRENCIES)
   currency?: Currency;
 
-  @ApiPropertyOptional({ default: 1 })
+  @ApiPropertyOptional({ default: 1, maximum: 200 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(200)
   page?: number;
 
   @ApiPropertyOptional({ default: 24, maximum: 48 })

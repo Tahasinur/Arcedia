@@ -13,7 +13,25 @@ export async function postGateway(request: NextRequest, path: string, body: unkn
     headers: { 'Content-Type': 'application/json', ...clientHeadersOf(request) },
     body: JSON.stringify(body),
     cache: 'no-store',
+    signal: AbortSignal.timeout(15_000),
   });
+}
+
+/** Parses JSON body (400 on malformed JSON) and forwards to an auth endpoint (502 on outage). */
+export async function forwardAuth(request: NextRequest, path: string) {
+  let payload: unknown;
+  try {
+    payload = await request.json();
+  } catch {
+    return NextResponse.json({ message: 'Invalid request body' }, { status: 400 });
+  }
+  let upstream: Response;
+  try {
+    upstream = await postGateway(request, path, payload);
+  } catch {
+    return NextResponse.json({ message: 'Authentication service unavailable' }, { status: 502 });
+  }
+  return sessionResponse(upstream);
 }
 
 /** Turns an identity response into cookies; only the profile goes back to the browser. */

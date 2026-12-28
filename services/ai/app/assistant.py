@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -108,14 +109,17 @@ class Tools:
         category: str | None = None,
     ) -> dict:
         category = category if category in CATEGORIES else None
+        for bound in (max_price, min_price):
+            if bound is not None and (not math.isfinite(bound) or bound <= 0 or bound > 1e9):
+                raise ValueError("price bound must be between 0 and 1e9")
         # The model speaks in major units (dollars, taka); the APIs use minor units.
         items = await self.search.search(
             query,
             ctx.currency,
             6,
             category,
-            max_price * 100 if max_price else None,
-            min_price * 100 if min_price else None,
+            max_price * 100 if max_price is not None else None,
+            min_price * 100 if min_price is not None else None,
         )
         return {"currency": ctx.currency, "results": [self._brief(p, ctx) for p in items]}
 
@@ -187,7 +191,7 @@ class Tools:
             return {"error": f"unknown tool {name}"}
         try:
             return await fn(ctx, **args)
-        except TypeError as error:
+        except (TypeError, ValueError, OverflowError) as error:
             return {"error": f"bad arguments: {error}"}
 
 
@@ -497,11 +501,16 @@ def extract_budget(message: str) -> tuple[str, float | None]:
     match = BUDGET.search(normalize(message))
     if not match or not match.group(1).strip(","):
         return message, None
-    number = float(match.group(1).replace(",", ""))
+    try:
+        number = float(match.group(1).replace(",", ""))
+    except ValueError:
+        return message, None
     unit = (match.group(2) or "").lower()
     if unit in ("mil", "k"):
         number *= 1000
     elif unit == "lakh":
         number *= 100_000
+    if not math.isfinite(number) or number <= 0 or number > 1e9:
+        return message, None
     query = BUDGET.sub(" ", normalize(message)).strip()
     return query, number
