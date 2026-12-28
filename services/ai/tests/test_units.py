@@ -97,3 +97,54 @@ def test_hidden_picks_line_is_parsed_and_removed():
     )
     assert split_picks("No encontré nada.\n[[ids: ]]") == ("No encontré nada.", [])
     assert split_picks("Sin línea oculta") == ("Sin línea oculta", None)
+
+
+async def test_local_assistant_handles_keyword_fallback_none_scores():
+    from app.assistant import Assistant, Context
+
+    class FakeTools:
+        async def call(self, ctx, name, args):
+            ctx.products["p-1"] = {"id": "p-1", "title": "Boss Theme", "score": None}
+            return {"results": [{"id": "p-1", "title": "Boss Theme"}]}
+
+    bot = Assistant.__new__(Assistant)
+    bot.tools = FakeTools()
+    ctx = Context(user=None, currency="USD", locale="en")
+    reply = await bot._local("boss music", ctx)
+    assert "1 option" in reply
+    assert list(ctx.products.keys()) == ["p-1"]
+
+
+async def test_indexer_sync_ids_raises_instead_of_deleting_on_catalog_outage():
+    from dataclasses import replace
+
+    import httpx
+
+    from app.clients import Services
+    from app.config import settings
+    from app.indexer import Indexer
+
+    def failing_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, json={"message": "unavailable"})
+
+    cfg = replace(settings(), catalog_url="http://catalog.test", internal_key="test-key")
+    services = Services(cfg, transport=httpx.MockTransport(failing_handler))
+    try:
+
+        class TrackingStore:
+            def __init__(self) -> None:
+                self.deleted: list[str] = []
+
+            async def hashes(self) -> dict[str, str]:
+                return {"p-1": "h1", "p-2": "h2"}
+
+            async def delete(self, ids: list[str]) -> None:
+                self.deleted.extend(ids)
+
+        store = TrackingStore()
+        indexer = Indexer(services, store, None)
+        with pytest.raises(RuntimeError, match="Catalog export failed"):
+            await indexer.sync_ids(["p-1", "p-2"])
+        assert store.deleted == []
+    finally:
+        await services.close()

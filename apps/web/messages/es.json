@@ -19,7 +19,9 @@
     "messages": "Mensajes",
     "wishlist": "Favoritos",
     "paymentMethods": "Métodos de pago",
-    "commissions": "Encargos"
+    "commissions": "Encargos",
+    "accountNav": "Cuenta y carrito",
+    "categoriesNav": "Categorías"
   },
   "home": {
     "heroTitle": "Compra arte, mods y música para juegos a quienes los crean",
@@ -437,7 +439,9 @@
     "unavailable": "Algo de tu carrito ya no está disponible. Quítalo para continuar.",
     "left": "{count, plural, =0 {Agotado} one {Solo queda #} other {Solo quedan #}}",
     "commission": "Encargo, uno por pedido",
-    "protected": "Tu pago queda retenido hasta que apruebes el trabajo."
+    "protected": "Tu pago queda retenido hasta que apruebes el trabajo.",
+    "decreaseQuantity": "Disminuir cantidad",
+    "increaseQuantity": "Aumentar cantidad"
   },
   "checkout": {
     "title": "Finalizar compra",

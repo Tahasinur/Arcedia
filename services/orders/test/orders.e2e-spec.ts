@@ -176,6 +176,40 @@ describe('Orders service (e2e)', () => {
       );
     });
 
+    it('prevents duplicate orders when two checkouts race on the same cart and honors Idempotency-Key', async () => {
+      const auth = { Authorization: `Bearer ${buyer}` };
+      await addItem('ICONS', 1, auth).expect(204);
+      const beforeCount = Number(
+        (await db.query<{ c: string }>('SELECT count(*) AS c FROM orders')).rows[0].c,
+      );
+      const [first, second] = await Promise.all([
+        http().post('/checkout').set(auth).send({ currency: 'USD', delivery: DELIVERY }),
+        http().post('/checkout').set(auth).send({ currency: 'USD', delivery: DELIVERY }),
+      ]);
+      const statuses = [first.status, second.status].sort((a, b) => a - b);
+      expect(statuses[0]).toBe(201);
+      expect([400, 409]).toContain(statuses[1]);
+      const afterCount = Number(
+        (await db.query<{ c: string }>('SELECT count(*) AS c FROM orders')).rows[0].c,
+      );
+      expect(afterCount).toBe(beforeCount + 1);
+
+      // Idempotency-Key returns the same order on network retry without creating a second one.
+      const idemKey = `idem-${randomUUID()}`;
+      await addItem('ICONS', 1, auth).expect(204);
+      const created = await http()
+        .post('/checkout')
+        .set({ ...auth, 'idempotency-key': idemKey })
+        .send({ currency: 'USD', delivery: DELIVERY })
+        .expect(201);
+      const replayed = await http()
+        .post('/checkout')
+        .set({ ...auth, 'idempotency-key': idemKey })
+        .send({ currency: 'USD', delivery: DELIVERY })
+        .expect(201);
+      expect(replayed.body.id).toBe(created.body.id);
+    });
+
     it('refuses to sell what is no longer in stock', async () => {
       await addItem('MUSIC', 3, { Authorization: `Bearer ${buyer}` }).expect(204);
       catalogStock.set('MUSIC', 1);

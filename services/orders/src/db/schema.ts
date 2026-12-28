@@ -74,6 +74,7 @@ export const orders = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     number: integer('number').notNull().unique(),
+    idempotencyKey: varchar('idempotency_key', { length: 128 }),
     buyerId: uuid('buyer_id').notNull(),
     buyerEmail: varchar('buyer_email', { length: 254 }).notNull(),
     buyerName: varchar('buyer_name', { length: 120 }).notNull(),

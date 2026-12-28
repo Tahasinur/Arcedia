@@ -75,4 +75,27 @@ describe('EventBus without Redis', () => {
 
     expect(calls).toBe(0);
   });
+
+  it('prevents concurrent duplicate execution of the same event id and cancels retries on destroy', async () => {
+    const orders = bus('orders');
+    let concurrentCalls = 0;
+    orders.on('product.published', async () => {
+      concurrentCalls += 1;
+      await tick(50);
+    });
+    const event = orders.build('product.published', PRODUCT);
+    await Promise.all([orders.deliver(event), orders.deliver(event)]);
+    expect(concurrentCalls).toBe(1);
+
+    const flaky = bus('flaky');
+    let flakyCalls = 0;
+    flaky.on('product.updated', async () => {
+      flakyCalls += 1;
+      throw new Error('transient');
+    });
+    await flaky.deliver(flaky.build('product.updated', { productId: 'p2', storeId: 's1' }));
+    await flaky.onModuleDestroy();
+    await tick(1100);
+    expect(flakyCalls).toBe(1);
+  });
 });

@@ -1,7 +1,7 @@
 import createMiddleware from 'next-intl/middleware';
 import { NextResponse, type NextRequest } from 'next/server';
 import { contentSecurityPolicy } from './lib/csp';
-import { refreshTokens } from './lib/gateway';
+import { refreshTokensDetailed } from './lib/gateway';
 import { ACCESS_COOKIE, authCookies, isExpired, REFRESH_COOKIE } from './lib/session';
 import { isCrossSite, visitorHeaders } from './lib/visitor';
 import { routing } from './i18n/routing';
@@ -27,15 +27,20 @@ export default async function proxy(request: NextRequest) {
   const access = request.cookies.get(ACCESS_COOKIE)?.value;
   const refresh = request.cookies.get(REFRESH_COOKIE)?.value;
   if (request.method === 'GET' && refresh && isExpired(access)) {
-    const tokens = await refreshTokens(refresh, visitorHeaders(request.headers));
-    const response = NextResponse.redirect(request.nextUrl);
-    if (tokens) {
-      for (const c of authCookies(tokens)) response.cookies.set(c.name, c.value, c.options);
-    } else {
+    const refreshed = await refreshTokensDetailed(refresh, visitorHeaders(request.headers));
+    if (refreshed.status === 'ok') {
+      const response = NextResponse.redirect(request.nextUrl);
+      for (const c of authCookies(refreshed.tokens))
+        response.cookies.set(c.name, c.value, c.options);
+      return response;
+    }
+    if (refreshed.status === 'invalid') {
+      const response = NextResponse.redirect(request.nextUrl);
       response.cookies.delete(ACCESS_COOKIE);
       response.cookies.delete(REFRESH_COOKIE);
+      return response;
     }
-    return response;
+    // Upstream gateway unavailable/timed out: preserve refresh cookie and render gracefully.
   }
   const response = intl(request);
   response.headers.set('Content-Security-Policy', csp);

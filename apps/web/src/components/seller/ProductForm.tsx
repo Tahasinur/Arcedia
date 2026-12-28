@@ -404,17 +404,17 @@ export function ProductForm({
             />
           </label>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <input
             value={imageUrl}
             onChange={(e) => setImageUrl(e.target.value)}
             placeholder="https://…"
             aria-label={t('fields.imageAddress')}
-            className="field"
+            className="field min-w-0 flex-1"
           />
           <button
             type="button"
-            className="btn-outline"
+            className="btn-outline shrink-0"
             onClick={() => {
               if (/^https:\/\/[^\s"'<>]+$/.test(imageUrl)) setImages((l) => [...l, imageUrl]);
               setImageUrl('');
@@ -444,8 +444,8 @@ export function ProductForm({
         )}
       </section>
 
-      <section className="card grid gap-4 p-6 sm:grid-cols-3">
-        <div>
+      <section className="card grid gap-4 p-4 sm:grid-cols-3 sm:p-6">
+        <div className="min-w-0">
           <label className="label" htmlFor="currency">
             {t('fields.currency')}
           </label>
@@ -490,10 +490,10 @@ export function ProductForm({
         </div>
       </section>
 
-      <section className="card space-y-4 p-6">
+      <section className="card space-y-4 p-4 sm:p-6">
         <p className="font-semibold">{t('fields.variants')}</p>
         <div className="grid gap-3 sm:grid-cols-[1fr_2fr_auto] sm:items-end">
-          <div>
+          <div className="min-w-0">
             <label className="label" htmlFor="optionName">
               {t('fields.optionName')}
             </label>
@@ -504,7 +504,7 @@ export function ProductForm({
               className="field"
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="label" htmlFor="optionValues">
               {t('fields.optionValues')}
             </label>
@@ -515,17 +515,17 @@ export function ProductForm({
               className="field"
             />
           </div>
-          <button type="button" onClick={applyOption} className="btn-outline">
+          <button type="button" onClick={applyOption} className="btn-outline shrink-0">
             {t('fields.addOption')}
           </button>
         </div>
         <ul className="divide-y divide-stone-100">
           {rows.map((row, i) => (
-            <li key={i} className="flex items-center justify-between gap-3 py-2 text-sm">
-              <span className="font-medium">
+            <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <span className="min-w-0 font-medium break-words">
                 {Object.values(row.options).join(' / ') || t('fields.noVariants')}
               </span>
-              <label className="flex items-center gap-2">
+              <label className="flex shrink-0 items-center gap-2">
                 {t('stock')}
                 <input
                   type="number"
@@ -536,7 +536,7 @@ export function ProductForm({
                       list.map((r, j) => (j === i ? { ...r, stock: Number(e.target.value) } : r)),
                     )
                   }
-                  className="field w-28 py-1.5"
+                  className="field w-24 py-1.5 sm:w-28"
                 />
               </label>
             </li>

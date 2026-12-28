@@ -56,10 +56,16 @@ class Services:
 
     # ----- catalog -----
 
-    async def export_products(self, ids: list[str] | None = None) -> list[dict]:
+    async def export_products(
+        self, ids: list[str] | None = None, *, strict: bool = False
+    ) -> list[dict]:
         query = f"?ids={quote(','.join(ids))}" if ids else ""
         rows = await self._get(f"{self.cfg.catalog_url}/internal/products/export{query}")
-        return rows or []
+        if rows is None:
+            if strict:
+                raise RuntimeError("Catalog export failed")
+            return []
+        return rows
 
     async def products_by_ids(self, ids: list[str], currency: str = "USD") -> list[dict]:
         """Display-ready summaries (price in the viewer's currency), in the order given."""

@@ -71,8 +71,13 @@ export class MockProvider extends PaymentProvider {
   async transfer() {
     return { ref: `mock_tr_${randomUUID()}` };
   }
-  async onboarding(storeId: string) {
-    return { accountId: `mock_acct_${storeId.slice(0, 8)}`, url: null };
+  async onboarding(
+    storeId: string,
+    _email: string,
+    _returnUrl: string,
+    existingAccountId?: string,
+  ) {
+    return { accountId: existingAccountId ?? `mock_acct_${storeId.slice(0, 8)}`, url: null };
   }
   async createCustomer(userId: string) {
     return `mock_cus_${userId}`;

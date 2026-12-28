@@ -174,7 +174,7 @@ describe('Payments service (e2e)', () => {
     expect(payment.body).toMatchObject({ status: 'partially_refunded', refunded: 10_000_000 });
   });
 
-  it('enables payouts for sellers in simulated mode', async () => {
+  it('enables payouts for sellers in simulated mode via outbox and reuses the account on repeat onboarding', async () => {
     const seller = await token(
       '0f3a5c1e-4444-4a1b-8c1d-000000000004',
       ['buyer', 'seller'],
@@ -185,7 +185,24 @@ describe('Payments service (e2e)', () => {
       .set('Authorization', `Bearer ${seller}`)
       .expect(200);
     expect(res.body).toEqual({ url: null, payoutsEnabled: true });
-    expect(await events('store.payouts_enabled')).toHaveLength(0); // published directly, not via outbox
+    expect(await events('store.payouts_enabled')).toHaveLength(1);
+
+    const before = await db.query(
+      'SELECT provider_account_id, payouts_enabled FROM connected_accounts WHERE store_id = $1',
+      [STORE_A],
+    );
+    const repeat = await http()
+      .post('/seller/payouts/onboarding')
+      .set('Authorization', `Bearer ${seller}`)
+      .expect(200);
+    expect(repeat.body).toEqual({ url: null, payoutsEnabled: true });
+    const after = await db.query(
+      'SELECT provider_account_id, payouts_enabled FROM connected_accounts WHERE store_id = $1',
+      [STORE_A],
+    );
+    expect(after.rows).toEqual(before.rows);
+    // Repeat onboarding on an already-enabled store must not emit a duplicate outbox event.
+    expect(await events('store.payouts_enabled')).toHaveLength(1);
   });
 
   it('rejects Stripe webhooks when Stripe is not configured', async () => {

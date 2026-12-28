@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { Redis } from 'ioredis';
 import { redisEnabled } from '@arcedia/service-kit';
 import { CONFIG, type GatewayConfig } from '../config.js';
+import { normalizePath } from '../routing/routes.js';
 import { rateLimitClient } from './client-ip.js';
 
 const WINDOW_SECONDS = 60;
@@ -45,18 +46,37 @@ export class RateLimiter implements OnModuleDestroy {
     return count;
   }
 
-  bucket(req: Request): { name: 'auth' | 'write' | 'read'; limit: number } {
-    if (AUTH_PATHS.test(req.path)) return { name: 'auth', limit: this.config.rateLimits.auth };
-    if (req.method === 'GET' || req.method === 'HEAD')
+  bucket(path: string, method: string): { name: 'auth' | 'write' | 'read'; limit: number } {
+    if (AUTH_PATHS.test(path)) return { name: 'auth', limit: this.config.rateLimits.auth };
+    if (method === 'GET' || method === 'HEAD')
       return { name: 'read', limit: this.config.rateLimits.read };
     return { name: 'write', limit: this.config.rateLimits.write };
   }
 
+  /** Rate-limit check for WebSocket upgrades (bypasses Express middleware). */
+  async allowUpgrade(rawIp: string): Promise<boolean> {
+    const ip = rateLimitClient(rawIp);
+    const window = Math.floor(Date.now() / 1000 / WINDOW_SECONDS);
+    const key = `ratelimit:ws:${ip}:${window}`;
+    try {
+      const count = await this.increment(key, window);
+      return count <= this.config.rateLimits.write;
+    } catch {
+      return true;
+    }
+  }
+
   middleware() {
     return async (req: Request, res: Response, next: NextFunction) => {
-      if (!req.path.startsWith('/api/') || req.path.startsWith('/api/webhooks/')) return next();
+      const canonical = normalizePath(req.path);
+      if (canonical === null) {
+        res.status(400).json({ statusCode: 400, message: 'Invalid path' });
+        return;
+      }
+      if (!/^\/api(\/|$)/i.test(canonical) || /^\/api\/webhooks(\/|$)/i.test(canonical))
+        return next();
       const ip = rateLimitClient(String(req.headers['x-client-ip'])); // set by clientIdentity
-      const { name, limit } = this.bucket(req);
+      const { name, limit } = this.bucket(canonical, req.method);
       const window = Math.floor(Date.now() / 1000 / WINDOW_SECONDS);
       const key = `ratelimit:${name}:${ip}:${window}`;
       let count: number;

@@ -9,8 +9,9 @@ import {
   type CryptoKey,
   type JWK,
 } from 'jose';
-import { createPublicKey } from 'node:crypto';
+import { createPublicKey, randomUUID } from 'node:crypto';
 import { JWT_AUDIENCE, JWT_ISSUER, type AccessTokenClaims } from '@arcedia/contracts';
+import { isProduction } from '@arcedia/service-kit';
 import { CONFIG, type IdentityConfig } from '../config.js';
 
 /**
@@ -22,12 +23,19 @@ export class KeysService {
   private readonly logger = new Logger(KeysService.name);
   private keys?: Promise<{ privateKey: CryptoKey; publicKey: CryptoKey; jwk: JWK }>;
 
-  constructor(@Inject(CONFIG) private readonly config: IdentityConfig) {}
+  constructor(@Inject(CONFIG) private readonly config: IdentityConfig) {
+    if (isProduction() && !config.jwtPrivateKey?.trim()) {
+      throw new Error('JWT_PRIVATE_KEY is required when NODE_ENV=production');
+    }
+  }
 
   private load() {
     this.keys ??= (async () => {
-      let pem = this.config.jwtPrivateKey;
+      let pem = this.config.jwtPrivateKey?.trim();
       if (!pem) {
+        if (isProduction()) {
+          throw new Error('JWT_PRIVATE_KEY is required when NODE_ENV=production');
+        }
         this.logger.warn('JWT_PRIVATE_KEY not set: generated an ephemeral key (development only)');
         const pair = await generateKeyPair('RS256', { extractable: true });
         pem = await exportPKCS8(pair.privateKey);
@@ -65,11 +73,12 @@ export class KeysService {
       .sign(privateKey);
   }
 
-  /** Short-lived token proving the password step passed while 2FA is pending. */
+  /** Short-lived single-use token proving the password step passed while 2FA is pending. */
   async signMfaToken(userId: string): Promise<string> {
     const { privateKey } = await this.load();
     return new SignJWT({ mfa: true })
       .setProtectedHeader({ alg: 'RS256' })
+      .setJti(randomUUID())
       .setSubject(userId)
       .setIssuer(JWT_ISSUER)
       .setAudience('arcedia-mfa')

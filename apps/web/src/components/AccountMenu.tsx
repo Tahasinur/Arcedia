@@ -14,6 +14,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
+import { disconnectRealtime } from '@/lib/realtime';
 import { Avatar } from './ui/Avatar';
 
 export function AccountMenu({
@@ -37,10 +38,14 @@ export function AccountMenu({
   }, []);
 
   const logout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    setOpen(false);
-    router.push('/');
-    router.refresh();
+    disconnectRealtime();
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } finally {
+      setOpen(false);
+      router.push('/');
+      router.refresh();
+    }
   };
 
   const item = 'flex items-center gap-2 px-4 py-2 text-sm hover:bg-stone-50';
@@ -49,7 +54,7 @@ export function AccountMenu({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-white/15"
+        className="flex min-h-[44px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium hover:bg-white/15"
         aria-expanded={open}
       >
         <Avatar name={name} src={picture} size={28} />

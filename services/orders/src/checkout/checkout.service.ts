@@ -46,7 +46,21 @@ export class CheckoutService {
    * the history and the `order.placed` event (outbox). Stock is reserved asynchronously by
    * the catalog; payment starts right after.
    */
-  async place(user: AuthUser, currency: Currency, delivery: Delivery, guestCartId?: string) {
+  async place(
+    user: AuthUser,
+    currency: Currency,
+    delivery: Delivery,
+    guestCartId?: string,
+    idempotencyKey?: string,
+  ) {
+    const idemKey = idempotencyKey?.trim().slice(0, 128) || null;
+    if (idemKey) {
+      const existing = await this.pool.query<{ id: string }>(
+        'SELECT id FROM orders WHERE buyer_id = $1 AND idempotency_key = $2',
+        [user.sub, idemKey],
+      );
+      if (existing.rows[0]) return this.orders.detail(existing.rows[0].id, user);
+    }
     const quote = await this.quote(user, currency, guestCartId);
     if (quote.unavailable.length > 0) {
       throw new ConflictException({
@@ -65,12 +79,43 @@ export class CheckoutService {
     let orderId: string;
     try {
       await client.query('BEGIN');
+      // Serialize concurrent checkouts on the same cart and atomically consume its items.
+      await client.query('SELECT id FROM carts WHERE id = $1 FOR UPDATE', [quote.cartId]);
+      if (idemKey) {
+        const existing = await client.query<{ id: string }>(
+          'SELECT id FROM orders WHERE buyer_id = $1 AND idempotency_key = $2',
+          [user.sub, idemKey],
+        );
+        if (existing.rows[0]) {
+          await client.query('COMMIT');
+          return this.orders.detail(existing.rows[0].id, user);
+        }
+      }
+      const { rows: consumed } = await client.query<{
+        product_id: string;
+        sku: string;
+        quantity: number;
+      }>('DELETE FROM cart_items WHERE cart_id = $1 RETURNING product_id, sku, quantity', [
+        quote.cartId,
+      ]);
+      const expected = new Map<string, number>();
+      for (const store of quote.stores) {
+        for (const line of store.lines)
+          expected.set(`${line.productId}:${line.sku}`, line.quantity);
+      }
+      if (
+        consumed.length !== expected.size ||
+        consumed.some((row) => expected.get(`${row.product_id}:${row.sku}`) !== row.quantity)
+      ) {
+        throw new ConflictException('Your cart changed or was already checked out');
+      }
       const deadline = new Date(Date.now() + this.config.paymentWindowMinutes * 60_000);
       const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO orders (number, buyer_id, buyer_email, buyer_name, currency, fx_rate, subtotal,
+        `INSERT INTO orders (number, idempotency_key, buyer_id, buyer_email, buyer_name, currency, fx_rate, subtotal,
            tax_total, total, shipping_address, payment_deadline)
-         VALUES (nextval('order_number'), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+         VALUES (nextval('order_number'), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
         [
+          idemKey,
           user.sub,
           user.email,
           user.name,
@@ -149,7 +194,6 @@ export class CheckoutService {
         },
         orderId,
       );
-      await client.query('DELETE FROM cart_items WHERE cart_id = $1', [quote.cartId]);
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');

@@ -65,7 +65,7 @@ export default async function StorePage({ params }: PageProps<'/[locale]/s/[slug
       </section>
       <div className="mx-auto max-w-7xl px-4 py-8">
         <h2 className="mb-5 font-display text-2xl">
-          {t('products')} ({products.total})
+          {t('products', { name: store.name })} ({products.total})
         </h2>
         <ProductGrid>
           {products.items.map((p) => (

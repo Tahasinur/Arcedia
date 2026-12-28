@@ -77,7 +77,7 @@ export function SearchBox({ initial = '' }: { initial?: string }) {
         aria-expanded={open && items.length > 0}
         aria-controls="search-suggestions"
         role="combobox"
-        className="w-full rounded-lg bg-white py-2.5 pr-4 pl-10 text-sm text-ink outline-none placeholder:text-stone-500 focus:ring-3 focus:ring-gold"
+        className="w-full rounded-lg bg-white py-2.5 pr-4 pl-10 text-base text-ink outline-none placeholder:text-stone-500 focus:ring-3 focus:ring-gold md:text-sm"
       />
       {open && items.length > 0 && (
         <ul

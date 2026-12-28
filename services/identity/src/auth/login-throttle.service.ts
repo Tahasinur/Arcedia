@@ -109,6 +109,26 @@ export class LoginThrottleService implements OnModuleDestroy {
     await this.clear(`code-attempts:${userId}`);
   }
 
+  /** Checks whether an MFA token `jti` was already spent without consuming an attempt. */
+  async isMfaTokenUsed(jti: string): Promise<boolean> {
+    const key = `mfa-used:${jti}`;
+    if (this.redis) return (await this.redis.exists(key)) === 1;
+    return Boolean(this.localEntry(key));
+  }
+
+  /** Atomically marks an MFA token `jti` as spent. Returns false if already consumed (replay). */
+  async consumeMfaToken(jti: string, ttlSeconds = 360): Promise<boolean> {
+    const key = `mfa-used:${jti}`;
+    if (this.redis) {
+      const res = await this.redis.set(key, '1', 'EX', ttlSeconds, 'NX');
+      return res === 'OK';
+    }
+    if (this.local.size > 10_000) for (const old of this.local.keys()) this.localEntry(old);
+    if (this.localEntry(key)) return false;
+    this.local.set(key, { count: 1, expiresAt: Date.now() + ttlSeconds * 1000 });
+    return true;
+  }
+
   async onModuleDestroy() {
     await this.redis?.quit().catch(() => undefined);
   }

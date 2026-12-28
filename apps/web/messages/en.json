@@ -19,7 +19,9 @@
     "messages": "Messages",
     "wishlist": "Wishlist",
     "paymentMethods": "Payment methods",
-    "commissions": "Commissions"
+    "commissions": "Commissions",
+    "accountNav": "Account and cart",
+    "categoriesNav": "Categories"
   },
   "home": {
     "heroTitle": "Buy game art, mods and music straight from the people who make them",
@@ -437,7 +439,9 @@
     "unavailable": "Something in your cart is no longer available. Remove it to continue.",
     "left": "{count, plural, =0 {Sold out} one {Only # left} other {Only # left}}",
     "commission": "Commission, one per order",
-    "protected": "Your payment is held until you approve the work."
+    "protected": "Your payment is held until you approve the work.",
+    "decreaseQuantity": "Decrease quantity",
+    "increaseQuantity": "Increase quantity"
   },
   "checkout": {
     "title": "Checkout",

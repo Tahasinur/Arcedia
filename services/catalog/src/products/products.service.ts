@@ -357,7 +357,8 @@ export class ProductsService implements OnModuleInit {
     );
     try {
       return await this.products.aggregate(pipeline);
-    } catch {
+    } catch (error) {
+      if (!this.atlasSearch) throw error;
       this.atlasSearch = false;
       return this.suggest(q);
     }

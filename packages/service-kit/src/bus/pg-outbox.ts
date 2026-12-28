@@ -32,6 +32,8 @@ export class OutboxRelay {
   private readonly logger = new Logger(OutboxRelay.name);
   private timer?: NodeJS.Timeout;
   private busy = false;
+  private stopped = false;
+  private inFlight?: Promise<void>;
 
   constructor(
     private readonly pool: Pool,
@@ -39,44 +41,61 @@ export class OutboxRelay {
     private readonly intervalMs = 500,
   ) {}
 
+  /**
+   * Claims and commits one row per short transaction (`FOR UPDATE SKIP LOCKED`) so a failure
+   * mid-batch never rolls back `published_at` for events that were already published.
+   */
   async publishPending(batch = 100): Promise<number> {
-    const client: PoolClient = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
-      const { rows } = await client.query<{ id: string; payload: EventEnvelope }>(
-        `SELECT id, payload FROM outbox WHERE published_at IS NULL
-         ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED`,
-        [batch],
-      );
-      for (const row of rows) {
+    let published = 0;
+    for (let i = 0; i < batch; i++) {
+      if (this.stopped) break;
+      const client: PoolClient = await this.pool.connect();
+      try {
+        await client.query('BEGIN');
+        const { rows } = await client.query<{ id: string; payload: EventEnvelope }>(
+          `SELECT id, payload FROM outbox WHERE published_at IS NULL
+           ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED`,
+        );
+        if (rows.length === 0) {
+          await client.query('COMMIT');
+          break;
+        }
+        const row = rows[0];
         await this.bus.publishEnvelope(row.payload);
         await client.query('UPDATE outbox SET published_at = now() WHERE id = $1', [row.id]);
+        await client.query('COMMIT');
+        published += 1;
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
       }
-      await client.query('COMMIT');
-      return rows.length;
-    } catch (error) {
-      await client.query('ROLLBACK').catch(() => undefined);
-      throw error;
-    } finally {
-      client.release();
     }
+    return published;
   }
 
   start() {
-    this.timer = setInterval(async () => {
-      if (this.busy) return;
+    this.stopped = false;
+    this.timer = setInterval(() => {
+      if (this.busy || this.stopped) return;
       this.busy = true;
-      try {
-        await this.publishPending();
-      } catch (error) {
-        this.logger.error(`outbox relay failed: ${String(error)}`);
-      } finally {
-        this.busy = false;
-      }
+      this.inFlight = this.publishPending()
+        .then(() => undefined)
+        .catch((error) => {
+          this.logger.error(`outbox relay failed: ${String(error)}`);
+        })
+        .finally(() => {
+          this.busy = false;
+          this.inFlight = undefined;
+        });
     }, this.intervalMs);
+    this.timer.unref();
   }
 
-  stop() {
+  async stop() {
+    this.stopped = true;
     clearInterval(this.timer);
+    await this.inFlight;
   }
 }

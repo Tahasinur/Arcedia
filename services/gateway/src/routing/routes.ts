@@ -49,6 +49,57 @@ export const ROUTES: { prefix: string; service: ServiceName; websocket?: boolean
   { prefix: '/ai', service: 'ai' },
 ];
 
+/**
+ * Canonicalizes a request path before routing, authorization, internal-path blocking, or rate
+ * limiting. Iteratively percent-decodes (rejecting invalid `%` sequences, backslashes, control
+ * characters, and `.` / `..` dot-segments) and collapses repeated slashes. Returns `null` when
+ * the path is malformed or attempts traversal.
+ */
+export function normalizePath(rawPath: string): string | null {
+  const withoutQuery = rawPath.split('?')[0] ?? '';
+  let decoded = withoutQuery;
+  for (let i = 0; i < 3; i++) {
+    let next: string;
+    try {
+      next = decodeURIComponent(decoded);
+    } catch {
+      return null;
+    }
+    if (next === decoded) break;
+    decoded = next;
+  }
+  try {
+    if (decodeURIComponent(decoded) !== decoded) return null;
+  } catch {
+    return null;
+  }
+  for (let i = 0; i < decoded.length; i++) {
+    const code = decoded.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f || code === 0x5c) return null;
+  }
+  const segments = decoded.split('/');
+  if (segments.some((s) => s === '.' || s === '..')) return null;
+  const collapsed = decoded.replace(/\/{2,}/g, '/');
+  return collapsed.startsWith('/') ? collapsed : `/${collapsed}`;
+}
+
+/**
+ * Rewrites a request URL using its canonicalized path (preserving query string) so non-canonical
+ * prefixes like `/api//products`, `//api/products`, or `/%61pi/products` strip cleanly.
+ */
+export function rewriteCanonicalUrl(rawUrl: string, prefixPattern: RegExp): string {
+  const qIndex = rawUrl.indexOf('?');
+  const rawPath = qIndex >= 0 ? rawUrl.slice(0, qIndex) : rawUrl;
+  const query = qIndex >= 0 ? rawUrl.slice(qIndex) : '';
+  const canonical = normalizePath(rawPath) ?? rawPath;
+  const stripped = canonical.replace(prefixPattern, '') || '/';
+  const encoded = stripped
+    .split('/')
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+  return `${encoded.startsWith('/') ? encoded : `/${encoded}`}${query}`;
+}
+
 export function resolveRoute(path: string) {
   return ROUTES.find(
     (r) => path === r.prefix || path.startsWith(`${r.prefix}/`) || path.startsWith(`${r.prefix}?`),
@@ -56,4 +107,7 @@ export function resolveRoute(path: string) {
 }
 
 /** Service-to-service endpoints are never reachable from outside. */
-export const isInternalPath = (path: string) => /(^|\/)internal(\/|$)/i.test(path);
+export const isInternalPath = (path: string) => {
+  const canonical = normalizePath(path);
+  return canonical === null || /(^|\/)internal(\/|$)/i.test(canonical);
+};

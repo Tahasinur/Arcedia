@@ -441,7 +441,7 @@ export class PaymentsService {
     this.logger.log(`released ${transfer.amount} ${transfer.currency} to ${transfer.storeName}`);
   }
 
-  private async sendToCreator(transfer: Transfer) {
+  private async sendToCreator(transfer: Transfer): Promise<string | null> {
     const [account] = await this.db
       .select()
       .from(connectedAccounts)
@@ -449,12 +449,20 @@ export class PaymentsService {
     let amount = transfer.amount;
     let currency = transfer.currency as Currency;
     if (this.provider.name === 'stripe') {
-      // The money stays held until the creator has an account to receive it.
-      if (!account?.providerAccountId) throw new Error('the creator has no payout account yet');
+      // The money stays held until the creator has a verified account to receive it.
+      if (!account?.providerAccountId || !account.payoutsEnabled) {
+        throw new Error('the creator payout account is not ready yet');
+      }
       // Stripe settles the platform balance in USD.
       const order = await this.orders.get(transfer.orderId);
       amount = convert(amount, currency, 'USD', order.fxRate);
       currency = 'USD';
+      if (amount <= 0) {
+        this.logger.warn(
+          `transfer ${transfer.sellerOrderId} (${transfer.amount} ${transfer.currency}) rounded to 0 USD cents; skipping provider transfer`,
+        );
+        return null;
+      }
     }
     const sent = await this.provider.transfer({
       amount,
@@ -532,37 +540,58 @@ export class PaymentsService {
   }
 
   async onboard(user: AuthUser) {
+    const storeId = user.storeId!;
     const returnUrl = `${this.config.siteUrl}/en/seller/payouts`;
-    const result = await this.provider.onboarding(user.storeId!, user.email, returnUrl);
-    const enabled = this.provider.name === 'mock';
-    await this.db
-      .insert(connectedAccounts)
-      .values({
-        storeId: user.storeId!,
-        provider: this.provider.name,
-        providerAccountId: result.accountId,
-        payoutsEnabled: enabled,
-      })
-      .onConflictDoUpdate({
-        target: connectedAccounts.storeId,
-        set: {
-          providerAccountId: result.accountId,
-          payoutsEnabled: enabled,
-          updatedAt: new Date(),
-        },
-      });
-    if (enabled) await this.bus.publish('store.payouts_enabled', { storeId: user.storeId! });
+    const [existing] = await this.db
+      .select()
+      .from(connectedAccounts)
+      .where(eq(connectedAccounts.storeId, storeId));
+    const existingAccountId =
+      existing?.provider === this.provider.name
+        ? (existing.providerAccountId ?? undefined)
+        : undefined;
+    const result = await this.provider.onboarding(
+      storeId,
+      user.email,
+      returnUrl,
+      existingAccountId,
+    );
+    const enabled =
+      this.provider.name === 'mock' || Boolean(existingAccountId && existing?.payoutsEnabled);
+    await this.tx(async (tx) => {
+      await tx.query(
+        `INSERT INTO connected_accounts (store_id, provider, provider_account_id, payouts_enabled, updated_at)
+         VALUES ($1, $2, $3, $4, now())
+         ON CONFLICT (store_id) DO UPDATE SET
+           provider = EXCLUDED.provider,
+           provider_account_id = EXCLUDED.provider_account_id,
+           payouts_enabled = EXCLUDED.payouts_enabled,
+           updated_at = now()`,
+        [storeId, this.provider.name, result.accountId, enabled],
+      );
+      if (enabled && !existing?.payoutsEnabled) {
+        await this.stage(tx, 'store.payouts_enabled', { storeId }, storeId);
+      }
+    });
     return { url: result.url, payoutsEnabled: enabled };
   }
 
   async accountUpdated(accountId: string, payoutsEnabled: boolean) {
-    const [account] = await this.db
-      .update(connectedAccounts)
-      .set({ payoutsEnabled, updatedAt: new Date() })
-      .where(eq(connectedAccounts.providerAccountId, accountId))
-      .returning();
-    if (account && payoutsEnabled)
-      await this.bus.publish('store.payouts_enabled', { storeId: account.storeId });
+    await this.tx(async (tx) => {
+      const { rows } = await tx.query<{ store_id: string }>(
+        `UPDATE connected_accounts SET payouts_enabled = $2, updated_at = now()
+         WHERE provider_account_id = $1 RETURNING store_id`,
+        [accountId, payoutsEnabled],
+      );
+      if (rows[0] && payoutsEnabled) {
+        await this.stage(
+          tx,
+          'store.payouts_enabled',
+          { storeId: rows[0].store_id },
+          rows[0].store_id,
+        );
+      }
+    });
   }
 
   adminList() {

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { clientHeadersOf } from '@/lib/bff';
-import { GATEWAY_URL, refreshTokens } from '@/lib/gateway';
+import { GATEWAY_URL, refreshTokensDetailed, type RefreshedTokens } from '@/lib/gateway';
 import { ACCESS_COOKIE, authCookies, CART_COOKIE, isExpired, REFRESH_COOKIE } from '@/lib/session';
 
 /**
@@ -13,11 +13,46 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
   const target = `${GATEWAY_URL}/api/${path.map(encodeURIComponent).join('/')}${request.nextUrl.search}`;
   let access = request.cookies.get(ACCESS_COOKIE)?.value;
   const refresh = request.cookies.get(REFRESH_COOKIE)?.value;
-  let renewed: Awaited<ReturnType<typeof refreshTokens>> = null;
+  const authState: {
+    renewed: RefreshedTokens | null;
+    clearSession: boolean;
+    refreshAttempted: boolean;
+  } = {
+    renewed: null,
+    clearSession: false,
+    refreshAttempted: false,
+  };
+
+  const tryRefresh = async (tokenToUse: string) => {
+    authState.refreshAttempted = true;
+    const res = await refreshTokensDetailed(tokenToUse, clientHeadersOf(request));
+    if (res.status === 'ok') {
+      authState.renewed = res.tokens;
+      access = res.tokens.accessToken;
+      authState.clearSession = false;
+      return true;
+    }
+    if (res.status === 'invalid') {
+      access = undefined;
+      authState.clearSession = true;
+    }
+    return false;
+  };
+
+  const applySessionCookies = (response: NextResponse) => {
+    if (authState.renewed) {
+      for (const c of authCookies(authState.renewed)) {
+        response.cookies.set(c.name, c.value, c.options);
+      }
+    } else if (authState.clearSession) {
+      response.cookies.delete(ACCESS_COOKIE);
+      response.cookies.delete(REFRESH_COOKIE);
+    }
+    return response;
+  };
 
   if (refresh && isExpired(access)) {
-    renewed = await refreshTokens(refresh, clientHeadersOf(request));
-    access = renewed?.accessToken;
+    await tryRefresh(refresh);
   }
 
   // Guests get an anonymous cart id; orders merges it into the account cart at sign-in.
@@ -26,17 +61,33 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
   cartId ??= randomUUID();
 
   const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.arrayBuffer();
-  const upstream = await fetch(target, {
-    method: request.method,
-    headers: {
-      'Content-Type': request.headers.get('content-type') ?? 'application/json',
-      ...clientHeadersOf(request),
-      'x-cart-id': cartId,
-      ...(access && { Authorization: `Bearer ${access}` }),
-    },
-    body,
-    cache: 'no-store',
-  });
+  const forward = (token?: string) =>
+    fetch(target, {
+      method: request.method,
+      headers: {
+        'Content-Type': request.headers.get('content-type') ?? 'application/json',
+        ...clientHeadersOf(request),
+        'x-cart-id': cartId,
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      body,
+      cache: 'no-store',
+    });
+
+  let upstream: Response;
+  try {
+    upstream = await forward(access);
+    // If access token was rejected before local expiry check caught it, refresh once and retry.
+    if (upstream.status === 401 && refresh && !authState.refreshAttempted) {
+      if (await tryRefresh(refresh)) {
+        upstream = await forward(access);
+      }
+    }
+  } catch {
+    return applySessionCookies(
+      NextResponse.json({ message: 'Upstream service unavailable' }, { status: 502 }),
+    );
+  }
 
   // Opening a store returns a fresh session (new roles): keep tokens out of the browser.
   if (upstream.ok && request.method === 'POST' && path.join('/') === 'stores') {
@@ -51,20 +102,21 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
   // Name or photo changed: renew the access token so the header shows them right away.
   if (upstream.ok && request.method === 'PATCH' && path.join('/') === 'users/me' && refresh) {
     // The refresh token rotates: use the new one if this request already renewed it.
-    renewed =
-      (await refreshTokens(renewed?.refreshToken ?? refresh, clientHeadersOf(request))) ?? renewed;
+    const nextRefresh = authState.renewed?.refreshToken ?? refresh;
+    const postUpdate = await refreshTokensDetailed(nextRefresh, clientHeadersOf(request));
+    if (postUpdate.status === 'ok') authState.renewed = postUpdate.tokens;
   }
 
   const response = new NextResponse(upstream.status === 204 ? null : upstream.body, {
     status: upstream.status,
     headers: { 'Content-Type': upstream.headers.get('content-type') ?? 'application/json' },
   });
-  if (renewed)
-    for (const c of authCookies(renewed)) response.cookies.set(c.name, c.value, c.options);
+  applySessionCookies(response);
   if (newCart) {
     response.cookies.set(CART_COOKIE, cartId, {
       httpOnly: true,
       sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
       path: '/',
       maxAge: 60 * 24 * 3600,
     });

@@ -27,7 +27,8 @@ export class CheckoutController {
     @CurrentUser() user: AuthUser,
     @Body() dto: CheckoutDto,
     @Headers('x-cart-id') cartId?: string,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    return this.checkout.place(user, dto.currency, dto.delivery, cartId);
+    return this.checkout.place(user, dto.currency, dto.delivery, cartId, idempotencyKey);
   }
 }

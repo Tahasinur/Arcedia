@@ -153,13 +153,21 @@ describe('Identity service (e2e)', () => {
       expect(ok.body.user.totpEnabled).toBe(true);
 
       const recovery = enabled.body.recoveryCodes[0];
+      // Replaying an already-consumed mfaToken must fail (single-use jti).
       await http()
         .post('/auth/login/2fa')
         .send({ mfaToken: step1.body.mfaToken, code: recovery })
+        .expect(401);
+
+      const step2 = await login('mfa@example.com', 'Secreta123').expect(200);
+      await http()
+        .post('/auth/login/2fa')
+        .send({ mfaToken: step2.body.mfaToken, code: recovery })
         .expect(200);
+      const step3 = await login('mfa@example.com', 'Secreta123').expect(200);
       await http()
         .post('/auth/login/2fa')
-        .send({ mfaToken: step1.body.mfaToken, code: recovery })
+        .send({ mfaToken: step3.body.mfaToken, code: recovery })
         .expect(401);
     });
 

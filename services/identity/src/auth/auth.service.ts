@@ -8,7 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { hash, verify } from '@node-rs/argon2';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { jwtVerify } from 'jose';
 import { JWT_ISSUER } from '@arcedia/contracts';
 import { ADMIN, BUYERS, DEMO_PASSWORD, SELLERS, USERS } from '@arcedia/demo-data';
@@ -141,13 +141,20 @@ export class AuthService {
 
   async loginWithMfa(mfaToken: string, code: string, meta: RequestMeta): Promise<AuthTokens> {
     let userId: string;
+    let jti: string;
     try {
       const { payload } = await jwtVerify(mfaToken, await this.keys.publicKey(), {
+        algorithms: ['RS256'],
         issuer: JWT_ISSUER,
         audience: 'arcedia-mfa',
       });
-      userId = payload.sub!;
+      if (!payload.sub || !payload.jti) throw new Error('missing claims');
+      userId = payload.sub;
+      jti = payload.jti;
     } catch {
+      throw new UnauthorizedException('Verification expired, sign in again');
+    }
+    if (await this.throttle.isMfaTokenUsed(jti)) {
       throw new UnauthorizedException('Verification expired, sign in again');
     }
     const [user] = await this.db.select().from(users).where(eq(users.id, userId));
@@ -156,22 +163,39 @@ export class AuthService {
     await this.throttle.spendCodeAttempt(user.id);
 
     if (await this.totp.check(user.totpSecret, code)) {
+      if (!(await this.throttle.consumeMfaToken(jti))) {
+        throw new UnauthorizedException('Verification expired, sign in again');
+      }
       await this.throttle.resetCodeAttempts(user.id);
       await this.audit.record('login', user.id, meta, { mfa: 'totp' });
       return this.tokens.issue(user, meta);
     }
-    const used = await this.db
-      .update(recoveryCodes)
-      .set({ usedAt: new Date() })
-      .where(
-        and(
-          eq(recoveryCodes.userId, user.id),
-          eq(recoveryCodes.codeHash, sha256(code.toLowerCase())),
-          isNull(recoveryCodes.usedAt),
-        ),
-      )
-      .returning({ id: recoveryCodes.id });
-    if (used.length) {
+    const client = await this.pool.connect();
+    let recovered = false;
+    try {
+      await client.query('BEGIN');
+      const { rowCount } = await client.query(
+        `UPDATE recovery_codes SET used_at = now()
+         WHERE user_id = $1 AND code_hash = $2 AND used_at IS NULL`,
+        [user.id, sha256(code.toLowerCase())],
+      );
+      if (rowCount) {
+        if (!(await this.throttle.consumeMfaToken(jti))) {
+          await client.query('ROLLBACK');
+          throw new UnauthorizedException('Verification expired, sign in again');
+        }
+        await client.query('COMMIT');
+        recovered = true;
+      } else {
+        await client.query('ROLLBACK');
+      }
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+    if (recovered) {
       await this.throttle.resetCodeAttempts(user.id);
       await this.audit.record('recovery_code_used', user.id, meta);
       return this.tokens.issue(user, meta);

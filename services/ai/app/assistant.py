@@ -426,9 +426,16 @@ class Assistant:
             ctx, "search_products", {"query": query or message, "max_price": max_price}
         )
         # Without an LLM to judge relevance, keep only results close to the best match.
-        scores = {i["id"]: ctx.products[i["id"]].get("score", 0) for i in res["results"]}
-        best = max(scores.values(), default=0)
-        items = [i for i in res["results"] if scores[i["id"]] >= max(0.6, best - 0.12)][:4]
+        # Keyword fallback produces score=None; preserve its ranking instead of comparing None.
+        raw_scores = {i["id"]: ctx.products[i["id"]].get("score") for i in res["results"]}
+        if any(s is None for s in raw_scores.values()):
+            items = res["results"][:4]
+        else:
+            scores = {k: float(v) for k, v in raw_scores.items() if v is not None}
+            best = max(scores.values(), default=0.0)
+            items = [
+                i for i in res["results"] if scores.get(i["id"], 0.0) >= max(0.6, best - 0.12)
+            ][:4]
         if not items:
             return (
                 "No encontré productos que coincidan. Prueba con otras palabras o un presupuesto "

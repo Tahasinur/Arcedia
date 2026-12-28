@@ -23,31 +23,35 @@ export async function Header() {
 
   return (
     <header className="sticky top-0 z-30 bg-night text-white">
-      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
-        <Link href="/" className="flex shrink-0 items-center gap-2 font-display text-2xl">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2.5 px-4 py-3 md:flex-nowrap md:gap-4">
+        <Link
+          href="/"
+          aria-label="Arcedia"
+          className="flex shrink-0 items-center gap-2 font-display text-2xl"
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/star.webp" alt="" className="h-10 w-auto" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/wordmark.webp" alt="Arcedia" className="hidden h-9 w-auto md:block" />
         </Link>
-        <div className="flex-1">
+        <div className="order-last w-full min-w-0 basis-full md:order-none md:w-auto md:basis-auto md:flex-1">
           <SearchBox />
         </div>
-        <nav className="flex shrink-0 items-center gap-2">
+        <nav aria-label={t('accountNav')} className="flex shrink-0 items-center gap-2">
           <div className="hidden items-center gap-2 md:flex">
             <CurrencySwitch current={cur} />
             <LanguageSwitch />
           </div>
           <Link
             href="/cart"
-            className="relative rounded-lg p-2 hover:bg-white/15"
+            className="relative grid min-h-[44px] min-w-[44px] place-items-center rounded-lg hover:bg-white/15"
             aria-label={t('cart')}
           >
             <ShoppingCart className="h-5 w-5" />
             {cart.count > 0 && (
               <span
                 key={cart.count}
-                className="absolute -top-0.5 -right-0.5 grid h-5 min-w-5 animate-pop place-items-center rounded-full bg-gold px-1 text-[11px] font-bold text-ink"
+                className="absolute top-0.5 right-0.5 grid h-5 min-w-5 animate-pop place-items-center rounded-full bg-gold px-1 text-[11px] font-bold text-ink"
               >
                 {cart.count}
               </span>
@@ -57,7 +61,7 @@ export async function Header() {
             <>
               <Link
                 href="/wishlist"
-                className="hidden rounded-lg p-2 hover:bg-white/15 sm:block"
+                className="hidden min-h-[44px] min-w-[44px] place-items-center rounded-lg hover:bg-white/15 sm:grid"
                 aria-label={t('wishlist')}
               >
                 <Heart className="h-5 w-5" />
@@ -68,32 +72,35 @@ export async function Header() {
           {user ? (
             <AccountMenu name={user.name} roles={user.roles} picture={user.picture} />
           ) : (
-            <Link href="/login" className="btn-accent px-4 py-2">
+            <Link href="/login" className="btn-accent min-h-[44px] px-4 py-2">
               {t('login')}
             </Link>
           )}
         </nav>
       </div>
       <div className="bg-night-soft">
-        <nav className="mx-auto flex max-w-7xl gap-5 overflow-x-auto px-4 py-2 text-sm text-stone-200 [scrollbar-width:none]">
+        <nav
+          aria-label={t('categoriesNav')}
+          className="mx-auto flex max-w-7xl items-center gap-5 overflow-x-auto px-4 py-1 text-sm text-stone-200 [scrollbar-width:none]"
+        >
           {categories.map((c) => (
             <Link
               key={c.slug}
               href={`/search?category=${c.slug}`}
-              className="whitespace-nowrap hover:text-white hover:underline hover:underline-offset-4"
+              className="inline-flex min-h-[36px] items-center whitespace-nowrap hover:text-white hover:underline hover:underline-offset-4"
             >
               {c.name[locale]}
             </Link>
           ))}
           <Link
             href="/search?type=commission"
-            className="font-semibold whitespace-nowrap text-gold hover:underline hover:underline-offset-4"
+            className="inline-flex min-h-[36px] items-center font-semibold whitespace-nowrap text-gold hover:underline hover:underline-offset-4"
           >
             {t('commissions')}
           </Link>
           <Link
             href="/sell"
-            className="ml-auto whitespace-nowrap hover:text-white hover:underline hover:underline-offset-4"
+            className="ml-auto inline-flex min-h-[36px] items-center whitespace-nowrap hover:text-white hover:underline hover:underline-offset-4"
           >
             {t('sell')}
           </Link>

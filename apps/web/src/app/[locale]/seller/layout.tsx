@@ -17,7 +17,7 @@ export default async function SellerLayout({ children }: LayoutProps<'/[locale]/
   ] as const;
   return (
     <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 lg:grid-cols-[220px_1fr]">
-      <aside>
+      <aside className="min-w-0 overflow-hidden">
         <p className="mb-3 font-display text-2xl">{t('title')}</p>
         <SellerNav links={[...links]} />
       </aside>

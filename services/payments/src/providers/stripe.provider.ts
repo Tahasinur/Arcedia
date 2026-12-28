@@ -69,20 +69,27 @@ export class StripeProvider extends PaymentProvider {
     return { ref: transfer.id };
   }
 
-  async onboarding(storeId: string, email: string, returnUrl: string) {
-    const account = await this.stripe.accounts.create({
-      type: 'express',
-      email,
-      metadata: { storeId },
-      capabilities: { transfers: { requested: true } },
-    });
+  async onboarding(storeId: string, email: string, returnUrl: string, existingAccountId?: string) {
+    const accountId =
+      existingAccountId ??
+      (
+        await this.stripe.accounts.create(
+          {
+            type: 'express',
+            email,
+            metadata: { storeId },
+            capabilities: { transfers: { requested: true } },
+          },
+          { idempotencyKey: `account-${storeId}` },
+        )
+      ).id;
     const link = await this.stripe.accountLinks.create({
-      account: account.id,
+      account: accountId,
       refresh_url: returnUrl,
       return_url: returnUrl,
       type: 'account_onboarding',
     });
-    return { accountId: account.id, url: link.url };
+    return { accountId, url: link.url };
   }
 
   async createCustomer(userId: string, email: string) {

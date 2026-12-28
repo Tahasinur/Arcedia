@@ -1,3 +1,4 @@
+import type { IncomingMessage } from 'node:http';
 import type { NextFunction, Request, Response } from 'express';
 import { timingSafeEqual } from 'node:crypto';
 import { isIPv6 } from 'node:net';
@@ -9,6 +10,23 @@ export function sameSecret(given: unknown, expected: string | undefined) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+export function applyClientIdentity(
+  req: Pick<IncomingMessage, 'headers' | 'socket'> & { ip?: string },
+  webKey: string | undefined,
+): string {
+  const claimed = req.headers['x-client-ip'];
+  const trusted = sameSecret(req.headers['x-web-key'], webKey);
+  delete req.headers['x-web-key'];
+  const ip =
+    (trusted && typeof claimed === 'string' && claimed.slice(0, 64)) ||
+    req.ip ||
+    req.socket?.remoteAddress ||
+    'unknown';
+  req.headers['x-client-ip'] = ip;
+  if (!trusted) delete req.headers['x-client-user-agent'];
+  return ip;
+}
+
 /**
  * Decides who the client is, once, before anything else reads it. The website calls from its own
  * server and forwards the visitor's address with a secret; from anyone else the header is
@@ -16,12 +34,7 @@ export function sameSecret(given: unknown, expected: string | undefined) {
  */
 export function clientIdentity(webKey: string | undefined) {
   return (req: Request, _res: Response, next: NextFunction) => {
-    const claimed = req.headers['x-client-ip'];
-    const trusted = sameSecret(req.headers['x-web-key'], webKey);
-    delete req.headers['x-web-key'];
-    req.headers['x-client-ip'] =
-      (trusted && typeof claimed === 'string' && claimed.slice(0, 64)) || req.ip || 'unknown';
-    if (!trusted) delete req.headers['x-client-user-agent'];
+    applyClientIdentity(req, webKey);
     next();
   };
 }

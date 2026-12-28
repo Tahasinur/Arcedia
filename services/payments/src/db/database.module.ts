@@ -1,4 +1,5 @@
 import {
+  BeforeApplicationShutdown,
   Global,
   Inject,
   Injectable,
@@ -22,7 +23,7 @@ export const POOL = Symbol('POOL');
 const MIGRATIONS = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
 @Injectable()
-class DatabaseLifecycle implements OnModuleInit, OnApplicationShutdown {
+class DatabaseLifecycle implements OnModuleInit, BeforeApplicationShutdown, OnApplicationShutdown {
   private readonly logger = new Logger('Database');
   private relay?: OutboxRelay;
 
@@ -41,8 +42,12 @@ class DatabaseLifecycle implements OnModuleInit, OnApplicationShutdown {
     this.relay.start();
   }
 
+  async beforeApplicationShutdown() {
+    await this.relay?.stop();
+  }
+
   async onApplicationShutdown() {
-    this.relay?.stop();
+    await this.relay?.stop();
     await this.pool.end();
   }
 }
