@@ -45,14 +45,11 @@ const CLAIM_IDLE_MS = 60_000;
 const memoryBuses: Set<EventBus> = ((globalThis as any).__arcediaMemoryBuses ??= new Set());
 
 /**
- * Redis Streams event bus. Without Redis (see `redisEnabled`) events go straight to the
- * handlers of every bus in this process, with the same once-per-id and retry rules, but
- * nothing survives a restart.
- *
  * Redis Streams event bus. Every service reads the shared stream through its own consumer
  * group, so each event reaches every interested service once and survives restarts.
  * Delivery is at least once: handlers run once per event id (tracked in Redis) and
- * failures are retried, then moved to `<stream>:dlq`.
+ * failures are retried, then moved to `<stream>:dlq`. Without Redis (see `redisEnabled`),
+ * events dispatch directly to in-process listeners with the same idempotency and retry rules.
  */
 @Injectable()
 export class EventBus implements OnApplicationBootstrap, OnModuleDestroy {

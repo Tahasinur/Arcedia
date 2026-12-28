@@ -1,4 +1,10 @@
-import { developmentFlag, optionalServiceEnv, secretEnv, serviceEnv } from '@arcedia/service-kit';
+import {
+  developmentFlag,
+  optionalServiceEnv,
+  redisUrlEnv,
+  secretEnv,
+  serviceEnv,
+} from '@arcedia/service-kit';
 
 const S = 'identity';
 
@@ -6,7 +12,7 @@ const S = 'identity';
 export const config = () => ({
   port: Number(serviceEnv(S, 'PORT', '4001')),
   databaseUrl: serviceEnv(S, 'DATABASE_URL', 'postgres://arcedia:arcedia@localhost:5433/identity'),
-  redisUrl: serviceEnv(S, 'REDIS_URL', 'redis://localhost:6379'),
+  redisUrl: redisUrlEnv(S),
   internalKey: secretEnv(S, 'INTERNAL_API_KEY', 'dev-internal-key'),
   /** PEM (or base64 of it). Generated and kept in memory in development if missing. */
   jwtPrivateKey: optionalServiceEnv(S, 'JWT_PRIVATE_KEY'),

@@ -106,10 +106,9 @@ export class DisputesService {
   }
 
   list(user: AuthUser, as: 'buyer' | 'seller') {
+    if (as === 'seller' && !user.storeId) return Promise.resolve([]);
     const filter =
-      as === 'seller'
-        ? eq(disputes.storeId, user.storeId ?? '00000000-0000-0000-0000-000000000000')
-        : eq(disputes.buyerId, user.sub);
+      as === 'seller' ? eq(disputes.storeId, user.storeId!) : eq(disputes.buyerId, user.sub);
     return this.db
       .select()
       .from(disputes)

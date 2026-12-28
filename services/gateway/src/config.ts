@@ -2,6 +2,7 @@ import {
   developmentFlag,
   isProduction,
   optionalServiceEnv,
+  redisUrlEnv,
   secretEnv,
   serviceEnv,
 } from '@arcedia/service-kit';
@@ -31,7 +32,7 @@ const DEFAULT_PORTS: Record<ServiceName, number> = {
 
 export const config = () => ({
   port: Number(serviceEnv(S, 'PORT', '4000')),
-  redisUrl: serviceEnv(S, 'REDIS_URL', 'redis://localhost:6379'),
+  redisUrl: redisUrlEnv(S),
   /** Unlocks `/api/_svc/*` for services hosted in other containers (e.g. the AI service). */
   internalKey: secretEnv(S, 'INTERNAL_API_KEY', 'dev-internal-key'),
   /** Proves that a request comes from our website, whose `x-client-ip` can then be believed. */

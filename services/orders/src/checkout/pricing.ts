@@ -47,7 +47,7 @@ export function priceLines(quote: QuoteLine[], currency: Currency, usdToBdt: num
       continue;
     }
     const unitPrice =
-      currency === 'BDT' && q.unitPriceBdt
+      currency === 'BDT' && q.unitPriceBdt != null
         ? q.unitPriceBdt
         : priceFromUsd(q.unitPriceUsd, currency, usdToBdt);
     const total = unitPrice * q.quantity;

@@ -63,11 +63,11 @@ services:
           name: arcedia-web
           type: web
           envVarKey: RENDER_EXTERNAL_URL
-      # The websites whose pages may call the API: this one, and the copy on Cloudflare Pages.
+      # Set in the Render dashboard (comma-separated allowed origins / OAuth callbacks for custom domains or forks).
       - key: CORS_ORIGINS
-        value: https://arcedia-web.onrender.com,https://arcedia-7u3.pages.dev
+        sync: false
       - key: GOOGLE_REDIRECT_URIS
-        value: https://arcedia-web.onrender.com/api/auth/google/callback,https://arcedia-7u3.pages.dev/api/auth/google/callback
+        sync: false
 
   - type: web
     name: arcedia-ai

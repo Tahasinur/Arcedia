@@ -45,10 +45,10 @@ cart ──checkout──▶ order (pending_payment) ──order.placed──▶
 | GET/POST/PATCH/DELETE | `/cart`, `/cart/items[/:sku]`, `/cart/count` | Cart (header `x-cart-id` for guests) |
 | POST | `/checkout/quote`, `/checkout` | Totals, place order |
 | GET/POST | `/orders`, `/orders/:id`, `/orders/:id/cancel` | Buyer |
-| GET/POST | `/seller/orders`, `/seller/orders/:id/accept`, `/seller/sales` | Seller |
+| GET | `/seller/orders`, `/seller/sales` | Seller |
 | GET | `/admin/orders`, `/admin/orders/stats` | Admin (GMV, commission) |
 | GET | `/internal/orders/:id`, `/internal/purchases` | Payments and reviews |
 
 ```bash
-npm test -w @arcedia/orders   # 22 tests (real Postgres, fake catalog and JWKS)
+npm test -w @arcedia/orders   # 27 tests (real Postgres, fake catalog and JWKS)
 ```

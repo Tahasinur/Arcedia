@@ -380,5 +380,9 @@ describe('Trades service (e2e)', () => {
     }).expect(201);
     expect(bigDispute.body.requestedAmount).toBe(bigAmount);
     expect(bigDispute.body.maxAmount).toBe(bigAmount);
+
+    // Listing seller disputes for a user without a storeId returns [] cleanly (CODE-05).
+    const noStoreRes = await http().get('/disputes?as=seller').set(as(buyer)).expect(200);
+    expect(noStoreRes.body).toEqual([]);
   });
 });

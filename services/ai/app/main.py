@@ -132,8 +132,9 @@ app = FastAPI(
     "Vector Search, recommendations and the seller copywriter.",
     version="1.0.0",
     lifespan=lifespan,
-    # Documentation pages are for development only.
+    # Documentation pages and OpenAPI schema are for development only.
     docs_url=None if in_production() else "/docs",
+    openapi_url=None if in_production() else "/openapi.json",
     redoc_url=None,
 )
 

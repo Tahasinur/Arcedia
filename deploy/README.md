@@ -101,12 +101,6 @@ many requests" for no reason.
 
 After that, every push to the branch publishes the relay again.
 
-On the paid Cloudflare plan the website can run on Cloudflare itself: build it with
-`npm run build -w @arcedia/contracts && npm run build:pages -w @arcedia/web`, add
-`"compatibility_flags": ["nodejs_compat"]` to `wrangler.jsonc`, and replace `RENDER_SITE` with
-`CLIENT_IP_HEADER` (`cf-connecting-ip`), `GATEWAY_URL` and `PUBLIC_GATEWAY_URL` (the API's address) and
-`SITE_URL` (the Pages address).
-
 ## Local, all in containers
 
 `docker compose up --build` runs the same three images plus MongoDB (Atlas Local), Postgres,

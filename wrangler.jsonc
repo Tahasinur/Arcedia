@@ -1,10 +1,11 @@
 {
   // Cloudflare Pages: a relay to the website on Render. See deploy/README.md.
+  // Override RENDER_SITE in Cloudflare Pages project environment variables for forks/custom domains.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "arcedia",
   "pages_build_output_dir": "apps/web/.open-next/pages",
   "compatibility_date": "2026-10-01",
   "vars": {
-    "RENDER_SITE": "https://arcedia-web.onrender.com",
-  },
+    "RENDER_SITE": "https://arcedia-web.onrender.com"
+  }
 }

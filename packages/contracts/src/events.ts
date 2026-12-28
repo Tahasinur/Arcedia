@@ -84,7 +84,16 @@ export interface EventPayloads {
     sellerOrderId: string;
     storeId: string;
     buyerId: string;
-    status: string;
+    status:
+      | 'pending_payment'
+      | 'paid'
+      | 'in_progress'
+      | 'reviewing'
+      | 'completed'
+      | 'disputed'
+      | 'partially_refunded'
+      | 'refunded'
+      | 'cancelled';
   };
 
   // payments

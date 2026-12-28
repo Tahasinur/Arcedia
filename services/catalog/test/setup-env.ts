@@ -4,7 +4,7 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { JWT_AUDIENCE, JWT_ISSUER, type AccessTokenClaims } from '@arcedia/contracts';
 
 process.env.CATALOG_MONGODB_DB = 'catalog_test';
-process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/13';
+process.env.REDIS_URL ??= process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/13';
 process.env.CONSUME_EVENTS = 'false';
 process.env.FETCH_FX_RATES = 'false';
 process.env.FX_USD_BDT = '120';

@@ -1,11 +1,17 @@
-import { developmentFlag, optionalServiceEnv, secretEnv, serviceEnv } from '@arcedia/service-kit';
+import {
+  developmentFlag,
+  optionalServiceEnv,
+  redisUrlEnv,
+  secretEnv,
+  serviceEnv,
+} from '@arcedia/service-kit';
 
 const S = 'payments';
 
 export const config = () => ({
   port: Number(serviceEnv(S, 'PORT', '4004')),
   databaseUrl: serviceEnv(S, 'DATABASE_URL', 'postgres://arcedia:arcedia@localhost:5433/payments'),
-  redisUrl: serviceEnv(S, 'REDIS_URL', 'redis://localhost:6379'),
+  redisUrl: redisUrlEnv(S),
   internalKey: secretEnv(S, 'INTERNAL_API_KEY', 'dev-internal-key'),
   jwksUrl: serviceEnv(S, 'JWKS_URL', 'http://localhost:4001/.well-known/jwks.json'),
   ordersUrl: serviceEnv(S, 'ORDERS_URL', 'http://localhost:4003'),

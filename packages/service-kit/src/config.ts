@@ -1,18 +1,44 @@
 /**
  * Reads `<SERVICE>_<KEY>` first and falls back to `<KEY>`, so several services can run in
  * one process (the demo bundle) with different settings, e.g. ORDERS_DATABASE_URL.
+ * Empty/whitespace strings are treated as unset when a fallback is provided.
  */
 export function serviceEnv(service: string, key: string, fallback?: string): string {
   const prefixed = process.env[`${service.toUpperCase().replace(/-/g, '_')}_${key}`];
-  const value = prefixed ?? process.env[key] ?? fallback;
-  if (value === undefined) {
+  const raw =
+    prefixed !== undefined && prefixed.trim() !== ''
+      ? prefixed
+      : process.env[key] !== undefined && process.env[key]!.trim() !== ''
+        ? process.env[key]
+        : fallback;
+  if (raw === undefined) {
     throw new Error(`Missing environment variable ${key} for service ${service}`);
   }
-  return value;
+  return raw;
 }
 
 export function optionalServiceEnv(service: string, key: string): string | undefined {
-  return process.env[`${service.toUpperCase().replace(/-/g, '_')}_${key}`] ?? process.env[key];
+  const prefixed = process.env[`${service.toUpperCase().replace(/-/g, '_')}_${key}`];
+  if (prefixed !== undefined && prefixed.trim() !== '') return prefixed;
+  const globalVal = process.env[key];
+  return globalVal !== undefined && globalVal.trim() !== '' ? globalVal : undefined;
+}
+
+/** Parses a finite bounded numeric env var, falling back safely on empty or non-numeric input. */
+export function numberEnv(
+  service: string,
+  key: string,
+  fallback: number,
+  bounds: { min?: number; max?: number; integer?: boolean } = {},
+): number {
+  const raw = optionalServiceEnv(service, key);
+  if (raw === undefined) return fallback;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return fallback;
+  const value = bounds.integer ? Math.floor(parsed) : parsed;
+  if (bounds.min !== undefined && value < bounds.min) return fallback;
+  if (bounds.max !== undefined && value > bounds.max) return fallback;
+  return value;
 }
 
 export const isProduction = () => process.env.NODE_ENV === 'production';
@@ -32,6 +58,17 @@ export function secretEnv(service: string, key: string, developmentValue: string
 /** An on/off setting that is on in development and must be turned on explicitly in production. */
 export const developmentFlag = (service: string, key: string) =>
   serviceEnv(service, key, isProduction() ? 'false' : 'true') === 'true';
+
+/**
+ * Reads `<SERVICE>_REDIS_URL` or `REDIS_URL`, preserving an explicit empty string `""`
+ * (which disables Redis per `redisEnabled()`).
+ */
+export function redisUrlEnv(service: string, fallback = 'redis://localhost:6379'): string {
+  const prefixed = process.env[`${service.toUpperCase().replace(/-/g, '_')}_REDIS_URL`];
+  if (prefixed !== undefined) return prefixed;
+  if (process.env.REDIS_URL !== undefined) return process.env.REDIS_URL;
+  return fallback;
+}
 
 const REDIS_OFF = new Set(['', 'none', 'off', 'disabled', 'false', 'memory']);
 

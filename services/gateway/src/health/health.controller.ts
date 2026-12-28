@@ -9,7 +9,7 @@ import { ServiceRegistry } from '../resilience/registry.js';
 export class GatewayHealthController {
   constructor(private readonly registry: ServiceRegistry) {}
 
-  /** Liveness barato para el health check de Render (sin consultar los servicios). */
+  /** Cheap liveness probe for Render health checks (no downstream service calls). */
   @Public()
   @Get('live')
   live() {

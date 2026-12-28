@@ -15,9 +15,14 @@
   "files": ["dist"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "lint": "oxlint src",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@arcedia/contracts": "^0.1.0"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.11"
   }
 }

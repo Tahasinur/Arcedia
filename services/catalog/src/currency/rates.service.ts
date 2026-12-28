@@ -35,6 +35,7 @@ export class RatesService implements OnModuleInit, OnModuleDestroy {
       const res = await fetch('https://open.er-api.com/v6/latest/USD', {
         signal: AbortSignal.timeout(5000),
       });
+      if (!res.ok) throw new Error(`FX API returned HTTP ${res.status}`);
       const body = (await res.json()) as { result?: string; rates?: Record<string, number> };
       const bdt = body.rates?.BDT;
       if (body.result === 'success' && bdt && bdt > 50 && bdt < 500) {

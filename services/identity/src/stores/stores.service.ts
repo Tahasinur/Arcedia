@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, ilike, sql } from 'drizzle-orm';
+import { and, asc, eq, ilike } from 'drizzle-orm';
 import type pg from 'pg';
 import { EventBus, stageEvent } from '@arcedia/service-kit';
 import { AuditService, type RequestMeta } from '../audit/audit.service.js';
@@ -201,19 +201,7 @@ export class StoresService {
     return store;
   }
 
-  async assertOwner(userId: string, storeId: string) {
-    const [store] = await this.db
-      .select({ id: stores.id })
-      .from(stores)
-      .where(and(eq(stores.id, storeId), eq(stores.ownerId, userId)));
-    if (!store) throw new ForbiddenException();
-  }
-
   async setPayoutsEnabled(storeId: string) {
     await this.db.update(stores).set({ payoutsEnabled: true }).where(eq(stores.id, storeId));
-  }
-
-  count() {
-    return this.db.select({ n: sql<number>`count(*)::int` }).from(stores);
   }
 }

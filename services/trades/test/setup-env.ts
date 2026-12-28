@@ -7,7 +7,7 @@ import { JWT_AUDIENCE, JWT_ISSUER, type ListingType, type Role } from '@arcedia/
 
 const base = process.env.TEST_DATABASE_URL ?? 'postgres://arcedia:arcedia@localhost:5433';
 process.env.TRADES_DATABASE_URL = `${base}/trades_test`;
-process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/9';
+process.env.REDIS_URL ??= process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/9';
 process.env.CONSUME_EVENTS = 'false';
 process.env.LOG_LEVEL = 'silent';
 

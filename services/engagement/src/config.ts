@@ -1,4 +1,4 @@
-import { optionalServiceEnv, secretEnv, serviceEnv } from '@arcedia/service-kit';
+import { optionalServiceEnv, redisUrlEnv, secretEnv, serviceEnv } from '@arcedia/service-kit';
 
 const S = 'engagement';
 
@@ -6,7 +6,7 @@ export const config = () => ({
   port: Number(serviceEnv(S, 'PORT', '4006')),
   mongoUri: serviceEnv(S, 'MONGODB_URI', 'mongodb://localhost:27017/?directConnection=true'),
   mongoDb: serviceEnv(S, 'MONGODB_DB', 'engagement'),
-  redisUrl: serviceEnv(S, 'REDIS_URL', 'redis://localhost:6379'),
+  redisUrl: redisUrlEnv(S),
   internalKey: secretEnv(S, 'INTERNAL_API_KEY', 'dev-internal-key'),
   jwksUrl: serviceEnv(S, 'JWKS_URL', 'http://localhost:4001/.well-known/jwks.json'),
   identityUrl: serviceEnv(S, 'IDENTITY_URL', 'http://localhost:4001'),

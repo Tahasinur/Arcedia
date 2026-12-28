@@ -26,5 +26,6 @@ __pycache__/
 .vscode/
 next-env.d.ts
 
-# Local databases and logs (scripts/local.mjs)
+# Local databases, backups and logs (scripts/local.mjs, scripts/backup/)
 .local/
+backups/

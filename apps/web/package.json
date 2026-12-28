@@ -5,13 +5,12 @@
   "scripts": {
     "dev": "next dev --port 3000",
     "build": "next build",
-    "build:pages": "opennextjs-cloudflare build --config wrangler.bundle.jsonc && node scripts/pages.mjs",
     "start": "node scripts/start.mjs",
     "lint": "oxlint src",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
-    "@opennextjs/cloudflare": "^1.21.2",
     "@tailwindcss/postcss": "^4.3.3",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
