@@ -2,6 +2,7 @@ import { APPROVED_GAMES } from '@arcedia/contracts';
 import { ArrowRight } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { CategoryIcon } from '@/components/CategoryIcon';
+import { HeroParallax } from '@/components/motion/HeroParallax';
 import { ScrollReveal } from '@/components/motion/ScrollReveal';
 import { StaggerText } from '@/components/motion/StaggerText';
 import { WebGLHero, type HeroGlassCard } from '@/components/motion/WebGLHero';
@@ -63,14 +64,26 @@ export default async function HomePage({ params }: PageProps<'/[locale]'>) {
 
   return (
     <>
-      {/* Hero: 12-column grid, ONE big line (letter-by-letter), ONE pill button, 3D WebGL glass option cards */}
+      {/* Full-bleed WebGL 3D Glass Hero: seamless obsidian canvas, 12-col grid, ONE big line, ONE button */}
       <section className="relative overflow-hidden bg-night text-white">
-        <div className="container-12 grid-12 items-center py-14 lg:py-20">
-          <div className="relative z-20 col-span-4 sm:col-span-8 lg:col-span-5">
+        {/* Seamless subtle ambient violet glow (no hard box edges) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 right-[-8%] h-[520px] w-[620px] rounded-full bg-accent-600/18 blur-[120px]"
+        />
+
+        {/* Soft left readability veil on desktop so foreground display typography stays AAA crisp */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 z-[5] hidden w-[52%] bg-gradient-to-r from-night via-night/88 to-transparent lg:block"
+        />
+
+        <div className="container-12 grid-12 pointer-events-none relative z-10 items-center pt-12 pb-4 lg:min-h-[580px] lg:py-20">
+          <HeroParallax className="pointer-events-auto col-span-4 sm:col-span-8 lg:col-span-5">
             <StaggerText
               text={t('heroTitle')}
               as="h1"
-              className="type-display max-w-xl text-white"
+              className="type-display max-w-lg text-white"
             />
             <p className="type-body mt-5 max-w-md text-stone-300">{t('heroSubtitle')}</p>
             <div className="mt-8 flex flex-wrap items-center gap-6">
@@ -88,10 +101,12 @@ export default async function HomePage({ params }: PageProps<'/[locale]'>) {
                 {t('heroSell')}
               </Link>
             </div>
-          </div>
-          <div className="col-span-4 sm:col-span-8 lg:col-span-7">
-            <WebGLHero cards={heroCards} label={t('heroTitle')} />
-          </div>
+          </HeroParallax>
+        </div>
+
+        {/* Single responsive Three.js WebGL 3D Glass Cards Canvas (full-bleed desktop / centered mobile) */}
+        <div className="relative z-[2] h-[360px] w-full sm:h-[420px] lg:absolute lg:inset-0 lg:h-full">
+          <WebGLHero cards={heroCards} label={t('heroTitle')} />
         </div>
       </section>
 

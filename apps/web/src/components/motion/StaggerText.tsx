@@ -14,15 +14,15 @@ interface StaggerTextProps {
 
 /**
  * Staggered letter-by-letter reveal for display headlines.
- * Preserves full plain text for screen readers and tests via `sr-only` while animating
- * individual characters without breaking words across lines.
+ * Clips words cleanly while revealing every character with blur-to-sharp upward motion,
+ * keeping full plain text accessible via `sr-only` for screen readers and tests.
  */
 export function StaggerText({
   text,
   as = 'h1',
   className = '',
-  stepMs = 20,
-  baseDelayMs = 40,
+  stepMs = 24,
+  baseDelayMs = 60,
 }: StaggerTextProps) {
   const Tag: ElementType = as;
   const words = text.split(' ');
@@ -35,10 +35,13 @@ export function StaggerText({
         {words.map((word, wIdx) => {
           const letters = Array.from(word);
           return (
-            <span key={`${word}-${wIdx}`} className="inline-block whitespace-nowrap">
+            <span
+              key={`${word}-${wIdx}`}
+              className="inline-block overflow-y-clip align-bottom whitespace-nowrap py-[0.06em]"
+            >
               {letters.map((ch, lIdx) => {
                 const idx = charIndex++;
-                const delay = Math.min(baseDelayMs + idx * stepMs, 950);
+                const delay = Math.min(baseDelayMs + idx * stepMs, 1150);
                 return (
                   <span
                     key={`${wIdx}-${lIdx}`}

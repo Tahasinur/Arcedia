@@ -203,3 +203,17 @@ A chronological, professional record of all prompts given during development on 
 - Removed hardcoded placeholder counts (`2` cart / `2` unread notifications) and implemented dynamic in-memory cart mutations (`POST/PATCH/DELETE /cart/items`) plus `POST /notifications/read` in the local demo gateway so both icons start clean (`0`) with zero `Not found: /notifications/read` errors.
 - Harmonized `NotificationBell` unread badge and `Avatar` fallback palette to the single quiet Arcedia Violet + architectural neutral palette.
 - Upgraded `WebGLHero.tsx` into a layered 3D frosted glass card showcase (`backdrop-blur-xl`, depth back-plane, cursor-tracking violet glass specular sheen, perspective tilt, click spin-impulse reaction, and floating frosted glass micro-reaction chips).
+
+### Prompt 16 — True Three.js WebGL 3D Physical Glass Cards Hero
+
+**Prompt:**
+> onen bowzer and check the hero
+> i want a proper 3d hero
+> a professional industry grade WebGL hero (real glass cards in 3d)
+> staggered reveal (brings the words in letter by letter )
+> Scroll- linked motion  micro intereactions in the hero sention cards
+> i want the hero section totally creative and 3d
+
+**Summary of Actions:**
+- Installed `three` (zero runtime dependencies, 0 CVEs) in `@arcedia/web` and built an industry-grade Three.js WebGL 3D physical glass-card hero (`WebGLHero.tsx`) featuring extruded rounded-bevel 3D crystal-glass slabs (`ExtrudeGeometry` + `MeshPhysicalMaterial` transmission/clearcoat + procedural PMREM studio softbox reflections + floating 3D particles) compositing Arcedia's real category artwork & titles onto HiDPI textures under a specular glass veneer.
+- Engineered strictly monotonic non-intersecting 3D helical arc spacing, 3D raycast hover lift with gentle neighbor spread and floating glass HUD pill, drag-to-orbit inertia, click-to-navigate, cursor-tracking Arcedia Violet point lighting, scroll-linked 3D arc & `HeroParallax` text motion, and blur-to-sharp letter-by-letter staggered reveal (`StaggerText.tsx`).

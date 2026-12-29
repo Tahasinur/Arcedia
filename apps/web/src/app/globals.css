@@ -79,7 +79,7 @@
 /* ----- 3-Step Modular Type Scale ----- */
 /* Step 1: Display — hero headlines & page H1s */
 @utility type-display {
-  @apply font-display text-[clamp(2.125rem,4.4vw,3.5rem)] leading-[1.06] tracking-[-0.02em] text-balance;
+  @apply font-display text-[clamp(2rem,3.6vw,3.125rem)] leading-[1.08] tracking-[-0.02em] text-balance;
 }
 
 /* Step 2: Title — section H2s, panel headings, storefront titles */
@@ -180,13 +180,15 @@
 
 /* ----- Motion Keyframes ----- */
 @keyframes stagger-char {
-  from {
+  0% {
     opacity: 0;
-    transform: translateY(0.45em);
+    transform: translateY(0.6em);
+    filter: blur(6px);
   }
-  to {
+  100% {
     opacity: 1;
     transform: translateY(0);
+    filter: blur(0);
   }
 }
 
@@ -273,7 +275,8 @@
 .stagger-char {
   display: inline-block;
   opacity: 0;
-  animation: stagger-char 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity, filter;
+  animation: stagger-char 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @utility skeleton {
@@ -302,6 +305,7 @@
   .stagger-char {
     opacity: 1 !important;
     transform: none !important;
+    filter: none !important;
     animation: none !important;
   }
 }
