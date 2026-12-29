@@ -217,3 +217,13 @@ A chronological, professional record of all prompts given during development on 
 **Summary of Actions:**
 - Installed `three` (zero runtime dependencies, 0 CVEs) in `@arcedia/web` and built an industry-grade Three.js WebGL 3D physical glass-card hero (`WebGLHero.tsx`) featuring extruded rounded-bevel 3D crystal-glass slabs (`ExtrudeGeometry` + `MeshPhysicalMaterial` transmission/clearcoat + procedural PMREM studio softbox reflections + floating 3D particles) compositing Arcedia's real category artwork & titles onto HiDPI textures under a specular glass veneer.
 - Engineered strictly monotonic non-intersecting 3D helical arc spacing, 3D raycast hover lift with gentle neighbor spread and floating glass HUD pill, drag-to-orbit inertia, click-to-navigate, cursor-tracking Arcedia Violet point lighting, scroll-linked 3D arc & `HeroParallax` text motion, and blur-to-sharp letter-by-letter staggered reveal (`StaggerText.tsx`).
+
+### Prompt 17 — Looping 3D Card-Deck Flow (No Hand Cursor) & Mobile Cards-First Order
+
+**Prompt:**
+> i think make them like card deck in ptaren with no hand and the cards have motion like moving from one derection to other in a loop
+> in the mobile view the the order should be forstly cards then text
+
+**Summary of Actions:**
+- Upgraded `WebGLHero.tsx` into a continuous unidirectional looping 3D glass card-deck flow (gliding smoothly from back-left to front-right with seamless cubic edge fade-in/out, strict monotonic Z ordering, gentle slow-down + lift micro-reaction on hover, and clean default/pointer cursors with zero grab-hand cursor).
+- Reordered the responsive hero in `apps/web/src/app/[locale]/page.tsx` so mobile/tablet viewports display the looping 3D WebGL glass card deck FIRST at the top followed by the headline and primary CTA below (`0px` overflow).

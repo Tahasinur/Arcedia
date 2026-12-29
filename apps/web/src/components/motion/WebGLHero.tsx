@@ -225,9 +225,9 @@ interface CardRig {
   group: THREE.Group;
   hitMesh: THREE.Mesh;
   bezelMat: THREE.MeshPhysicalMaterial;
+  faceMat: THREE.MeshStandardMaterial;
+  coatMat: THREE.MeshPhysicalMaterial;
   card: HeroGlassCard;
-  basePos: THREE.Vector3;
-  baseRot: THREE.Euler;
   hoverAmt: number;
   spreadAmt: number;
 }
@@ -235,16 +235,16 @@ interface CardRig {
 /**
  * Industry-grade Three.js WebGL 3D Physical Glass Cards Hero:
  * - Renders real 3D extruded rounded-bevel glass slabs (`MeshPhysicalMaterial` + procedural studio
- *   PMREM reflections) arranged along a sweeping non-intersecting 3D spiral arc.
+ *   PMREM reflections) gliding continuously in one direction along a seamless looping 3D card deck.
  * - Composites Arcedia's real category artwork & typography onto HiDPI textures under a physical
  *   specular glass coat.
- * - Supports true 3D raycast hover lift + magnetic neighbor parting, drag-to-orbit inertia,
- *   click-to-navigate, cursor-tracking violet point light, and scroll-linked 3D arc motion.
+ * - Supports 3D raycast hover lift (pausing/slowing the loop gently on hover), click-to-navigate,
+ *   cursor-tracking violet point light, and scroll-linked 3D arc motion — with no grab hand cursor.
  */
 export function WebGLHero({
   cards,
   label = 'Interactive 3D glass card showcase',
-  interactiveHint = 'Hover, drag or click any 3D glass card',
+  interactiveHint = 'Hover or click any 3D glass card',
   exploreLabel = 'Explore',
 }: {
   cards: HeroGlassCard[];
@@ -325,18 +325,6 @@ export function WebGLHero({
     bezelGeo.center();
 
     const faceGeo = roundedFaceGeometry(CARD_W - 0.06, CARD_H - 0.06, CARD_RADIUS - 0.03);
-    const glassCoatMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      roughness: 0.05,
-      metalness: 0.05,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-      reflectivity: 1.0,
-      transparent: true,
-      opacity: 0.14,
-      depthWrite: false,
-      envMapIntensity: 2.1,
-    });
 
     const disposables: Array<() => void> = [];
     const rigs: CardRig[] = [];
@@ -344,9 +332,6 @@ export function WebGLHero({
     const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
     visibleCards.forEach((card, i) => {
-      const t = total > 1 ? i / (total - 1) : 0.5; // 0 (back-top-left) -> 1 (front-bottom-right)
-      const centered = t - 0.5; // -0.5 .. +0.5
-
       const group = new THREE.Group();
 
       // Physical sculpted 3D crystal-glass bezel slab
@@ -393,6 +378,8 @@ export function WebGLHero({
         map: texture,
         roughness: 0.24,
         metalness: 0.08,
+        transparent: true,
+        opacity: 1,
         envMapIntensity: 0.9,
       });
       const frontMesh = new THREE.Mesh(faceGeo, faceMat);
@@ -400,36 +387,32 @@ export function WebGLHero({
       frontMesh.userData = { cardIndex: i };
       group.add(frontMesh);
 
-      // Physical clearcoat glass veneer over artwork face
-      const coatMesh = new THREE.Mesh(faceGeo, glassCoatMat);
+      // Per-card physical clearcoat glass veneer (supports smooth edge fade during seamless loop)
+      const coatMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        roughness: 0.05,
+        metalness: 0.05,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        reflectivity: 1.0,
+        transparent: true,
+        opacity: 0.14,
+        depthWrite: false,
+        envMapIntensity: 2.1,
+      });
+      const coatMesh = new THREE.Mesh(faceGeo, coatMat);
       coatMesh.position.z = CARD_DEPTH / 2 + 0.045;
       group.add(coatMesh);
 
-      // Strictly monotonic Z-depth helical arc: >=0.48 unit spacing between every consecutive
-      // physical slab guarantees zero 3D Z-clipping across rest, hover, drag, and scroll states.
-      const arcAngle = -0.78 + t * 1.56;
-      const basePos = new THREE.Vector3(
-        Math.sin(arcAngle) * 2.15 + centered * 0.72,
-        (0.46 - t) * 1.55 - Math.abs(centered) * 0.28,
-        -1.95 + t * 3.4,
-      );
-      const baseRot = new THREE.Euler(
-        0.09 - centered * 0.12,
-        -0.48 + centered * 0.26,
-        -0.14 - centered * 0.34,
-      );
-
-      group.position.copy(basePos);
-      group.rotation.copy(baseRot);
       deckGroup.add(group);
 
       rigs.push({
         group,
         hitMesh: frontMesh,
         bezelMat,
+        faceMat,
+        coatMat,
         card,
-        basePos,
-        baseRot,
         hoverAmt: 0,
         spreadAmt: 0,
       });
@@ -438,6 +421,7 @@ export function WebGLHero({
         texture.dispose();
         faceMat.dispose();
         bezelMat.dispose();
+        coatMat.dispose();
       });
     });
 
@@ -462,15 +446,15 @@ export function WebGLHero({
     const particles = new THREE.Points(pGeo, pMat);
     scene.add(particles);
 
-    // Responsive sizing & camera framing (desktop shifts deck right; mobile centers cleanly)
+    // Responsive sizing & camera framing (desktop shifts deck right; mobile frames centered top showcase)
     let isDesktop = true;
     const resize = () => {
       const w = Math.max(1, host.clientWidth);
       const h = Math.max(1, host.clientHeight);
       isDesktop = w >= 900;
       camera.aspect = w / h;
-      camera.position.set(isDesktop ? -1.55 : 0, isDesktop ? 0.12 : 0.05, isDesktop ? 9.8 : 11.0);
-      camera.lookAt(isDesktop ? 0.35 : 0, -0.05, 0);
+      camera.position.set(isDesktop ? -1.55 : 0, isDesktop ? 0.12 : 0.08, isDesktop ? 9.8 : 9.4);
+      camera.lookAt(isDesktop ? 0.35 : 0, isDesktop ? -0.05 : -0.04, 0);
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
     };
@@ -478,7 +462,7 @@ export function WebGLHero({
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
     ro?.observe(host);
 
-    // Pointer raycasting, drag-to-orbit inertia & scroll-linked 3D choreography
+    // Pointer raycasting (clean default/pointer cursor — no grab hand) & scroll-linked 3D motion
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2(99, 99);
     const hitMeshes = rigs.map((r) => r.hitMesh);
@@ -486,21 +470,15 @@ export function WebGLHero({
     let hoveredIndex = -1;
     let pointerX = 0;
     let pointerY = 0;
-    let dragging = false;
-    let dragMoved = false;
-    let dragStartX = 0;
-    let dragYaw = 0;
-    let targetDragYaw = 0;
     let scrollNorm = 0;
 
     const updateHovered = () => {
-      if (dragging) return;
       raycaster.setFromCamera(pointerNdc, camera);
       const hits = raycaster.intersectObjects(hitMeshes, false);
       const next = hits.length > 0 ? ((hits[0].object.userData.cardIndex as number) ?? -1) : -1;
       if (next !== hoveredIndex) {
         hoveredIndex = next;
-        renderer.domElement.style.cursor = next >= 0 ? 'pointer' : 'grab';
+        renderer.domElement.style.cursor = next >= 0 ? 'pointer' : 'default';
         setActiveCard(next >= 0 ? rigs[next].card : null);
       }
     };
@@ -513,36 +491,18 @@ export function WebGLHero({
       pointerNdc.set(nx * 2 - 1, -(ny * 2 - 1));
       pointerX = (nx - 0.5) * 2;
       pointerY = (ny - 0.5) * 2;
-
-      if (dragging) {
-        const dx = e.clientX - dragStartX;
-        if (Math.abs(dx) > 5) dragMoved = true;
-        targetDragYaw = Math.max(-0.55, Math.min(0.55, targetDragYaw + e.movementX * 0.004));
-      } else {
-        updateHovered();
-      }
+      updateHovered();
     };
 
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0) return;
-      dragging = true;
-      dragMoved = false;
-      dragStartX = e.clientX;
-      renderer.domElement.style.cursor = 'grabbing';
-    };
-
-    const onPointerUp = () => {
-      if (!dragging) return;
-      dragging = false;
-      renderer.domElement.style.cursor = hoveredIndex >= 0 ? 'pointer' : 'grab';
-      if (!dragMoved && hoveredIndex >= 0) {
+    const onClick = () => {
+      updateHovered();
+      if (hoveredIndex >= 0) {
         const target = rigs[hoveredIndex]?.card;
         if (target) router.push(target.href);
       }
     };
 
     const onPointerLeave = () => {
-      dragging = false;
       pointerNdc.set(99, 99);
       pointerX = 0;
       pointerY = 0;
@@ -550,77 +510,121 @@ export function WebGLHero({
         hoveredIndex = -1;
         setActiveCard(null);
       }
-      renderer.domElement.style.cursor = 'grab';
+      renderer.domElement.style.cursor = 'default';
     };
 
     const onScroll = () => {
       scrollNorm = Math.min(1, Math.max(0, window.scrollY / 560));
     };
 
-    renderer.domElement.style.cursor = 'grab';
+    renderer.domElement.style.cursor = 'default';
     renderer.domElement.addEventListener('pointermove', onPointerMove, { passive: true });
-    renderer.domElement.addEventListener('pointerdown', onPointerDown, { passive: true });
-    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    renderer.domElement.addEventListener('click', onClick);
     renderer.domElement.addEventListener('pointerleave', onPointerLeave, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
 
-    // 60fps Animation Loop (spring-damped hover, neighbor spread, scroll-linked sweep, idle float)
+    // 60fps Endless Looping Card-Deck Loop (flows smoothly from back-left -> front-right -> wraps)
     let raf = 0;
-    const start = performance.now();
+    let lastNow = performance.now();
+    let elapsed = 0;
+    let loopPhase = 0;
     let smX = 0;
     let smY = 0;
     let smScroll = 0;
 
+    const smoothstep = (edge0: number, edge1: number, x: number) => {
+      const k = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+      return k * k * (3 - 2 * k);
+    };
+
     const animate = (now: number) => {
-      const elapsed = reduced ? 0 : (now - start) / 1000;
+      const dt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000));
+      lastNow = now;
+      if (!reduced) {
+        elapsed += dt;
+        // Continuous unidirectional deck loop; slows gracefully on hover so cards are easy to read & click
+        const speed = hoveredIndex >= 0 ? 0.015 : 0.072;
+        loopPhase = (loopPhase + dt * speed) % 1;
+      }
+
       smX += (pointerX - smX) * 0.06;
       smY += (pointerY - smY) * 0.06;
       smScroll += (scrollNorm - smScroll) * 0.08;
-      if (!dragging) targetDragYaw *= 0.96;
-      dragYaw += (targetDragYaw - dragYaw) * 0.1;
 
       // Dynamic cursor-tracking violet specular light across the 3D glass bezels
       cursorLight.position.x = (isDesktop ? 2.2 : 0) + smX * 3.8;
       cursorLight.position.y = 0.8 - smY * 2.6;
       cursorLight.position.z = 5.2;
 
-      // Whole 3D deck subtle breath + pointer tilt + drag orbit + scroll-linked camera sweep
-      deckGroup.position.x = isDesktop ? 2.15 - smScroll * 0.45 : 0;
-      deckGroup.position.y = Math.sin(elapsed * 0.85) * 0.08 + smScroll * 0.55;
-      deckGroup.rotation.y = dragYaw + smX * 0.14 - smScroll * 0.42;
-      deckGroup.rotation.x = -smY * 0.09 + smScroll * 0.2;
-      deckGroup.rotation.z = smScroll * 0.08;
+      // Whole 3D deck subtle pointer tilt + scroll-linked camera sweep
+      deckGroup.position.x = isDesktop ? 2.05 - smScroll * 0.4 : 0;
+      deckGroup.position.y = (isDesktop ? 0 : 0.08) + smScroll * 0.45;
+      deckGroup.rotation.y = smX * 0.12 - smScroll * 0.36;
+      deckGroup.rotation.x = -smY * 0.08 + smScroll * 0.18;
+      deckGroup.rotation.z = smScroll * 0.06;
 
-      // Per-card spring micro-reactions (pull forward on hover, gentle non-colliding neighbor shift)
-      for (let i = 0; i < rigs.length; i++) {
+      // Compute continuous looping positions in monotonic Z order (zero Z-clipping at all times)
+      const hoveredU = hoveredIndex >= 0 ? (((hoveredIndex / total + loopPhase) % 1) + 1) % 1 : -1;
+
+      for (let i = 0; i < total; i++) {
         const rig = rigs[i];
-        const targetHover = i === hoveredIndex ? 1 : 0;
+        const u = (((i / total + loopPhase) % 1) + 1) % 1; // 0 (back-left) -> 1 (front-right)
+        const centered = u - 0.5;
+
+        // Smooth edge fade-in at back entry (0..0.14) and fade-out at front exit (0.86..1.0)
+        const fadeIn = smoothstep(0.0, 0.14, u);
+        const fadeOut = 1 - smoothstep(0.86, 1.0, u);
+        const vis = reduced ? 1 : fadeIn * fadeOut;
+
+        const targetHover = i === hoveredIndex && vis > 0.35 ? 1 : 0;
         let targetSpread = 0;
-        if (hoveredIndex >= 0 && i !== hoveredIndex) {
-          const dist = i - hoveredIndex;
-          targetSpread = Math.sign(dist) * (0.22 / Math.max(1, Math.abs(dist) * 0.65));
+        if (hoveredU >= 0 && i !== hoveredIndex) {
+          let du = u - hoveredU;
+          if (du > 0.5) du -= 1;
+          if (du < -0.5) du += 1;
+          targetSpread = Math.sign(du) * Math.max(0, 0.24 - Math.abs(du) * 0.35);
         }
         rig.hoverAmt += (targetHover - rig.hoverAmt) * 0.14;
         rig.spreadAmt += (targetSpread - rig.spreadAmt) * 0.12;
 
-        const scrollFan = smScroll * (i - (rigs.length - 1) / 2) * 0.22;
-        const floatY = Math.sin(elapsed * 1.15 + i * 0.72) * 0.05;
+        // Sweeping 3D card-deck curve flowing smoothly from back-left to front-right
+        const arcAngle = -0.82 + u * 1.64;
+        const baseX = Math.sin(arcAngle) * 2.35 + centered * 0.85;
+        const baseY = (0.45 - u) * 1.4 - Math.abs(centered) * 0.3;
+        const baseZ = -2.1 + u * 3.7;
+
+        const baseRx = 0.08 - centered * 0.12;
+        const baseRy = -0.46 + centered * 0.24;
+        const baseRz = -0.12 - centered * 0.32;
+
+        const scrollFan = smScroll * centered * 0.55;
+        const floatY = Math.sin(elapsed * 1.2 + i * 0.8) * 0.04;
 
         rig.group.position.set(
-          rig.basePos.x + rig.spreadAmt + scrollFan + rig.hoverAmt * 0.22,
-          rig.basePos.y + floatY + rig.hoverAmt * 0.42,
-          rig.basePos.z + rig.hoverAmt * 1.15,
+          baseX + rig.spreadAmt + scrollFan + rig.hoverAmt * 0.2,
+          baseY + floatY + rig.hoverAmt * 0.42,
+          baseZ + rig.hoverAmt * 1.15,
         );
         rig.group.rotation.set(
-          rig.baseRot.x * (1 - rig.hoverAmt * 0.6),
-          rig.baseRot.y * (1 - rig.hoverAmt * 0.72),
-          rig.baseRot.z * (1 - rig.hoverAmt * 0.75) - scrollFan * 0.16,
+          baseRx * (1 - rig.hoverAmt * 0.6),
+          baseRy * (1 - rig.hoverAmt * 0.72),
+          baseRz * (1 - rig.hoverAmt * 0.75) - scrollFan * 0.14,
         );
-        const s = 1 + rig.hoverAmt * 0.08;
+
+        const edgeScale = 0.84 + 0.16 * vis;
+        const s = edgeScale * (1 + rig.hoverAmt * 0.08);
         rig.group.scale.set(s, s, s);
-        rig.bezelMat.emissiveIntensity = 0.12 + rig.hoverAmt * 0.62;
+        rig.group.visible = vis > 0.02;
+
+        rig.bezelMat.opacity = 0.84 * vis;
+        rig.bezelMat.emissiveIntensity = 0.14 + rig.hoverAmt * 0.62;
+        rig.faceMat.opacity = vis;
+        rig.coatMat.opacity = 0.14 * vis;
       }
+
+      // Keep raycast hover synced as cards glide under a stationary pointer
+      if (pointerNdc.x < 10) updateHovered();
 
       particles.rotation.y = elapsed * 0.04 + smScroll * 0.3;
       particles.position.y = smScroll * 0.8;
@@ -637,14 +641,12 @@ export function WebGLHero({
       if (raf) window.cancelAnimationFrame(raf);
       ro?.disconnect();
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
-      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('click', onClick);
       renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('scroll', onScroll);
       disposables.forEach((fn) => fn());
       bezelGeo.dispose();
       faceGeo.dispose();
-      glassCoatMat.dispose();
       pGeo.dispose();
       pMat.dispose();
       envMap.dispose();

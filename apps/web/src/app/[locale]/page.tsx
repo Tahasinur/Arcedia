@@ -64,8 +64,8 @@ export default async function HomePage({ params }: PageProps<'/[locale]'>) {
 
   return (
     <>
-      {/* Full-bleed WebGL 3D Glass Hero: seamless obsidian canvas, 12-col grid, ONE big line, ONE button */}
-      <section className="relative overflow-hidden bg-night text-white">
+      {/* Full-bleed WebGL 3D Glass Hero: mobile shows 3D looping deck FIRST then text; desktop overlays left copy + right 3D deck */}
+      <section className="relative flex flex-col overflow-hidden bg-night text-white lg:block">
         {/* Seamless subtle ambient violet glow (no hard box edges) */}
         <div
           aria-hidden="true"
@@ -78,15 +78,20 @@ export default async function HomePage({ params }: PageProps<'/[locale]'>) {
           className="pointer-events-none absolute inset-y-0 left-0 z-[5] hidden w-[52%] bg-gradient-to-r from-night via-night/88 to-transparent lg:block"
         />
 
-        <div className="container-12 grid-12 pointer-events-none relative z-10 items-center pt-12 pb-4 lg:min-h-[580px] lg:py-20">
+        {/* Single responsive Three.js WebGL 3D Looping Card Deck (FIRST on mobile, full-bleed on desktop) */}
+        <div className="relative order-1 z-[2] h-[290px] w-full sm:h-[360px] lg:absolute lg:inset-0 lg:order-none lg:h-full">
+          <WebGLHero cards={heroCards} label={t('heroTitle')} />
+        </div>
+
+        <div className="container-12 grid-12 pointer-events-none relative order-2 z-10 items-center pt-2 pb-12 lg:order-none lg:min-h-[580px] lg:py-20">
           <HeroParallax className="pointer-events-auto col-span-4 sm:col-span-8 lg:col-span-5">
             <StaggerText
               text={t('heroTitle')}
               as="h1"
               className="type-display max-w-lg text-white"
             />
-            <p className="type-body mt-5 max-w-md text-stone-300">{t('heroSubtitle')}</p>
-            <div className="mt-8 flex flex-wrap items-center gap-6">
+            <p className="type-body mt-4 max-w-md text-stone-300 lg:mt-5">{t('heroSubtitle')}</p>
+            <div className="mt-7 flex flex-wrap items-center gap-6 lg:mt-8">
               <Link
                 href="/search?type=asset"
                 className="btn-primary group rounded-full px-7 py-3.5 text-base"
@@ -102,11 +107,6 @@ export default async function HomePage({ params }: PageProps<'/[locale]'>) {
               </Link>
             </div>
           </HeroParallax>
-        </div>
-
-        {/* Single responsive Three.js WebGL 3D Glass Cards Canvas (full-bleed desktop / centered mobile) */}
-        <div className="relative z-[2] h-[360px] w-full sm:h-[420px] lg:absolute lg:inset-0 lg:h-full">
-          <WebGLHero cards={heroCards} label={t('heroTitle')} />
         </div>
       </section>
 
