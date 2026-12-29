@@ -32,6 +32,8 @@ const KNOWN = new Set([
   'dispute_resolved',
   'price_drop',
   'new_message',
+  'asset_updated',
+  'new_release',
 ]);
 
 /** Renders a notification in the reader's language from its type and params. */
@@ -118,7 +120,7 @@ export function NotificationBell({ initialUnread }: { initialUnread: number }) {
       >
         <Bell className="h-5 w-5" />
         {unread > 0 && (
-          <span className="absolute top-0.5 right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-rose-700 px-1 text-[11px] font-bold text-white">
+          <span className="absolute top-0.5 right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-accent-500 px-1 text-[11px] font-bold text-white">
             {unread > 9 ? '9+' : unread}
           </span>
         )}

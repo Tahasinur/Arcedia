@@ -192,3 +192,14 @@ A chronological, professional record of all prompts given during development on 
 - Overhauled `apps/web/src/app/globals.css` with a strict 3-step modular type scale (`.type-display`, `.type-title`, `.type-body`), responsive 12-column grid utilities (`.container-12`, `.grid-12`), a single quiet Arcedia Violet accent (`#6d28d9`/`#7c3aed`) harmonizing all competing colors into calm architectural neutrals, and tactile micro-interaction utilities (`.btn`, `.card-interactive`, `.nav-link`).
 - Built pure zero-bloat WebGL 3D & motion primitives under `apps/web/src/components/motion/` (`WebGLHero.tsx` interactive faceted 3D crystal & voxel sculpture with pointer + scroll-linked camera tilt, `StaggerText.tsx` accessible letter-by-letter staggered reveal, `ScrollProgress.tsx` GPU-composited scroll progress bar, and `ScrollReveal.tsx` scroll-linked reveals/parallax — all respecting `prefers-reduced-motion`).
 - Applied the unified design system across the root layout, Header, Footer, Homepage, Search, Product Detail, Storefront, Cart, Checkout, Sell, Seller Center, Account, Library, Orders, Wishlist, DMCA, Login, and Register pages, preserving 100% WCAG 2.2 AA accessibility, 0px mobile overflow, and all automated tests.
+
+### Prompt 15 — Clear Default Cart/Notification Badges & Upgrade WebGL 3D Hero to Frosted Glass Cards
+
+**Prompt:**
+> remove these 2 cart things and notification 2
+> and also WebGL Hero 3d is glass cards with micro rections
+
+**Summary of Actions:**
+- Removed hardcoded placeholder counts (`2` cart / `2` unread notifications) and implemented dynamic in-memory cart mutations (`POST/PATCH/DELETE /cart/items`) plus `POST /notifications/read` in the local demo gateway so both icons start clean (`0`) with zero `Not found: /notifications/read` errors.
+- Harmonized `NotificationBell` unread badge and `Avatar` fallback palette to the single quiet Arcedia Violet + architectural neutral palette.
+- Upgraded `WebGLHero.tsx` into a layered 3D frosted glass card showcase (`backdrop-blur-xl`, depth back-plane, cursor-tracking violet glass specular sheen, perspective tilt, click spin-impulse reaction, and floating frosted glass micro-reaction chips).
