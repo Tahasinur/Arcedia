@@ -127,7 +127,7 @@ export function AssistantWidget({ currency }: { currency: Currency }) {
         title={open ? t('close') : t('open')}
         className={`fixed z-40 flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-lg border-2 border-white bg-night px-2.5 py-2 text-sm font-semibold text-white shadow-xl hover:bg-night-soft 2xl:px-4 2xl:py-3 ${fabPosition}`}
       >
-        {open ? <X className="h-5 w-5" /> : <Sparkles className="h-5 w-5 text-gold" />}
+        {open ? <X className="h-5 w-5" /> : <Sparkles className="h-5 w-5 text-accent-100" />}
         <span className="hidden 2xl:inline">{open ? t('close') : t('open')}</span>
       </button>
 

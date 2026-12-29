@@ -1,136 +1,195 @@
 @import 'tailwindcss';
 
 /*
- * Design system. The colors come from the pixel-art logo: a night-blue sky, violet and teal,
- * gold for the main action, and dark outlines. Neutrals are cool so the page does not look
- * like paper.
+ * Arcedia Design System:
+ * 1. Visual hierarchy: one big line, one button.
+ * 2. 12-column responsive grid (4 -> 8 -> 12) lining every section up.
+ * 3. Strict 3-step type scale (Display / Title / Body).
+ * 4. One accent color (Arcedia Violet); all supporting surfaces stay quiet neutral.
+ * 5. Hardware-accelerated scroll motion, letter-by-letter staggered reveal & tactile micro-interactions.
  */
 @theme {
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
-  /* Headlines only: this font's 5 reads like an S, so prices and numbers use the text font. */
   --font-display: var(--font-pixel), ui-sans-serif, system-ui, sans-serif;
-  --color-ink: #0a1628;
-  --color-night: #150f38;
-  --color-night-soft: #2a2160;
-  --color-page: #eef0fa;
-  --color-gold: #ffcc1f;
-  --color-gold-deep: #c98a00;
-  --color-teal: #1e86ae;
-  --color-accent-50: #f4edfc;
-  --color-accent-100: #e6d6f8;
-  --color-accent-500: #8246c1;
-  --color-accent-600: #6d35a8;
-  --color-accent-700: #572889;
-  --color-stone-50: #f6f7fd;
-  --color-stone-100: #e9ecf8;
-  --color-stone-200: #d6dbed;
-  --color-stone-300: #b3bad6;
-  --color-stone-400: #6e7699;
-  --color-stone-500: #565e81;
-  --color-stone-600: #434b6c;
-  --color-stone-700: #30375a;
-  --color-stone-800: #1f2543;
-  --color-stone-900: #13182e;
-  /* Tight corners: this is a pixel world, not a bubble. */
-  --radius-xl: 0.375rem;
-  --radius-2xl: 0.5rem;
-  --radius-3xl: 0.625rem;
+
+  /* Quiet architectural neutrals */
+  --color-ink: #111322;
+  --color-night: #0d0e17;
+  --color-night-soft: #151725;
+  --color-page: #f7f7fa;
+
+  /* Single brand accent: Arcedia Violet */
+  --color-accent-50: #f5f3ff;
+  --color-accent-100: #ede9fe;
+  --color-accent-500: #7c3aed;
+  --color-accent-600: #6d28d9;
+  --color-accent-700: #5b21b6;
+
+  /* Legacy tokens harmonized to keep everything quiet except the single violet accent */
+  --color-gold: #7c3aed;
+  --color-gold-deep: #4c1d95;
+  --color-teal: #27293d;
+
+  --color-stone-50: #fafafa;
+  --color-stone-100: #f2f3f7;
+  --color-stone-200: #e3e5ee;
+  --color-stone-300: #c8ccdc;
+  --color-stone-400: #858ba3;
+  --color-stone-500: #5c627a;
+  --color-stone-600: #454b62;
+  --color-stone-700: #2f3449;
+  --color-stone-800: #1d2030;
+  --color-stone-900: #121420;
+
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 1rem;
+
+  --animate-fade-up: fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-fade-in: fade-in 0.3s ease-out both;
+  --animate-scale-in: scale-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-pop: pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-shake: shake 0.4s ease-in-out both;
+  --animate-shimmer: shimmer 1.4s linear infinite;
   --animate-slide-in-right: slide-in-right 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
   body {
-    @apply bg-page font-sans text-ink antialiased;
+    @apply bg-page font-sans text-ink antialiased selection:bg-accent-100 selection:text-accent-700;
   }
   :focus-visible {
-    outline: 3px solid var(--color-accent-500);
+    outline: 2px solid var(--color-accent-500);
     outline-offset: 2px;
   }
 }
 
-/* Buttons sit on a darker edge, like a key in a game menu, and press down onto it. */
+/* ----- 12-Column Grid System ----- */
+@utility container-12 {
+  @apply mx-auto w-full max-w-7xl px-4 sm:px-6;
+}
+
+@utility grid-12 {
+  @apply grid grid-cols-4 gap-x-4 gap-y-6 sm:grid-cols-8 sm:gap-x-6 lg:grid-cols-12;
+}
+
+/* ----- 3-Step Modular Type Scale ----- */
+/* Step 1: Display — hero headlines & page H1s */
+@utility type-display {
+  @apply font-display text-[clamp(2.125rem,4.4vw,3.5rem)] leading-[1.06] tracking-[-0.02em] text-balance;
+}
+
+/* Step 2: Title — section H2s, panel headings, storefront titles */
+@utility type-title {
+  @apply text-[clamp(1.25rem,1.6vw,1.5rem)] leading-[1.25] font-semibold tracking-[-0.015em];
+}
+
+/* Step 3: Body — prose, UI controls, metadata */
+@utility type-body {
+  @apply text-[0.9375rem] leading-[1.55];
+}
+
+/* ----- Tactile Micro-Interaction Buttons ----- */
 @utility btn {
   @apply inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[40px];
-  --edge: transparent;
-  box-shadow: 0 3px 0 var(--edge);
   transition:
-    transform 80ms,
-    box-shadow 80ms,
-    background-color 150ms;
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
   &:active:not(:disabled) {
-    transform: translateY(3px);
-    box-shadow: 0 0 0 var(--edge);
+    transform: translateY(1px) scale(0.985);
   }
 }
 
 @utility btn-primary {
   @apply btn bg-accent-600 text-white hover:bg-accent-500;
-  --edge: #3d1a66;
+  box-shadow: 0 1px 2px rgb(17 19 34 / 0.14);
+  &:hover:not(:disabled) {
+    box-shadow: 0 10px 24px -10px rgb(109 40 217 / 0.65);
+  }
+  &:active:not(:disabled) {
+    box-shadow: 0 2px 6px -2px rgb(109 40 217 / 0.45);
+  }
 }
 
+/* Unified single accent: btn-accent maps cleanly onto Arcedia Violet */
 @utility btn-accent {
-  @apply btn bg-gold text-ink hover:bg-[#ffd84f];
-  --edge: var(--color-gold-deep);
+  @apply btn-primary;
 }
 
 @utility btn-outline {
-  @apply btn bg-white text-ink ring-1 ring-stone-300 ring-inset hover:bg-stone-50;
-  --edge: var(--color-stone-300);
+  @apply btn bg-white text-ink ring-1 ring-stone-300/90 ring-inset hover:bg-stone-50 hover:ring-stone-400;
+  &:hover:not(:disabled) {
+    box-shadow: 0 6px 16px -10px rgb(17 19 34 / 0.22);
+  }
 }
 
 @utility field {
-  @apply w-full rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-base transition outline-none focus:border-accent-500 focus:ring-2 focus:ring-accent-500/25 sm:text-sm;
+  @apply w-full rounded-lg border border-stone-300/90 bg-white px-4 py-2.5 text-base transition-all duration-150 outline-none focus:border-accent-500 focus:ring-2 focus:ring-accent-500/20 sm:text-sm;
 }
 
 @utility card {
-  @apply rounded-xl border border-stone-200 bg-white;
+  @apply rounded-xl border border-stone-200/85 bg-white;
+  box-shadow: 0 1px 2px rgb(17 19 34 / 0.03);
+}
+
+@utility card-interactive {
+  @apply card transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-accent-500/50;
+  &:hover {
+    box-shadow: 0 14px 32px -18px rgb(17 19 34 / 0.18);
+  }
+}
+
+@utility nav-link {
+  @apply relative inline-flex min-h-[36px] items-center whitespace-nowrap transition-colors duration-150;
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 4px;
+    height: 1.5px;
+    background: var(--color-accent-500);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  &:hover::after,
+  &[aria-current='page']::after {
+    transform: scaleX(1);
+  }
 }
 
 @utility label {
   @apply mb-1.5 block text-sm font-medium text-stone-700;
 }
 
-/* Stepped corners, two steps of --step each. Used for artwork and the trade window only. */
+/* Crisp subtle framed corners for artwork previews */
 @utility pixel-corners {
-  --step: 5px;
-  --a: calc(var(--step) * 2);
-  --b: calc(100% - var(--step));
-  --c: calc(100% - var(--step) * 2);
-  clip-path: polygon(
-    0 var(--a),
-    var(--step) var(--a),
-    var(--step) var(--step),
-    var(--a) var(--step),
-    var(--a) 0,
-    var(--c) 0,
-    var(--c) var(--step),
-    var(--b) var(--step),
-    var(--b) var(--a),
-    100% var(--a),
-    100% var(--c),
-    var(--b) var(--c),
-    var(--b) var(--b),
-    var(--c) var(--b),
-    var(--c) 100%,
-    var(--a) 100%,
-    var(--a) var(--b),
-    var(--step) var(--b),
-    var(--step) var(--c),
-    0 var(--c)
-  );
+  --step: 4px;
+  border-radius: 0.5rem;
 }
 
-/* ----- Motion ----- */
-@theme {
-  --animate-fade-up: fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-fade-in: fade-in 0.3s ease-out both;
-  --animate-scale-in: scale-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-pop: pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  --animate-shake: shake 0.4s ease-in-out both;
-  --animate-shimmer: shimmer 1.4s linear infinite;
+/* ----- Motion Keyframes ----- */
+@keyframes stagger-char {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-/* Global so arbitrary animate-[name_…] classes can use them too. */
 @keyframes fade-up {
   from {
     opacity: 0;
@@ -152,7 +211,7 @@
 @keyframes scale-in {
   from {
     opacity: 0;
-    transform: scale(0.94);
+    transform: scale(0.95);
   }
   to {
     opacity: 1;
@@ -161,7 +220,7 @@
 }
 @keyframes pop {
   0% {
-    transform: scale(0.6);
+    transform: scale(0.65);
     opacity: 0;
   }
   100% {
@@ -211,13 +270,18 @@
   }
 }
 
-/* Loading placeholder with a moving sheen. */
+.stagger-char {
+  display: inline-block;
+  opacity: 0;
+  animation: stagger-char 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @utility skeleton {
   @apply rounded-xl bg-stone-200/70;
   background-image: linear-gradient(
     90deg,
     transparent 0%,
-    rgb(255 255 255 / 0.6) 50%,
+    rgb(255 255 255 / 0.65) 50%,
     transparent 100%
   );
   background-size: 200% 100%;
@@ -225,12 +289,20 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .stagger-char {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
   }
 }
 
@@ -252,41 +324,17 @@
   }
 }
 
-@keyframes draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes circle-reveal {
-  from {
-    clip-path: circle(0% at 50% 55%);
-  }
-  to {
-    clip-path: circle(150% at 50% 55%);
-  }
-}
-@keyframes confetti-fall {
-  0% {
-    transform: translate(0, -20px) rotate(0);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--drift), 105vh) rotate(var(--spin));
-    opacity: 0.8;
-  }
-}
-
-/* The hero trade window: the payment drops into its slot, then the seal closes over it. */
 @keyframes drop-in {
   from {
     opacity: 0;
-    transform: translateY(-28px);
+    transform: translateY(-10px) scale(0.95);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
+
 @keyframes seal {
   from {
     transform: scaleX(0);

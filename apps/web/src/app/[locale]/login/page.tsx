@@ -15,19 +15,23 @@ export default async function LoginPage() {
     () => ({ demo: [] }),
   );
   return (
-    <div className="mx-auto max-w-md px-4 py-12">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/logo.svg"
-        alt="Arcedia"
-        width={304}
-        height={216}
-        className="mx-auto mb-6 h-54 w-auto"
-      />
-      <div className="card p-8">
-        <Suspense>
-          <AuthForm mode="login" demo={demo} />
-        </Suspense>
+    <div className="container-12 py-12">
+      <div className="grid-12">
+        <div className="col-span-4 mx-auto w-full max-w-md sm:col-span-8 lg:col-span-6 lg:col-start-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo.svg"
+            alt="Arcedia"
+            width={304}
+            height={216}
+            className="mx-auto mb-6 h-44 w-auto"
+          />
+          <div className="card p-8">
+            <Suspense>
+              <AuthForm mode="login" demo={demo} />
+            </Suspense>
+          </div>
+        </div>
       </div>
     </div>
   );

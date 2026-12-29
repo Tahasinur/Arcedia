@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { StatusPill } from '@/components/commerce/StatusPill';
+import { StaggerText } from '@/components/motion/StaggerText';
 import { Link } from '@/i18n/navigation';
 import { api } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
@@ -20,14 +21,16 @@ export default async function MyOrders() {
   const locale = await getLocale();
   const orders = await api<OrderRow[]>('/orders');
   return (
-    <div className="mx-auto max-w-4xl space-y-4 px-4 py-10">
-      <h1 className="font-display text-4xl">{t('title')}</h1>
+    <div className="container-12 space-y-5 py-10">
+      <div className="border-b border-stone-200/80 pb-5">
+        <StaggerText text={t('title')} as="h1" className="type-display text-ink" />
+      </div>
       {orders.length === 0 && <p className="card p-8 text-center text-stone-500">{t('empty')}</p>}
       {orders.map((o) => (
         <Link
           key={o.id}
           href={`/account/orders/${o.id}`}
-          className="card flex items-center gap-4 p-4 hover:shadow-md"
+          className="card-interactive flex items-center gap-4 p-4"
         >
           <div className="flex shrink-0 -space-x-3">
             {o.items.slice(0, 3).map((i, k) =>

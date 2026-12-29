@@ -4,6 +4,8 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { Price } from '@/components/Price';
 import { ProductCard, ProductGrid } from '@/components/ProductCard';
 import { Rating } from '@/components/Rating';
+import { ScrollReveal } from '@/components/motion/ScrollReveal';
+import { StaggerText } from '@/components/motion/StaggerText';
 import { Link } from '@/i18n/navigation';
 import { api, ApiError, currency, session } from '@/lib/api';
 import type { ProductDetail, ProductSummary } from '@/lib/types';
@@ -100,17 +102,19 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 pb-24 md:pb-8">
+    <div className="container-12 py-10 pb-24 md:pb-10">
       <script
         type="application/ld+json"
         // Escaped so a title cannot close the script tag.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
-      <div className="grid gap-10 lg:grid-cols-2">
-        <Gallery images={product.images} title={product.title} previews={product.previews} />
-        <div className="space-y-6">
+      <div className="grid-12 items-start">
+        <div className="col-span-4 sm:col-span-8 lg:col-span-7">
+          <Gallery images={product.images} title={product.title} previews={product.previews} />
+        </div>
+        <div className="col-span-4 space-y-6 sm:col-span-8 lg:col-span-5">
           <div>
-            <h1 className="text-3xl leading-tight font-bold sm:text-4xl">{product.title}</h1>
+            <StaggerText text={product.title} as="h1" className="type-display text-ink" />
             <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-stone-500">
               <Rating value={product.rating.avg} />
               <a href="#reviews" className="hover:text-ink hover:underline">
@@ -124,7 +128,7 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
               )}
               {queue && (
                 <span
-                  className={`rounded px-2 py-0.5 text-xs font-semibold ${queue.accepting ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}
+                  className={`rounded px-2 py-0.5 text-xs font-semibold ${queue.accepting ? 'bg-stone-100 text-ink' : 'bg-stone-200 text-stone-600'}`}
                 >
                   {t('queueSlots', { open: queue.openSlots, max: queue.maxSlots })}
                 </span>
@@ -139,7 +143,7 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
               locale={locale}
               size="lg"
             />
-            {commission && <p className="mt-1 text-stone-600">{t('briefLater')}</p>}
+            {commission && <p className="type-body mt-1 text-stone-500">{t('briefLater')}</p>}
           </div>
           <ProductPurchase
             productId={product.id}
@@ -156,17 +160,14 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
           />
           <Link
             href={`/s/${product.store.slug}`}
-            className="card flex items-center gap-3 p-4 hover:border-accent-500"
+            className="card-interactive group flex items-center gap-3.5 p-4"
           >
-            <span
-              className="pixel-corners grid h-12 w-12 shrink-0 place-items-center font-display text-xl text-white [--step:3px]"
-              style={{ background: product.store.accentColor ?? '#8246c1' }}
-            >
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-night font-display text-xl text-white transition-colors duration-200 group-hover:bg-accent-600">
               {product.store.name.slice(0, 1)}
             </span>
             <span className="flex-1">
               <span className="block text-sm text-stone-500">{t('soldBy')}</span>
-              <span className="block font-semibold">{product.store.name}</span>
+              <span className="type-body block font-semibold text-ink">{product.store.name}</span>
               {reputation && reputation.count > 0 && (
                 <span className="block text-sm text-stone-500">
                   {t('storeRating', { avg: reputation.avg.toFixed(1), count: reputation.count })}
@@ -178,30 +179,36 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
         </div>
       </div>
 
-      <div className="mt-12 grid gap-8 lg:grid-cols-[2fr_1fr]">
-        <section className="card p-6">
-          <h2 className="mb-3 font-display text-2xl">{t('description')}</h2>
-          <p className="leading-relaxed whitespace-pre-line text-stone-700">
-            {product.description}
-          </p>
-        </section>
-        <section className="card p-6">
-          <h2 className="mb-3 font-display text-2xl">{t('specs')}</h2>
-          <ListingDetails product={product} />
-        </section>
-      </div>
+      <ScrollReveal className="mt-12">
+        <div className="grid-12">
+          <section className="card col-span-4 p-6 sm:col-span-8 lg:col-span-8">
+            <h2 className="type-title mb-3 text-ink">{t('description')}</h2>
+            <p className="type-body whitespace-pre-line text-stone-600">{product.description}</p>
+          </section>
+          <section className="card col-span-4 p-6 sm:col-span-8 lg:col-span-4">
+            <h2 className="type-title mb-3 text-ink">{t('specs')}</h2>
+            <ListingDetails product={product} />
+          </section>
+        </div>
+      </ScrollReveal>
 
-      <Reviews productId={product.id} initial={reviews} signedIn={!!user} />
+      <ScrollReveal>
+        <Reviews productId={product.id} initial={reviews} signedIn={!!user} />
+      </ScrollReveal>
 
       {related.length > 0 && (
-        <section className="mt-12">
-          <h2 className="mb-5 font-display text-3xl">{t('related')}</h2>
-          <ProductGrid>
-            {related.slice(0, 4).map((p) => (
-              <ProductCard key={p.id} product={p} />
-            ))}
-          </ProductGrid>
-        </section>
+        <ScrollReveal className="mt-14">
+          <section>
+            <h2 className="type-title mb-6 border-b border-stone-200/80 pb-4 text-ink">
+              {t('related')}
+            </h2>
+            <ProductGrid>
+              {related.slice(0, 4).map((p) => (
+                <ProductCard key={p.id} product={p} />
+              ))}
+            </ProductGrid>
+          </section>
+        </ScrollReveal>
       )}
     </div>
   );

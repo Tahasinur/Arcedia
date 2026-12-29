@@ -93,7 +93,7 @@ export function SearchBox({ initial = '' }: { initial?: string }) {
         aria-controls="search-suggestions"
         aria-activedescendant={active >= 0 ? `search-opt-${active}` : undefined}
         role="combobox"
-        className="w-full rounded-lg bg-white py-2.5 pr-4 pl-10 text-base text-ink outline-none placeholder:text-stone-500 focus:ring-3 focus:ring-gold md:text-sm"
+        className="w-full rounded-lg bg-white py-2.5 pr-4 pl-10 text-base text-ink transition-shadow outline-none placeholder:text-stone-500 focus:ring-2 focus:ring-accent-500 md:text-sm"
       />
       {open && items.length > 0 && (
         <ul

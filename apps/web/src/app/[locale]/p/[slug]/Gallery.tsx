@@ -135,7 +135,7 @@ export function Gallery({
       {tab === 'audio' && previews?.audioUrl && (
         <div className="pixel-corners flex aspect-4/3 flex-col justify-between bg-night p-6 text-white [--step:8px]">
           <div className="flex items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-gold">
+            <span className="inline-flex items-center gap-2 text-sm font-semibold text-accent-100">
               <Music className="h-4 w-4" /> {t('previews.audioPlayer')}
             </span>
             <button
@@ -153,7 +153,7 @@ export function Gallery({
               return (
                 <span
                   key={i}
-                  className={`flex-1 rounded-t transition-colors ${filled ? 'bg-gold' : 'bg-white/25'}`}
+                  className={`flex-1 rounded-t transition-colors ${filled ? 'bg-accent-500' : 'bg-white/25'}`}
                   style={{ height: `${h}%` }}
                 />
               );
@@ -181,7 +181,7 @@ export function Gallery({
       {tab === 'model3d' && previews?.model3dUrl && (
         <div className="pixel-corners flex aspect-4/3 flex-col justify-between bg-stone-900 p-6 text-white [--step:8px]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-gold">
+            <span className="inline-flex items-center gap-2 text-sm font-semibold text-accent-100">
               <Box className="h-4 w-4" /> {t('previews.model3dViewer')}
             </span>
             <div className="flex gap-2">
@@ -207,8 +207,8 @@ export function Gallery({
             <div
               className={`grid h-36 w-36 place-items-center rounded-xl transition-transform ${
                 wireframe
-                  ? 'border-2 border-dashed border-gold bg-transparent'
-                  : 'border border-accent-500/60 bg-gradient-to-br from-accent-600/60 to-teal/40 shadow-2xl'
+                  ? 'border-2 border-dashed border-accent-500 bg-transparent'
+                  : 'border border-accent-500/60 bg-gradient-to-br from-accent-600/60 to-night shadow-2xl'
               }`}
               style={{ transform: `perspective(600px) rotateY(${orbitDeg}deg) rotateX(12deg)` }}
             >
@@ -224,7 +224,7 @@ export function Gallery({
                 max={180}
                 value={orbitDeg}
                 onChange={(e) => setOrbitDeg(Number(e.target.value))}
-                className="flex-1 accent-gold"
+                className="flex-1 accent-accent-500"
               />
               <span className="w-10 text-right font-mono">{orbitDeg}°</span>
             </label>

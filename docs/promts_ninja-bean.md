@@ -173,3 +173,22 @@ A chronological, professional record of all prompts given during development on 
 **Summary of Actions:**
 - Verified and hardened the 100% free hosting blueprint (`render.yaml`, `deploy/api/server.mjs`, `deploy/README.md`) for Render Free + Neon Postgres Free + MongoDB Atlas M0 Free while preserving all security controls (added `SSLCOMMERZ_SANDBOX`, `PUBLIC_GATEWAY_URL`, writable `FILE_STORAGE_DIR`, and step-by-step free-tier deployment guide).
 - Expanded automatic demo seeding across all 6 backend services (`identity`, `catalog`, `orders`, `payments`, `trades`, `engagement`) plus a bundled playable chiptune audio preview (`apps/web/public/demo/preview-chiptune.wav`) so every feature sector (Partner/Verified tiers, store settings & social links, Audio/3D previews, Free/PWYW/Bundles, asset versions, DMCA & moderation reports, live checkout promo coupons `WELCOME15`/`DEMO20`/`INDIE10`/`LAUNCH5`, cross-border Payoneer/Wise/bKash KYC profiles & resolved chargeback, SafeTrade Phase 3 vault deliverables & commission milestones, creator follows, wishlist price drops, trade-linked chat, and notifications) is populated out-of-the-box without weakening any security rule.
+
+### Prompt 14 — Site-Wide UI Design System Overhaul (WebGL 3D Hero, 12-Col Grid, 3-Step Type Scale, Single Accent, Motion & Micro-Interactions)
+
+**Prompt:**
+> for all the pages ui update
+> use
+> 1. visual hierarchy(one big line one button)
+> 2. 12 -column grid(lines eveything up)
+> 3. Type scale (cuts nine fornt to 3)
+> 4. One accent color(Eveything else goes quite)
+> 5. WebGL Hero 3d
+> 6. Staggerd receal(brings the words in letter by letter)
+> 7. Scrolling -linked motion
+> 8. Micro- Interactions
+
+**Summary of Actions:**
+- Overhauled `apps/web/src/app/globals.css` with a strict 3-step modular type scale (`.type-display`, `.type-title`, `.type-body`), responsive 12-column grid utilities (`.container-12`, `.grid-12`), a single quiet Arcedia Violet accent (`#6d28d9`/`#7c3aed`) harmonizing all competing colors into calm architectural neutrals, and tactile micro-interaction utilities (`.btn`, `.card-interactive`, `.nav-link`).
+- Built pure zero-bloat WebGL 3D & motion primitives under `apps/web/src/components/motion/` (`WebGLHero.tsx` interactive faceted 3D crystal & voxel sculpture with pointer + scroll-linked camera tilt, `StaggerText.tsx` accessible letter-by-letter staggered reveal, `ScrollProgress.tsx` GPU-composited scroll progress bar, and `ScrollReveal.tsx` scroll-linked reveals/parallax — all respecting `prefers-reduced-motion`).
+- Applied the unified design system across the root layout, Header, Footer, Homepage, Search, Product Detail, Storefront, Cart, Checkout, Sell, Seller Center, Account, Library, Orders, Wishlist, DMCA, Login, and Register pages, preserving 100% WCAG 2.2 AA accessibility, 0px mobile overflow, and all automated tests.

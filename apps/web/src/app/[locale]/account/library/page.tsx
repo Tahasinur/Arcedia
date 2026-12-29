@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Download, FileBadge2, FileText, PackageCheck } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { StaggerText } from '@/components/motion/StaggerText';
 import { Link } from '@/i18n/navigation';
 import { api } from '@/lib/api';
 import { dateTime } from '@/lib/format';
@@ -20,10 +21,10 @@ export default async function LibraryPage() {
   const items = await api<LibraryItem[]>('/trades/library/mine').catch(() => []);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 py-10">
-      <div>
-        <h1 className="font-display text-4xl">{t('title')}</h1>
-        <p className="mt-1 text-sm text-stone-500">{t('subtitle')}</p>
+    <div className="container-12 space-y-6 py-10">
+      <div className="border-b border-stone-200/80 pb-5">
+        <StaggerText text={t('title')} as="h1" className="type-display text-ink" />
+        <p className="type-body mt-2 text-stone-500">{t('subtitle')}</p>
       </div>
 
       {items.length === 0 ? (

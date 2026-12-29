@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { AdminAction } from '@/components/AdminAction';
+import { StaggerText } from '@/components/motion/StaggerText';
 import { Link } from '@/i18n/navigation';
 import { api } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
@@ -415,29 +416,31 @@ export default async function AdminPage({ searchParams }: PageProps<'/[locale]/a
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
-      <h1 className="font-display text-4xl">{t('title')}</h1>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="container-12 space-y-6 py-10">
+      <div className="border-b border-stone-200/80 pb-5">
+        <StaggerText text={t('title')} as="h1" className="type-display text-ink" />
+      </div>
+      <div className="grid-12">
         {(['users', 'sellers', 'twoFactor', 'newThisWeek'] as const).map((k) => (
-          <div key={k} className="card p-5">
+          <div key={k} className="card col-span-2 p-5 sm:col-span-4 lg:col-span-3">
             <p className="text-sm text-stone-500">{t(`stats.${k}`)}</p>
-            <p className="mt-1 text-3xl font-bold">{stats[k]}</p>
+            <p className="type-title mt-1 text-ink">{stats[k]}</p>
           </div>
         ))}
       </div>
       {sales && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-          <div className="card p-5">
+        <div className="grid-12">
+          <div className="card col-span-4 p-5 sm:col-span-4 lg:col-span-4">
             <p className="text-sm text-stone-500">{t('gmv')}</p>
-            <p className="mt-1 text-2xl font-bold">{money(sales.gmv, 'USD', locale)}</p>
+            <p className="type-title mt-1 text-ink">{money(sales.gmv, 'USD', locale)}</p>
           </div>
-          <div className="card p-5">
+          <div className="card col-span-4 p-5 sm:col-span-4 lg:col-span-4">
             <p className="text-sm text-stone-500">{t('commission')}</p>
-            <p className="mt-1 text-2xl font-bold">{money(sales.commission, 'USD', locale)}</p>
+            <p className="type-title mt-1 text-ink">{money(sales.commission, 'USD', locale)}</p>
           </div>
-          <div className="card p-5">
+          <div className="card col-span-4 p-5 sm:col-span-8 lg:col-span-4">
             <p className="text-sm text-stone-500">{t('orders')}</p>
-            <p className="mt-1 text-2xl font-bold">{sales.orders}</p>
+            <p className="type-title mt-1 text-ink">{sales.orders}</p>
           </div>
         </div>
       )}
@@ -447,7 +450,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/[locale]/a
             key={x}
             href={`/admin?tab=${x}`}
             aria-current={x === tab ? 'page' : undefined}
-            className={`inline-flex min-h-[40px] items-center rounded-lg px-4 py-2 text-sm font-medium ${x === tab ? 'bg-ink text-white' : 'bg-white ring-1 ring-stone-200 hover:bg-stone-50'}`}
+            className={`inline-flex min-h-[40px] items-center rounded-lg px-4 py-2 text-sm font-medium transition-colors ${x === tab ? 'bg-accent-600 text-white' : 'bg-white ring-1 ring-stone-200 hover:bg-stone-50'}`}
           >
             {t(x)}
           </Link>

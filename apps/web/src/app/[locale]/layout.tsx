@@ -7,6 +7,7 @@ import { AssistantWidget } from '@/components/AssistantWidget';
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
+import { ScrollProgress } from '@/components/motion/ScrollProgress';
 import { NavigationProgress } from '@/components/ui/NavigationProgress';
 import { Toaster } from '@/components/ui/Toaster';
 import { routing } from '@/i18n/routing';
@@ -38,6 +39,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<'/[
     <html lang={locale} className={`${body.variable} ${pixel.variable}`}>
       <body className="flex min-h-screen flex-col">
         <NextIntlClientProvider>
+          <ScrollProgress />
           <NavigationProgress />
           <Header />
           <main className="min-w-0 flex-1 pb-28 md:pb-16">{children}</main>

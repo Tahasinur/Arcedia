@@ -2,6 +2,8 @@ import { ENGINE_NAMES, gameName, type Engine, type License } from '@arcedia/cont
 import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { ProductCard, ProductGrid } from '@/components/ProductCard';
+import { ScrollReveal } from '@/components/motion/ScrollReveal';
+import { StaggerText } from '@/components/motion/StaggerText';
 import { SearchSortSelect } from '@/components/SearchSort';
 import { Link } from '@/i18n/navigation';
 import { api, currency } from '@/lib/api';
@@ -109,21 +111,24 @@ export default async function SearchPage({ searchParams }: PageProps<'/[locale]/
       </div>
     );
 
+  const heading = params.q
+    ? t('resultsFor', { q: params.q })
+    : params.game
+      ? `${t('game')} ${gameName(params.game)}`
+      : (activeCategory?.name[locale] ??
+        (params.type === 'commission' ? tn('commissions') : t('title')));
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-4xl">
-            {params.q
-              ? t('resultsFor', { q: params.q })
-              : params.game
-                ? `${t('game')} ${gameName(params.game)}`
-                : (activeCategory?.name[locale] ??
-                  (params.type === 'commission' ? tn('commissions') : t('title')))}
-          </h1>
-          <p className="mt-1 text-stone-500">{t('count', { count: result.total })}</p>
+    <div className="container-12 py-10">
+      <div className="grid-12 mb-8 items-end border-b border-stone-200/80 pb-6">
+        <div className="col-span-4 sm:col-span-5 lg:col-span-8">
+          <StaggerText text={heading} as="h1" className="type-display text-ink" />
+          <p className="type-body mt-2 text-stone-500">{t('count', { count: result.total })}</p>
         </div>
-        <form className="flex items-center gap-2 text-sm" action={`/${locale}/search`}>
+        <form
+          className="col-span-4 flex items-center gap-2 text-sm sm:col-span-3 sm:justify-end lg:col-span-4"
+          action={`/${locale}/search`}
+        >
           {Object.entries(params).map(([k, v]) =>
             v && k !== 'sort' && k !== 'page' ? (
               <input key={k} type="hidden" name={k} value={v} />
@@ -144,16 +149,16 @@ export default async function SearchPage({ searchParams }: PageProps<'/[locale]/
         </form>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[230px_1fr]">
+      <div className="grid-12">
         {/* On small screens the filters stay folded behind this button. */}
         <input type="checkbox" id="filters" className="peer sr-only lg:hidden" />
         <label
           htmlFor="filters"
-          className="btn-outline w-fit peer-focus-visible:ring-2 peer-focus-visible:ring-accent-500 lg:hidden"
+          className="btn-outline col-span-4 w-fit peer-focus-visible:ring-2 peer-focus-visible:ring-accent-500 sm:col-span-8 lg:hidden"
         >
           {t('showFilters')}
         </label>
-        <aside className="hidden space-y-6 text-sm peer-checked:block lg:block">
+        <aside className="col-span-4 hidden space-y-6 text-sm peer-checked:block sm:col-span-8 lg:col-span-3 lg:block">
           {hasFilters && (
             <Link
               href={params.q ? `/search?q=${encodeURIComponent(params.q)}` : '/search'}
@@ -262,16 +267,18 @@ export default async function SearchPage({ searchParams }: PageProps<'/[locale]/
           </ul>
         </aside>
 
-        <section>
-          {result.items.length === 0 && semantic.length === 0 ? (
-            <p className="card p-10 text-center text-stone-600">{t('noResults')}</p>
-          ) : result.items.length === 0 ? null : (
-            <ProductGrid>
-              {result.items.map((p, i) => (
-                <ProductCard key={p.id} product={p} priority={i < 4} />
-              ))}
-            </ProductGrid>
-          )}
+        <section className="col-span-4 sm:col-span-8 lg:col-span-9">
+          <ScrollReveal>
+            {result.items.length === 0 && semantic.length === 0 ? (
+              <p className="card p-10 text-center text-stone-600">{t('noResults')}</p>
+            ) : result.items.length === 0 ? null : (
+              <ProductGrid>
+                {result.items.map((p, i) => (
+                  <ProductCard key={p.id} product={p} priority={i < 4} />
+                ))}
+              </ProductGrid>
+            )}
+          </ScrollReveal>
           {semantic.length > 0 && (
             <div className={result.items.length ? 'mt-10' : ''}>
               <h2 className="font-display text-2xl">{t('semanticTitle')}</h2>
