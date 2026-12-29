@@ -46,7 +46,7 @@ export default async function WishlistPage() {
               <div key={item.productId} className="flex flex-col gap-2">
                 <div className="flex min-h-8 items-center justify-between gap-2">
                   {item.dropPercent > 0 ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-700 px-2.5 py-1 text-xs font-bold text-white">
                       <TrendingDown className="h-3.5 w-3.5" />
                       {t('dropped', { percent: item.dropPercent })}
                     </span>

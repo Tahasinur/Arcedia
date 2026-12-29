@@ -1,18 +1,28 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
+import { AccountMenu } from './AccountMenu';
+import { AuthForm } from './AuthForm';
+import { Messages } from './Messages';
 import { CartClient } from './commerce/CartClient';
 import { DisputeThread } from './commerce/DisputeThread';
+import { PayClient } from './commerce/PayClient';
 import { PaymentOverlay } from './payments/PaymentOverlay';
 import { TestCardForm } from './payments/TestCardForm';
+import { ProductForm } from './seller/ProductForm';
 import { TradeActions } from './trade/TradeActions';
 import { ConfirmButton } from './ui/ConfirmButton';
 
 const pushMock = vi.fn();
 const refreshMock = vi.fn();
+let searchParamsString = '';
+
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(searchParamsString),
+}));
 
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children, ...props }: { href: string; children: ReactNode }) => (
@@ -29,6 +39,28 @@ vi.mock('@/lib/client', () => ({
   call: (...args: unknown[]) => callMock(...args),
 }));
 
+const disconnectRealtimeMock = vi.fn();
+vi.mock('@/lib/realtime', () => ({
+  disconnectRealtime: () => disconnectRealtimeMock(),
+  useRealtime: vi.fn(),
+}));
+
+const confirmPaymentMock = vi.fn();
+vi.mock('@stripe/stripe-js', () => ({
+  loadStripe: vi.fn(() => Promise.resolve({})),
+}));
+vi.mock('@stripe/react-stripe-js', () => ({
+  Elements: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  PaymentElement: ({ onReady }: { onReady?: () => void }) => {
+    useEffect(() => {
+      onReady?.();
+    }, [onReady]);
+    return <div data-testid="stripe-payment-element" />;
+  },
+  useStripe: () => ({ confirmPayment: confirmPaymentMock }),
+  useElements: () => ({}),
+}));
+
 function wrap(ui: ReactNode) {
   return (
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
@@ -41,6 +73,9 @@ beforeEach(() => {
   callMock.mockReset();
   pushMock.mockReset();
   refreshMock.mockReset();
+  disconnectRealtimeMock.mockReset();
+  confirmPaymentMock.mockReset();
+  searchParamsString = '';
 });
 
 describe('Sprint 4 & 5 React component regressions (TEST-01)', () => {
@@ -196,5 +231,100 @@ describe('Sprint 4 & 5 React component regressions (TEST-01)', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid expiry month (01–12).');
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('AccountMenu exposes localized mobile aria-label, role="menu", and tears down realtime on logout (API-05, UIX-08)', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    try {
+      render(wrap(<AccountMenu name="Maya Lin" roles={['buyer']} />));
+
+      const trigger = screen.getByRole('button', { name: 'Account menu for Maya Lin' });
+      fireEvent.click(trigger);
+
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+      const logoutBtn = screen.getByRole('menuitem', { name: /Sign out/ });
+      fireEvent.click(logoutBtn);
+
+      await waitFor(() => expect(disconnectRealtimeMock).toHaveBeenCalledTimes(1));
+      expect(fetchSpy).toHaveBeenCalledWith('/api/auth/logout', { method: 'POST' });
+      expect(pushMock).toHaveBeenCalledWith('/');
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('AuthForm safely falls back on unrecognized ?error= query values without crashing next-intl', () => {
+    searchParamsString = 'error=malicious_unknown_key';
+    render(wrap(<AuthForm mode="login" demo={[]} />));
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong while signing in. Please try again.');
+  });
+
+  it('Messages surfaces inbox load failures with role="alert" and Retry instead of empty state (API-02)', async () => {
+    callMock.mockRejectedValueOnce(new Error('Engagement offline'));
+    render(wrap(<Messages userId="u-1" />));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Engagement offline');
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.queryByText('No conversations yet.')).not.toBeInTheDocument();
+  });
+
+  it('PayClient recovers cleanly from a rejected Stripe confirmPayment promise instead of trapping the overlay', async () => {
+    callMock
+      .mockResolvedValueOnce({
+        id: 'pay-1',
+        orderId: 'ord-1',
+        amount: 2400,
+        currency: 'USD',
+        status: 'failed',
+        provider: 'stripe',
+        clientSecret: 'pi_secret_123',
+        publishableKey: 'pk_test_123',
+        failureReason: 'card_declined',
+      })
+      .mockResolvedValueOnce([]);
+    confirmPaymentMock.mockRejectedValueOnce(new Error('Network dropped'));
+
+    render(wrap(<PayClient orderId="ord-1" number={1001} total={2400} currency="USD" />));
+
+    const failedBanner = await screen.findByRole('alert');
+    expect(failedBanner).toHaveTextContent(/The payment was declined/i);
+
+    const payBtn = await screen.findByRole('button', { name: /Pay \$24\.00/ });
+    fireEvent.click(payBtn);
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: messages.pay.tryAgain })).toBeInTheDocument(),
+    );
+  });
+
+  it('ProductForm rejects non-HTTPS image URLs and auto-syncs variants cleanly (UIX-06, TEST-01)', () => {
+    render(
+      wrap(
+        <ProductForm
+          categories={[
+            {
+              slug: 'art-2d',
+              icon: 'palette',
+              name: { en: '2D Art', es: 'Arte 2D' },
+              count: 1,
+              subcategories: [
+                { slug: 'tilesets', name: { en: 'Tilesets', es: 'Tilesets' }, count: 1 },
+              ],
+            },
+          ]}
+        />,
+      ),
+    );
+
+    const urlInput = screen.getByPlaceholderText('https://…');
+    fireEvent.change(urlInput, { target: { value: 'javascript:alert(1)' } });
+    fireEvent.click(screen.getByRole('button', { name: messages.seller.fields.addImage }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(messages.seller.fields.invalidImageUrl);
   });
 });

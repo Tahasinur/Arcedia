@@ -436,7 +436,7 @@ export class TradesService {
     for (const orderId of new Set(rows.map((r) => r.orderId))) {
       try {
         const { status } = await this.orders.get(orderId);
-        if (status === 'cancelled') await this.cancelOrder(orderId);
+        if (status === 'cancelled' || status === 'refunded') await this.cancelOrder(orderId);
         else if (status !== 'pending_payment') await this.fundOrder(orderId);
       } catch (error) {
         this.logger.warn(`checkUnpaid skipped order ${orderId}: ${String(error)}`);

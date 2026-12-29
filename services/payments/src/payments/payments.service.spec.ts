@@ -70,4 +70,66 @@ describe('Stripe Connect onboarding & transfer guards', () => {
     expect(zero).toBeNull();
     expect(transferFn).not.toHaveBeenCalled();
   });
+
+  it('computes exact BigInt commission rounding on large BDT refunds without Float64 drift (DATA-03)', async () => {
+    const queries: Array<{ sql: string; params: unknown[] }> = [];
+    const tx = {
+      query: vi.fn(async (sql: string, params: unknown[] = []) => {
+        queries.push({ sql, params });
+        if (sql.includes('UPDATE refunds SET status')) return { rowCount: 1, rows: [] };
+        if (sql.includes('SELECT gross, commission, refunded FROM transfers')) {
+          // 3_000_000_000 poisha gross (> 2^31), 240_000_000 commission (8%)
+          return {
+            rowCount: 1,
+            rows: [{ gross: '3000000000', commission: '240000000', refunded: '0' }],
+          };
+        }
+        if (sql.includes('SELECT order_id AS "orderId"')) {
+          return {
+            rowCount: 1,
+            rows: [
+              { orderId: 'o1', sellerOrderId: 'so1', refunded: 1_500_000_001, currency: 'BDT' },
+            ],
+          };
+        }
+        return { rowCount: 1, rows: [] };
+      }),
+    };
+    const svc = new PaymentsService(
+      {} as never,
+      {} as never,
+      { siteUrl: 'https://site' } as never,
+      { name: 'mock' } as never,
+      {} as never,
+      {
+        build: vi.fn((type: string, data: unknown) => ({
+          id: 'evt-1',
+          type,
+          data,
+          occurredAt: new Date().toISOString(),
+          source: 'payments',
+        })),
+      } as never,
+    );
+    await (
+      svc as unknown as {
+        recordRefund: (t: unknown, r: unknown, ref: string) => Promise<void>;
+      }
+    ).recordRefund(
+      tx,
+      {
+        id: 'rf-1',
+        paymentId: 'p-1',
+        sellerOrderId: 'so-1',
+        amount: 1_500_000_001,
+        reason: 'dispute',
+        sourceId: 'src-1',
+      },
+      're_1',
+    );
+    const updateTransfer = queries.find((q) => q.sql.includes('UPDATE transfers SET refunded'));
+    // Exact: round(240_000_000 * 1_499_999_999 / 3_000_000_000) = 120_000_000 (0.08 * 1_499_999_999 = 119_999_999.92)
+    expect(updateTransfer?.params[2]).toBe(120_000_000);
+    expect(updateTransfer?.params[3]).toBe(1_499_999_999 - 120_000_000);
+  });
 });

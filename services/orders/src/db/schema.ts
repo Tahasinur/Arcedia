@@ -98,7 +98,16 @@ export const orders = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('orders_buyer').on(t.buyerId, t.createdAt), index('orders_status').on(t.status)],
+  (t) => [
+    index('orders_buyer').on(t.buyerId, t.createdAt),
+    index('orders_status').on(t.status),
+    uniqueIndex('orders_buyer_idempotency_key')
+      .on(t.buyerId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} IS NOT NULL`),
+    index('orders_pending_payment_deadline_idx')
+      .on(t.paymentDeadline)
+      .where(sql`${t.status} = 'pending_payment'`),
+  ],
 );
 
 export const sellerOrders = pgTable(

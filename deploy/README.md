@@ -31,9 +31,10 @@ arcedia-web ──────► arcedia-api  (one Node process, ~220 MB)
   export, JWKS) without a private network: the gateway forwards it only with the
   `x-internal-key` header (constant-time comparison), over HTTPS.
 - **Secrets**: Render generates `INTERNAL_API_KEY`, `ENCRYPTION_KEY`, `WEB_PROXY_KEY` and
-  `ADMIN_PASSWORD`. The API does not start in production without the first two. Without
-  `JWT_PRIVATE_KEY` the signing key changes on every restart, so set it if people should stay
-  signed in across deploys.
+  `ADMIN_PASSWORD`. You must also supply `JWT_PRIVATE_KEY` (an RS256 PEM or base64-encoded PEM,
+  e.g. `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 | base64 -w0`); in
+  production (`NODE_ENV=production`), `arcedia-api` refuses to boot without `INTERNAL_API_KEY`,
+  `ENCRYPTION_KEY`, and `JWT_PRIVATE_KEY`.
 - **Cold starts**: a free instance sleeps after 15 minutes without visitors and takes about a
   minute to wake up. Trade deadlines are checked again as soon as the API wakes.
 

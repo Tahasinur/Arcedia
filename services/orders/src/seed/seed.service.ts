@@ -36,6 +36,14 @@ export class SeedService implements OnApplicationBootstrap {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('seed:orders'))");
+      const { rows: existing } = await client.query<{ n: number }>(
+        'SELECT count(*)::int AS n FROM orders',
+      );
+      if (existing[0].n > 0) {
+        await client.query('COMMIT');
+        return;
+      }
       for (const o of demoOrders()) {
         const priced = o.lines.map((l) => {
           const total = l.unitPriceUsd * l.quantity;

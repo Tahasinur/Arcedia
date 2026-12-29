@@ -1,5 +1,6 @@
 import {
   developmentFlag,
+  numberEnv,
   optionalServiceEnv,
   redisUrlEnv,
   secretEnv,
@@ -10,7 +11,7 @@ const S = 'identity';
 
 /** All settings in one place; `IDENTITY_<KEY>` overrides `<KEY>` (see service-kit). */
 export const config = () => ({
-  port: Number(serviceEnv(S, 'PORT', '4001')),
+  port: numberEnv(S, 'PORT', 4001, { min: 0, max: 65535, integer: true }),
   databaseUrl: serviceEnv(S, 'DATABASE_URL', 'postgres://arcedia:arcedia@localhost:5433/identity'),
   redisUrl: redisUrlEnv(S),
   internalKey: secretEnv(S, 'INTERNAL_API_KEY', 'dev-internal-key'),
@@ -19,8 +20,8 @@ export const config = () => ({
   /** 32-byte key (hex or base64) that encrypts TOTP secrets at rest. */
   encryptionKey: secretEnv(S, 'ENCRYPTION_KEY', 'dev-only-encryption-key-change-me'),
   /** Short, because a suspension or a removed role only takes effect when it runs out. */
-  accessTtlSeconds: Number(serviceEnv(S, 'ACCESS_TOKEN_TTL', '300')),
-  refreshTtlDays: Number(serviceEnv(S, 'REFRESH_TOKEN_TTL_DAYS', '30')),
+  accessTtlSeconds: numberEnv(S, 'ACCESS_TOKEN_TTL', 300, { min: 30, integer: true }),
+  refreshTtlDays: numberEnv(S, 'REFRESH_TOKEN_TTL_DAYS', 30, { min: 1, integer: true }),
   googleClientId: optionalServiceEnv(S, 'GOOGLE_CLIENT_ID'),
   googleClientSecret: optionalServiceEnv(S, 'GOOGLE_CLIENT_SECRET'),
   /** Explicit allowlist of OAuth callback URIs (comma-separated). Also allows SITE_URL & CORS_ORIGINS callbacks. */

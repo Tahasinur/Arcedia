@@ -60,6 +60,11 @@ export class SeedService implements OnApplicationBootstrap {
     const now = Date.now();
     let problems = 0;
     await this.service.tx(async (tx) => {
+      await tx.query("SELECT pg_advisory_xact_lock(hashtext('seed:trades'))");
+      const { rows: existing } = await tx.query<{ n: number }>(
+        'SELECT count(*)::int AS n FROM trades',
+      );
+      if (existing[0].n > 0) return;
       for (const o of demoOrders())
         for (const l of o.lines) {
           const created = new Date(o.createdAt).getTime();

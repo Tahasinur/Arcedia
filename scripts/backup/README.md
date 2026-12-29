@@ -29,6 +29,16 @@ MONGODB_URI=mongodb://127.0.0.1:27017 \
   node scripts/backup/backup-mongo.mjs --out backups/mongo --retain 14
 ```
 
+## MongoDB Restore (Checksum-Verified)
+
+```bash
+MONGODB_URI=mongodb://127.0.0.1:27017 \
+  node scripts/backup/restore-mongo.mjs \
+    --from backups/mongo/<timestamp> --drop --confirm
+```
+
+Refuses to run without `--confirm` or if the archive's SHA-256 does not match `manifest.json`. Both Mongo scripts isolate URI credentials in a `0600` temp config file (never passed in process argv).
+
 ## Recommended Schedule
 - **Daily** full dumps uploaded to encrypted object storage (S3/R2) with 30-day retention.
 - **Weekly** restore drill into an isolated scratch database verifying row counts and checksums.

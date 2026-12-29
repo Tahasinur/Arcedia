@@ -100,7 +100,10 @@ export function AuthForm({ mode, demo }: { mode: 'login' | 'register'; demo: Dem
   const params = useSearchParams();
   const [error, setError] = useState(() => {
     const code = params.get('error');
-    return code ? t(`errors.${code}` as 'errors.google_failed') : '';
+    if (!code) return '';
+    return t.has(`errors.${code}`)
+      ? t(`errors.${code}` as 'errors.google_failed')
+      : t('errors.unknown');
   });
   const [busy, setBusy] = useState(false);
   const [mfaPending, setMfaPending] = useState(params.get('mfa') === '1');

@@ -16,7 +16,8 @@ function securityHeaders(req: Request, res: Response, next: NextFunction) {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
   if (isProduction()) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
-  if (/^\/api(\/|$)/i.test(req.path))
+  const canonical = normalizePath(req.path) ?? req.path;
+  if (/^\/api(\/|$)/i.test(canonical))
     res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
   next();
 }

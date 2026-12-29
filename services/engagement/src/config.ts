@@ -1,9 +1,15 @@
-import { optionalServiceEnv, redisUrlEnv, secretEnv, serviceEnv } from '@arcedia/service-kit';
+import {
+  numberEnv,
+  optionalServiceEnv,
+  redisUrlEnv,
+  secretEnv,
+  serviceEnv,
+} from '@arcedia/service-kit';
 
 const S = 'engagement';
 
 export const config = () => ({
-  port: Number(serviceEnv(S, 'PORT', '4006')),
+  port: numberEnv(S, 'PORT', 4006, { min: 0, max: 65535, integer: true }),
   mongoUri: serviceEnv(S, 'MONGODB_URI', 'mongodb://localhost:27017/?directConnection=true'),
   mongoDb: serviceEnv(S, 'MONGODB_DB', 'engagement'),
   redisUrl: redisUrlEnv(S),

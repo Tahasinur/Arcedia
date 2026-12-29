@@ -52,13 +52,17 @@ function StripeForm({
         e.preventDefault();
         if (!stripe || !elements) return;
         onStart();
-        const result = await stripe.confirmPayment({
-          elements,
-          redirect: 'if_required',
-          confirmParams: { return_url: window.location.href },
-        });
-        if (result.error) onError(result.error.decline_code ?? result.error.code ?? 'generic');
-        else onConfirmed();
+        try {
+          const result = await stripe.confirmPayment({
+            elements,
+            redirect: 'if_required',
+            confirmParams: { return_url: window.location.href },
+          });
+          if (result.error) onError(result.error.decline_code ?? result.error.code ?? 'generic');
+          else onConfirmed();
+        } catch {
+          onError('generic');
+        }
       }}
     >
       {!ready && <div className="skeleton h-48" />}
@@ -234,7 +238,10 @@ export function PayClient({
         ) : (
           <>
             {payment.status === 'failed' && (
-              <p className="animate-fade-in rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+              <p
+                className="animate-fade-in rounded-xl bg-rose-50 p-3 text-sm text-rose-700"
+                role="alert"
+              >
                 {t('failed', {
                   reason: t.has(`reasons.${payment.failureReason}`)
                     ? t(`reasons.${payment.failureReason}` as 'reasons.generic')

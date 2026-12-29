@@ -380,11 +380,23 @@ describe('Identity service (e2e)', () => {
         .send({ mfaToken: second.body.mfaToken, code: freshCode })
         .expect(401);
 
-      // Recovery code can disable 2FA cleanly when authenticator is lost.
+      // Disabling 2FA for a password-authenticated account requires the current password (SEC-14).
       await http()
         .post('/auth/2fa/disable')
         .set(auth)
         .send({ code: enabled.body.recoveryCodes[0] })
+        .expect(400);
+      await http()
+        .post('/auth/2fa/disable')
+        .set(auth)
+        .send({ code: enabled.body.recoveryCodes[0], password: 'WrongPassword1' })
+        .expect(401);
+
+      // Recovery code + valid password disables 2FA cleanly when authenticator is lost.
+      await http()
+        .post('/auth/2fa/disable')
+        .set(auth)
+        .send({ code: enabled.body.recoveryCodes[0], password: 'Secreta123' })
         .expect(204);
     });
 

@@ -48,7 +48,12 @@ export async function GET(request: NextRequest) {
     return fail('google_failed');
   }
   if (!upstream.ok) return fail('google_failed');
-  const body = await upstream.json();
+  let body: Parameters<typeof authCookies>[0] & { mfaRequired?: boolean; mfaToken?: string };
+  try {
+    body = await upstream.json();
+  } catch {
+    return fail('google_failed');
+  }
   if (body.mfaRequired && body.mfaToken) {
     const response = clearOauth(NextResponse.redirect(`${SITE_URL}/${locale}/login?mfa=1`));
     response.cookies.set(MFA_COOKIE, body.mfaToken, mfaCookieOptions());

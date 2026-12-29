@@ -36,11 +36,21 @@ export default async function SellerProducts() {
       <table className="w-full text-sm">
         <thead className="border-b border-stone-200 text-left text-stone-500">
           <tr>
-            <th className="p-3">{t('products')}</th>
-            <th className="p-3">{t('price')}</th>
-            <th className="p-3">{t('stock')}</th>
-            <th className="p-3">{t('sales')}</th>
-            <th className="p-3" />
+            <th scope="col" className="p-3">
+              {t('products')}
+            </th>
+            <th scope="col" className="p-3">
+              {t('price')}
+            </th>
+            <th scope="col" className="p-3">
+              {t('stock')}
+            </th>
+            <th scope="col" className="p-3">
+              {t('sales')}
+            </th>
+            <th scope="col" className="p-3">
+              {t('table.status')}
+            </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-stone-100">

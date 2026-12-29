@@ -3,13 +3,14 @@
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { loadStripe } from '@stripe/stripe-js';
 import clsx from 'clsx';
-import { Plus, Star, Trash2, X } from 'lucide-react';
+import { Plus, Star, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { call } from '@/lib/client';
 import { toast } from '@/lib/toast';
 import { CardFace, expiryOf, type SavedMethod } from '../payments/CardFace';
 import { TestCardForm, type CardInput } from '../payments/TestCardForm';
+import { ConfirmButton } from '../ui/ConfirmButton';
 import { Spinner } from '../ui/Spinner';
 
 type Setup =
@@ -30,26 +31,26 @@ function StripeSetupForm({ onSaved }: { onSaved: (m: SavedMethod) => void }) {
         if (!stripe || !elements) return;
         setBusy(true);
         setError('');
-        const result = await stripe.confirmSetup({
-          elements,
-          redirect: 'if_required',
-          confirmParams: { return_url: window.location.href },
-        });
-        if (result.error || !result.setupIntent) {
-          setError(result.error?.message ?? 'Error');
-          setBusy(false);
-          return;
-        }
         try {
+          const result = await stripe.confirmSetup({
+            elements,
+            redirect: 'if_required',
+            confirmParams: { return_url: window.location.href },
+          });
+          if (result.error || !result.setupIntent) {
+            setError(result.error?.message ?? 'Error');
+            return;
+          }
           onSaved(
             await call<SavedMethod>('/api/bff/payments/methods/complete', {
               body: { setupIntentId: result.setupIntent.id },
             }),
           );
         } catch (err) {
-          setError((err as Error).message);
+          setError(err instanceof Error ? err.message : 'Error');
+        } finally {
+          setBusy(false);
         }
-        setBusy(false);
       }}
     >
       {!ready && <div className="skeleton h-40" />}
@@ -73,7 +74,6 @@ export function PaymentMethods({ initial }: { initial: SavedMethod[] }) {
   const [methods, setMethods] = useState(initial);
   const [adding, setAdding] = useState<Setup | 'loading' | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
 
   const stripePromise = useMemo(
     () =>
@@ -134,7 +134,6 @@ export function PaymentMethods({ initial }: { initial: SavedMethod[] }) {
     } catch (err) {
       toast.error((err as Error).message);
     }
-    setConfirming(null);
     setBusy(null);
   };
 
@@ -158,50 +157,25 @@ export function PaymentMethods({ initial }: { initial: SavedMethod[] }) {
                 </span>
               )}
             </div>
-            {confirming === m.id ? (
-              <div className="flex animate-fade-in items-center justify-between gap-2 rounded-2xl bg-rose-50 p-2 pl-4 text-sm">
-                <span>{t('confirmRemove')}</span>
-                <span className="flex gap-1">
-                  <button
-                    type="button"
-                    onClick={() => remove(m.id)}
-                    disabled={busy === m.id}
-                    className="btn bg-rose-600 px-3 py-1.5 text-white hover:bg-rose-700"
-                  >
-                    {busy === m.id && <Spinner />} {t('remove')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirming(null)}
-                    className="btn px-3 py-1.5 hover:bg-white"
-                    aria-label={t('cancel')}
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </span>
-              </div>
-            ) : (
-              <div className="flex gap-2">
-                {!m.isDefault && (
-                  <button
-                    type="button"
-                    onClick={() => makeDefault(m.id)}
-                    disabled={!!busy}
-                    className="btn-outline flex-1 py-2"
-                  >
-                    {busy === m.id ? <Spinner /> : <Star className="h-4 w-4" />} {t('makeDefault')}
-                  </button>
-                )}
+            <div className="flex flex-wrap items-center gap-2">
+              {!m.isDefault && (
                 <button
                   type="button"
-                  onClick={() => setConfirming(m.id)}
+                  onClick={() => makeDefault(m.id)}
                   disabled={!!busy}
-                  className="btn-outline py-2 text-rose-600 hover:border-rose-400"
+                  className="btn-outline flex-1 py-2"
                 >
-                  <Trash2 className="h-4 w-4" /> {t('remove')}
+                  {busy === m.id ? <Spinner /> : <Star className="h-4 w-4" />} {t('makeDefault')}
                 </button>
-              </div>
-            )}
+              )}
+              <ConfirmButton
+                label={t('remove')}
+                confirmLabel={t('confirmRemove')}
+                disabled={!!busy}
+                className="btn-outline py-2 text-rose-700 hover:border-rose-400"
+                onConfirm={() => remove(m.id)}
+              />
+            </div>
           </div>
         ))}
 

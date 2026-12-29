@@ -5,6 +5,7 @@ export async function call<T = unknown>(
   path: string,
   init: {
     method?: string;
+    headers?: Record<string, string>;
     body?: unknown;
     signal?: AbortSignal;
     timeoutMs?: number;
@@ -16,7 +17,7 @@ export async function call<T = unknown>(
   const signal = init.signal ?? AbortSignal.timeout(init.timeoutMs ?? defaultTimeout);
   const res = await fetch(path, {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...init.headers },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     signal,
   });

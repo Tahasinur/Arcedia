@@ -40,11 +40,23 @@ export async function sessionResponse(upstream: Response) {
     const error = await readError(upstream);
     return NextResponse.json({ message: error.message }, { status: upstream.status });
   }
-  const body = (await upstream.json()) as TokenPair & {
+  let body: TokenPair & {
     user?: unknown;
     mfaRequired?: boolean;
     mfaToken?: string;
   };
+  try {
+    body = (await upstream.json()) as TokenPair & {
+      user?: unknown;
+      mfaRequired?: boolean;
+      mfaToken?: string;
+    };
+  } catch {
+    return NextResponse.json(
+      { message: 'Invalid response from authentication service' },
+      { status: 502 },
+    );
+  }
   if (body.mfaRequired && body.mfaToken) {
     const response = NextResponse.json({ mfaRequired: true });
     response.cookies.set(MFA_COOKIE, body.mfaToken, mfaCookieOptions());

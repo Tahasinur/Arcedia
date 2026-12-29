@@ -492,5 +492,24 @@ describe('Orders service (e2e)', () => {
         ]);
       expect(Number(rows[0].total)).toBe(bigAmount);
     });
+
+    it('returns the same order cleanly when concurrent checkouts share an Idempotency-Key (FUN-06)', async () => {
+      const auth = { Authorization: `Bearer ${buyer}` };
+      await addItem('TILES', 1, auth).expect(204);
+      const idemKey = 'idem-concurrent-race-001';
+      const [r1, r2] = await Promise.all([
+        http()
+          .post('/checkout')
+          .set({ ...auth, 'Idempotency-Key': idemKey })
+          .send({ currency: 'USD', delivery: DELIVERY }),
+        http()
+          .post('/checkout')
+          .set({ ...auth, 'Idempotency-Key': idemKey })
+          .send({ currency: 'USD', delivery: DELIVERY }),
+      ]);
+      expect(r1.status).toBe(201);
+      expect(r2.status).toBe(201);
+      expect(r1.body.id).toBe(r2.body.id);
+    });
   });
 });

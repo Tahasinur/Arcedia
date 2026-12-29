@@ -13,6 +13,7 @@ export function TwoFactorPanel({ enabled }: { enabled: boolean }) {
   const [setup, setSetup] = useState<{ secret: string; qrCode: string } | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
   const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -134,14 +135,30 @@ export function TwoFactorPanel({ enabled }: { enabled: boolean }) {
             placeholder="123456"
             className="field w-40 text-center tracking-widest"
           />
+          <label htmlFor="totp-disable-password" className="sr-only">
+            {t('currentPassword')}
+          </label>
+          <input
+            id="totp-disable-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            maxLength={200}
+            placeholder={t('currentPassword')}
+            className="field w-52"
+          />
           <button
             type="button"
             disabled={busy}
             className="btn-outline min-h-[44px]"
             onClick={() =>
               run(async () => {
-                await call('/api/bff/auth/2fa/disable', { body: { code } });
+                await call('/api/bff/auth/2fa/disable', {
+                  body: { code, ...(password ? { password } : {}) },
+                });
                 setCode('');
+                setPassword('');
                 router.refresh();
               })
             }

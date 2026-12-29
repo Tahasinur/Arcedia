@@ -253,9 +253,30 @@ export class EventBus implements OnApplicationBootstrap, OnModuleDestroy {
     for (const timer of this.retryTimers) clearTimeout(timer);
     this.retryTimers.clear();
     this.running = false;
+    for (const cancel of this.sleepResolvers) cancel();
+    this.sleepResolvers.clear();
     this.reader?.disconnect();
     await this.loop?.catch(() => undefined);
     await this.writer?.quit().catch(() => undefined);
+  }
+
+  private readonly sleepResolvers = new Set<() => void>();
+
+  private sleep(ms: number): Promise<void> {
+    if (!this.running) return Promise.resolve();
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        this.sleepResolvers.delete(finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, ms);
+      timer.unref?.();
+      this.sleepResolvers.add(finish);
+    });
   }
 
   private async run() {
@@ -275,7 +296,7 @@ export class EventBus implements OnApplicationBootstrap, OnModuleDestroy {
           if (this.attempts.size > 0) {
             const maxAttempt = Math.max(...this.attempts.values());
             const delayMs = Math.min(30_000, 1000 * 2 ** (maxAttempt - 1));
-            await new Promise((resolve) => setTimeout(resolve, delayMs));
+            await this.sleep(delayMs);
             if (!this.running) return;
           }
           await this.poll(true);
@@ -285,7 +306,7 @@ export class EventBus implements OnApplicationBootstrap, OnModuleDestroy {
       } catch (error) {
         if (!this.running) return;
         this.logger.error(`consumer loop error: ${String(error)}`);
-        await new Promise((resolve) => setTimeout(resolve, 3000));
+        await this.sleep(3000);
       }
     }
   }

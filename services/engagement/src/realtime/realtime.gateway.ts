@@ -6,16 +6,10 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
-import { JwtAuthGuard, serviceEnv } from '@arcedia/service-kit';
+import { JwtAuthGuard } from '@arcedia/service-kit';
+import { config } from '../config.js';
 
 const MAX_TIMER_MS = 24 * 60 * 60 * 1000;
-
-function allowedCorsOrigins(): string[] {
-  return serviceEnv('engagement', 'CORS_ORIGINS', 'http://localhost:3000')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
-}
 
 /**
  * Socket.IO endpoint for chat and live notifications. The browser authenticates with its
@@ -29,7 +23,7 @@ function allowedCorsOrigins(): string[] {
       origin: string | undefined,
       callback: (err: Error | null, allow?: boolean) => void,
     ) => {
-      if (!origin || allowedCorsOrigins().includes(origin)) callback(null, true);
+      if (!origin || config().corsOrigins.includes(origin)) callback(null, true);
       else callback(new Error('Origin not allowed'), false);
     },
     credentials: true,

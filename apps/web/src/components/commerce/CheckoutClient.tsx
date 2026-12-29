@@ -42,7 +42,12 @@ export function CheckoutClient({ currency, email }: { currency: Currency; email:
     setBusy(true);
     setError('');
     try {
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const order = await call<{ id: string }>('/api/bff/checkout', {
+        headers: { 'Idempotency-Key': idempotencyKey },
         body: { currency, delivery: { email: form.get('email'), ...(brief && { brief }) } },
       });
       router.push(`/pay/${order.id}`);

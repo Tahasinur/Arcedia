@@ -16,6 +16,7 @@
     "build:pages": "node deploy/cloudflare/build.mjs",
     "test": "npm run test:relay && npm run test --workspaces --if-present",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
+    "test:e2e": "playwright test",
     "test:relay": "node --test deploy/cloudflare/relay.test.mjs",
     "lint": "npm run lint --workspaces --if-present",
     "format": "prettier --write \"**/*.{ts,tsx}\" --ignore-path .gitignore",
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "@opentelemetry/auto-instrumentations-node": "^0.80.0",
+    "@playwright/test": "1.66.1",
     "@types/node": "^24.19.0",
     "@vitest/coverage-v8": "^4.1.11",
     "oxlint": "^1.85.0",

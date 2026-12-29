@@ -121,4 +121,11 @@ describe('Gateway WebSocket upgrade perimeter (SEC-02)', () => {
     });
     expect(status).toContain('503');
   });
+
+  it('applies API Content-Security-Policy on encoded /%61pi paths after canonicalization (BUG-03)', async () => {
+    const res = await fetch(`http://127.0.0.1:${gatewayPort}/%61pi/notifications`);
+    expect(res.headers.get('content-security-policy')).toBe(
+      "default-src 'none'; frame-ancestors 'none'",
+    );
+  });
 });

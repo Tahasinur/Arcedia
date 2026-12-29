@@ -11,7 +11,7 @@ import {
 import { ChatController } from './chat/chat.controller.js';
 import { ChatService } from './chat/chat.service.js';
 import { ServiceClients } from './clients/clients.js';
-import { config } from './config.js';
+import { CONFIG, type EngagementConfig } from './config.js';
 import { ConfigModule } from './config.module.js';
 import { EventNotifications } from './notifications/event-notifications.js';
 import { Mailer } from './notifications/mailer.js';
@@ -37,14 +37,15 @@ import {
 import { SeedService } from './seed/seed.service.js';
 import { WishlistController } from './wishlist/wishlist.controller.js';
 
-const settings = config();
-
 @Module({
   imports: [
     loggingModule('engagement'),
     ConfigModule,
     HealthModule,
-    MongooseModule.forRoot(settings.mongoUri, { dbName: settings.mongoDb }),
+    MongooseModule.forRootAsync({
+      inject: [CONFIG],
+      useFactory: (cfg: EngagementConfig) => ({ uri: cfg.mongoUri, dbName: cfg.mongoDb }),
+    }),
     MongooseModule.forFeature([
       { name: Review.name, schema: ReviewSchema },
       { name: StoreOwner.name, schema: StoreOwnerSchema },
@@ -53,12 +54,21 @@ const settings = config();
       { name: Notification.name, schema: NotificationSchema },
       { name: WishlistItem.name, schema: WishlistItemSchema },
     ]),
-    EventBusModule.forRoot({
-      service: 'engagement',
-      redisUrl: settings.redisUrl,
-      consume: settings.consumeEvents,
+    EventBusModule.forRootAsync({
+      inject: [CONFIG],
+      useFactory: (cfg: EngagementConfig) => ({
+        service: 'engagement',
+        redisUrl: cfg.redisUrl,
+        consume: cfg.consumeEvents,
+      }),
     }),
-    AuthModule.forRoot({ jwksUrl: settings.jwksUrl, internalKey: settings.internalKey }),
+    AuthModule.forRootAsync({
+      inject: [CONFIG],
+      useFactory: (cfg: EngagementConfig) => ({
+        jwksUrl: cfg.jwksUrl,
+        internalKey: cfg.internalKey,
+      }),
+    }),
   ],
   controllers: [ReviewsController, ChatController, NotificationsController, WishlistController],
   providers: [

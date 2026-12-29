@@ -1,11 +1,7 @@
-# Test and lint tools (CI and local development)
-pytest==9.1.1
-pytest-asyncio==1.4.0
-ruff==0.16.9
-# Local tracing to Jaeger (`npm run start:traced` wraps uvicorn with opentelemetry-instrument)
-opentelemetry-distro==0.66b2
-opentelemetry-exporter-otlp-proto-http==1.45.2
-opentelemetry-instrumentation-fastapi==0.66b2
-opentelemetry-instrumentation-httpx==0.66b2
-opentelemetry-instrumentation-pymongo==0.66b2
-opentelemetry-instrumentation-redis==0.66b2
+# Development & CI test/lint tools (never installed into the production Docker image)
+iniconfig==2.3.1
+pluggy==1.7.0
+Pygments==2.21.1
+pytest==9.2.0
+pytest-asyncio==1.5.0
+ruff==0.17.8

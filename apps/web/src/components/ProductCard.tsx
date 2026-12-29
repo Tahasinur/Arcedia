@@ -51,7 +51,7 @@ export async function ProductCard({
         </h3>
         <Link
           href={`/s/${product.store.slug}`}
-          className="relative w-fit max-w-full truncate text-sm text-stone-500 hover:text-ink hover:underline"
+          className="relative inline-flex min-h-[24px] w-fit max-w-full items-center truncate text-sm text-stone-500 hover:text-ink hover:underline"
         >
           {product.store.name}
         </Link>

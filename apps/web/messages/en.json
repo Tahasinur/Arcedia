@@ -28,7 +28,8 @@
     "mobileNav": "Mobile navigation",
     "sellerNav": "Creator navigation",
     "adminNav": "Admin sections",
-    "pagination": "Pagination"
+    "pagination": "Pagination",
+    "accountMenu": "Account menu for {name}"
   },
   "home": {
     "heroTitle": "Buy game art, mods and music straight from the people who make them",
@@ -185,7 +186,8 @@
     "errors": {
       "google_unavailable": "Google sign-in is not configured in this demo.",
       "google_state": "The Google session expired. Please try again.",
-      "google_failed": "We could not sign you in with Google."
+      "google_failed": "We could not sign you in with Google.",
+      "unknown": "Something went wrong while signing in. Please try again."
     }
   },
   "account": {
@@ -704,7 +706,9 @@
     "back": "Back",
     "about": "About: {product}",
     "placeholder": "Write a message…",
-    "send": "Send"
+    "send": "Send",
+    "loadError": "Could not load conversations.",
+    "retry": "Retry"
   },
   "wishlist": {
     "title": "Wishlist",

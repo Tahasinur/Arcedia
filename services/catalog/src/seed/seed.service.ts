@@ -6,6 +6,15 @@ import { CONFIG, type CatalogConfig } from '../config.js';
 import { Product } from '../products/product.schema.js';
 import { StoreView } from '../stores/store.schema.js';
 
+function isDuplicateKeyError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const err = error as { code?: number; writeErrors?: Array<{ code?: number }> };
+  if (err.code === 11000) return true;
+  return Array.isArray(err.writeErrors) && err.writeErrors.length > 0
+    ? err.writeErrors.every((e) => e.code === 11000)
+    : false;
+}
+
 /** Fills an empty catalog with the demo listings (see packages/demo-data). */
 @Injectable()
 export class SeedService implements OnApplicationBootstrap {
@@ -23,15 +32,20 @@ export class SeedService implements OnApplicationBootstrap {
 
   async seed() {
     if ((await this.stores.estimatedDocumentCount()) === 0) {
-      await this.stores.insertMany(
-        STORES.map((s) => ({
-          _id: s.id,
-          name: s.name,
-          slug: s.slug,
-          city: s.city,
-          accentColor: s.accent,
-        })),
-      );
+      try {
+        await this.stores.insertMany(
+          STORES.map((s) => ({
+            _id: s.id,
+            name: s.name,
+            slug: s.slug,
+            city: s.city,
+            accentColor: s.accent,
+          })),
+          { ordered: false },
+        );
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) throw error;
+      }
     }
     if ((await this.products.estimatedDocumentCount()) > 0) return;
 
@@ -70,7 +84,11 @@ export class SeedService implements OnApplicationBootstrap {
         createdAt: new Date(p.createdAt),
       };
     });
-    await this.products.insertMany(docs, { ordered: false });
-    this.logger.log(`demo catalog loaded: ${docs.length} listings`);
+    try {
+      await this.products.insertMany(docs, { ordered: false });
+      this.logger.log(`demo catalog loaded: ${docs.length} listings`);
+    } catch (error) {
+      if (!isDuplicateKeyError(error)) throw error;
+    }
   }
 }

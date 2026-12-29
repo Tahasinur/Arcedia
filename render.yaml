@@ -2,15 +2,17 @@
 # each other through their public addresses, and the AI service reads internal endpoints through
 # the gateway's key-protected /api/_svc route.
 #
-# Render asks for two values when the Blueprint is created (see deploy/README.md):
-#   DATABASE_URL  Neon Postgres; a database per service is created on boot
-#   MONGODB_URI   MongoDB Atlas free cluster (asked once for the API and once for the AI service)
+# Render asks for three values when the Blueprint is created (see deploy/README.md):
+#   DATABASE_URL    Neon Postgres; a database per service is created on boot
+#   MONGODB_URI     MongoDB Atlas free cluster (asked once for the API and once for the AI service)
+#   JWT_PRIVATE_KEY RS256 PEM (or base64 PEM) required in production (generate via:
+#                   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 | base64 -w0)
 # Everything else is generated or filled in from the other services. Region: Singapore, the
 # closest to Bangladesh; create both databases there too.
 #
-# Optional, added later in the dashboard: JWT_PRIVATE_KEY (keeps people signed in across
-# deploys), GEMINI_API_KEY on arcedia-ai, CLOUDINARY_URL, STRIPE_SECRET_KEY and
-# STRIPE_PUBLISHABLE_KEY (test mode), GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on arcedia-api.
+# Optional, added later in the dashboard: GEMINI_API_KEY on arcedia-ai, CLOUDINARY_URL,
+# STRIPE_SECRET_KEY and STRIPE_PUBLISHABLE_KEY (test mode), GOOGLE_CLIENT_ID and
+# GOOGLE_CLIENT_SECRET on arcedia-api.
 envVarGroups:
   - name: arcedia-shared
     envVars:
@@ -41,6 +43,8 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: MONGODB_URI
+        sync: false
+      - key: JWT_PRIVATE_KEY # required in production (RS256 PEM or base64 PEM)
         sync: false
       - key: ENCRYPTION_KEY # encrypts two-factor secrets at rest
         generateValue: true

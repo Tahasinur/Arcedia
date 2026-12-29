@@ -1,5 +1,6 @@
 import {
   developmentFlag,
+  numberEnv,
   optionalServiceEnv,
   redisUrlEnv,
   secretEnv,
@@ -9,7 +10,7 @@ import {
 const S = 'payments';
 
 export const config = () => ({
-  port: Number(serviceEnv(S, 'PORT', '4004')),
+  port: numberEnv(S, 'PORT', 4004, { min: 0, max: 65535, integer: true }),
   databaseUrl: serviceEnv(S, 'DATABASE_URL', 'postgres://arcedia:arcedia@localhost:5433/payments'),
   redisUrl: redisUrlEnv(S),
   internalKey: secretEnv(S, 'INTERNAL_API_KEY', 'dev-internal-key'),

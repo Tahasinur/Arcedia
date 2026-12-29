@@ -120,4 +120,12 @@ export class DisableTotpDto {
   @IsString()
   @Length(6, 9)
   code: string;
+
+  @ApiPropertyOptional({
+    description: 'Current account password (required for password-authenticated accounts)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  password?: string;
 }

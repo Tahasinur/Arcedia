@@ -28,7 +28,8 @@
     "mobileNav": "Navegación móvil",
     "sellerNav": "Navegación del creador",
     "adminNav": "Secciones de administración",
-    "pagination": "Paginación"
+    "pagination": "Paginación",
+    "accountMenu": "Menú de cuenta de {name}"
   },
   "home": {
     "heroTitle": "Compra arte, mods y música para juegos a quienes los crean",
@@ -185,7 +186,8 @@
     "errors": {
       "google_unavailable": "El inicio con Google no está configurado en esta demo.",
       "google_state": "La sesión con Google expiró. Intenta de nuevo.",
-      "google_failed": "No pudimos iniciar sesión con Google."
+      "google_failed": "No pudimos iniciar sesión con Google.",
+      "unknown": "Algo salió mal al iniciar sesión. Intenta de nuevo."
     }
   },
   "account": {
@@ -704,7 +706,9 @@
     "back": "Volver",
     "about": "Sobre: {product}",
     "placeholder": "Escribe un mensaje…",
-    "send": "Enviar"
+    "send": "Enviar",
+    "loadError": "No pudimos cargar las conversaciones.",
+    "retry": "Reintentar"
   },
   "wishlist": {
     "title": "Favoritos",

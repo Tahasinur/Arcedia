@@ -5,6 +5,15 @@ import { BUYERS, demoProducts, demoReviews, STORES } from '@arcedia/demo-data';
 import { CONFIG, type EngagementConfig } from '../config.js';
 import { Conversation, Message, Notification, Review, StoreOwner } from '../schemas.js';
 
+function isDuplicateKeyError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const err = error as { code?: number; writeErrors?: Array<{ code?: number }> };
+  if (err.code === 11000) return true;
+  return Array.isArray(err.writeErrors) && err.writeErrors.length > 0
+    ? err.writeErrors.every((e) => e.code === 11000)
+    : false;
+}
+
 /** Imported reviews, store owners and a conversation so the demo has activity. */
 @Injectable()
 export class SeedService implements OnApplicationBootstrap {
@@ -25,24 +34,35 @@ export class SeedService implements OnApplicationBootstrap {
 
   async seed() {
     if ((await this.stores.estimatedDocumentCount()) === 0) {
-      await this.stores.insertMany(
-        STORES.map((s) => ({ _id: s.id, ownerId: s.ownerId, name: s.name, slug: s.slug })),
-      );
+      try {
+        await this.stores.insertMany(
+          STORES.map((s) => ({ _id: s.id, ownerId: s.ownerId, name: s.name, slug: s.slug })),
+          { ordered: false },
+        );
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) throw error;
+      }
     }
     if ((await this.reviews.estimatedDocumentCount()) > 0) return;
-    await this.reviews.insertMany(
-      demoReviews().map((r) => ({
-        _id: r.id,
-        productId: r.productId,
-        storeId: r.storeId,
-        authorId: null,
-        authorName: r.authorName,
-        rating: r.rating,
-        comment: r.comment,
-        verified: true,
-        createdAt: new Date(r.createdAt),
-      })),
-    );
+    try {
+      await this.reviews.insertMany(
+        demoReviews().map((r) => ({
+          _id: r.id,
+          productId: r.productId,
+          storeId: r.storeId,
+          authorId: null,
+          authorName: r.authorName,
+          rating: r.rating,
+          comment: r.comment,
+          verified: true,
+          createdAt: new Date(r.createdAt),
+        })),
+        { ordered: false },
+      );
+    } catch (error) {
+      if (!isDuplicateKeyError(error)) throw error;
+      return;
+    }
     // One conversation between the demo buyer and Pixel Foundry about a tileset.
     const buyer = BUYERS[0];
     const store = STORES[0];

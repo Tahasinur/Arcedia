@@ -62,6 +62,14 @@ export class SeedService implements OnApplicationBootstrap {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('seed:payments'))");
+      const { rows: existing } = await client.query<{ n: number }>(
+        'SELECT count(*)::int AS n FROM payments',
+      );
+      if (existing[0].n > 0) {
+        await client.query('COMMIT');
+        return;
+      }
       for (const s of STORES) {
         await client.query(
           `INSERT INTO connected_accounts (store_id, provider, provider_account_id, payouts_enabled) VALUES ($1, 'mock', $2, true) ON CONFLICT DO NOTHING`,

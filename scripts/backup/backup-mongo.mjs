@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 /**
  * Automated MongoDB archive backup utility for Arcedia's document stores (catalog, engagement, ai).
- * Streams SHA-256 verification and prunes only timestamped backup directories.
+ * Isolates connection URI credentials in a 0600 temp config file (never passed in process argv),
+ * streams SHA-256 verification, and prunes only timestamped backup directories.
  *
  * Usage:
  *   MONGODB_URI=mongodb://127.0.0.1:27017 node scripts/backup/backup-mongo.mjs \
  *     [--out ./backups/mongo] [--retain 14]
  */
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   createReadStream,
   mkdirSync,
@@ -16,6 +17,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const BACKUP_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/;
@@ -52,10 +54,19 @@ const outDir = join(outRoot, stamp);
 mkdirSync(outDir, { recursive: true });
 
 const archive = join(outDir, 'arcedia-mongo.archive.gz');
-const result = spawnSync('mongodump', [`--uri=${uri}`, `--archive=${archive}`, '--gzip'], {
-  encoding: 'utf8',
-  stdio: ['ignore', 'ignore', 'pipe'],
-});
+const cfgPath = join(tmpdir(), `arcedia-mongodump-${randomBytes(8).toString('hex')}.yaml`);
+writeFileSync(cfgPath, `uri: ${JSON.stringify(uri)}\n`, { mode: 0o600 });
+
+let result;
+try {
+  result = spawnSync('mongodump', [`--config=${cfgPath}`, `--archive=${archive}`, '--gzip'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+} finally {
+  rmSync(cfgPath, { force: true });
+}
+
 if (result.status !== 0) {
   console.error(`mongodump failed: ${result.error?.message ?? result.stderr}`);
   rmSync(outDir, { recursive: true, force: true });

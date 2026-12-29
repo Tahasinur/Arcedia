@@ -54,14 +54,26 @@ export class CheckoutService {
     idempotencyKey?: string,
   ) {
     const idemKey = idempotencyKey?.trim().slice(0, 128) || null;
-    if (idemKey) {
-      const existing = await this.pool.query<{ id: string }>(
+    const findExistingOrder = async (q: { query: pg.Pool['query'] } = this.pool) => {
+      if (!idemKey) return null;
+      const existing = await q.query<{ id: string }>(
         'SELECT id FROM orders WHERE buyer_id = $1 AND idempotency_key = $2',
         [user.sub, idemKey],
       );
-      if (existing.rows[0]) return this.orders.detail(existing.rows[0].id, user);
+      return existing.rows[0]?.id ?? null;
+    };
+    const existingId = await findExistingOrder();
+    if (existingId) return this.orders.detail(existingId, user);
+    let quote: Awaited<ReturnType<CheckoutService['quote']>>;
+    try {
+      quote = await this.quote(user, currency, guestCartId);
+    } catch (error) {
+      if (idemKey && error instanceof BadRequestException) {
+        const winnerId = await findExistingOrder();
+        if (winnerId) return this.orders.detail(winnerId, user);
+      }
+      throw error;
     }
-    const quote = await this.quote(user, currency, guestCartId);
     if (quote.unavailable.length > 0) {
       throw new ConflictException({
         message: 'Some items are no longer available',
@@ -79,18 +91,18 @@ export class CheckoutService {
     let orderId: string;
     try {
       await client.query('BEGIN');
-      // Serialize concurrent checkouts on the same cart and atomically consume its items.
-      await client.query('SELECT id FROM carts WHERE id = $1 FOR UPDATE', [quote.cartId]);
       if (idemKey) {
-        const existing = await client.query<{ id: string }>(
-          'SELECT id FROM orders WHERE buyer_id = $1 AND idempotency_key = $2',
-          [user.sub, idemKey],
-        );
-        if (existing.rows[0]) {
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+          `checkout:${user.sub}:${idemKey}`,
+        ]);
+        const winnerId = await findExistingOrder(client);
+        if (winnerId) {
           await client.query('COMMIT');
-          return this.orders.detail(existing.rows[0].id, user);
+          return this.orders.detail(winnerId, user);
         }
       }
+      // Serialize concurrent checkouts on the same cart and atomically consume its items.
+      await client.query('SELECT id FROM carts WHERE id = $1 FOR UPDATE', [quote.cartId]);
       const { rows: consumed } = await client.query<{
         product_id: string;
         sku: string;
@@ -197,6 +209,10 @@ export class CheckoutService {
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
+      if (idemKey && (error as { code?: string })?.code === '23505') {
+        const winnerId = await findExistingOrder();
+        if (winnerId) return this.orders.detail(winnerId, user);
+      }
       throw error;
     } finally {
       client.release();

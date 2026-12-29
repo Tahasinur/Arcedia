@@ -25,7 +25,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${SITE_URL}/${locale}/login?error=google_unavailable`);
   }
   if (!res.ok) return NextResponse.redirect(`${SITE_URL}/${locale}/login?error=google_unavailable`);
-  const { url } = (await res.json()) as { url: string };
+  let url: string;
+  try {
+    ({ url } = (await res.json()) as { url: string });
+  } catch {
+    return NextResponse.redirect(`${SITE_URL}/${locale}/login?error=google_unavailable`);
+  }
+  if (!url) return NextResponse.redirect(`${SITE_URL}/${locale}/login?error=google_unavailable`);
   const response = NextResponse.redirect(url);
   response.cookies.set('arc_oauth', `${state}.${locale}.${verifier}`, {
     httpOnly: true,

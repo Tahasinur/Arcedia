@@ -1,6 +1,16 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import {
   CURRENCIES,
   ENGINES,
@@ -70,6 +80,7 @@ export class ProductQueryDto {
   @ApiPropertyOptional({ description: 'Average rating of at least this many stars' })
   @IsOptional()
   @Type(() => Number)
+  @IsNumber({ allowInfinity: false, allowNaN: false })
   @Min(1)
   @Max(5)
   minRating?: number;
@@ -77,13 +88,17 @@ export class ProductQueryDto {
   @ApiPropertyOptional({ description: 'In the requested currency, major units' })
   @IsOptional()
   @Type(() => Number)
+  @IsNumber({ allowInfinity: false, allowNaN: false })
   @Min(0)
+  @Max(1_000_000_000)
   minPrice?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
   @Type(() => Number)
+  @IsNumber({ allowInfinity: false, allowNaN: false })
   @Min(0)
+  @Max(1_000_000_000)
   maxPrice?: number;
 
   @ApiPropertyOptional()

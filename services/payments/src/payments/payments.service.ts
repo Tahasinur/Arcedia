@@ -413,7 +413,9 @@ export class PaymentsService {
     const prevRefunded = Number(rows[0].refunded);
     const refunded = prevRefunded + Number(refund.amount);
     const kept = gross - refunded;
-    const fee = Math.round((commission * kept) / (gross - prevRefunded));
+    const denom = BigInt(gross - prevRefunded);
+    const fee =
+      denom > 0n ? Number((BigInt(commission) * BigInt(kept) * 2n + denom) / (2n * denom)) : 0;
     await tx.query(
       `UPDATE transfers SET refunded = $2, commission = $3, amount = $4, claimed_at = NULL,
          status = $5 WHERE seller_order_id = $1`,
@@ -585,24 +587,29 @@ export class PaymentsService {
       returnUrl,
       existingAccountId,
     );
-    const enabled =
+    const requestedEnabled =
       this.provider.name === 'mock' || Boolean(existingAccountId && existing?.payoutsEnabled);
+    let finalEnabled = requestedEnabled;
     await this.tx(async (tx) => {
-      await tx.query(
+      const { rows } = await tx.query<{ payouts_enabled: boolean }>(
         `INSERT INTO connected_accounts (store_id, provider, provider_account_id, payouts_enabled, updated_at)
          VALUES ($1, $2, $3, $4, now())
          ON CONFLICT (store_id) DO UPDATE SET
            provider = EXCLUDED.provider,
            provider_account_id = EXCLUDED.provider_account_id,
-           payouts_enabled = EXCLUDED.payouts_enabled,
-           updated_at = now()`,
-        [storeId, this.provider.name, result.accountId, enabled],
+           payouts_enabled = (
+             connected_accounts.provider = EXCLUDED.provider AND connected_accounts.payouts_enabled
+           ) OR EXCLUDED.payouts_enabled,
+           updated_at = now()
+         RETURNING payouts_enabled`,
+        [storeId, this.provider.name, result.accountId, requestedEnabled],
       );
-      if (enabled && !existing?.payoutsEnabled) {
+      finalEnabled = Boolean(rows[0]?.payouts_enabled);
+      if (finalEnabled && !existing?.payoutsEnabled) {
         await this.stage(tx, 'store.payouts_enabled', { storeId }, storeId);
       }
     });
-    return { url: result.url, payoutsEnabled: enabled };
+    return { url: result.url, payoutsEnabled: finalEnabled };
   }
 
   async accountUpdated(accountId: string, payoutsEnabled: boolean) {

@@ -61,6 +61,8 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
   cartId ??= randomUUID();
 
   const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.arrayBuffer();
+  const idempotencyKey = request.headers.get('idempotency-key');
+  const timeoutMs = path[0] === 'ai' ? 65_000 : 20_000;
   const forward = (token?: string) =>
     fetch(target, {
       method: request.method,
@@ -68,10 +70,12 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
         'Content-Type': request.headers.get('content-type') ?? 'application/json',
         ...clientHeadersOf(request),
         'x-cart-id': cartId,
+        ...(idempotencyKey && { 'idempotency-key': idempotencyKey }),
         ...(token && { Authorization: `Bearer ${token}` }),
       },
       body,
       cache: 'no-store',
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]),
     });
 
   let upstream: Response;
@@ -91,9 +95,16 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
 
   // Opening a store returns a fresh session (new roles): keep tokens out of the browser.
   if (upstream.ok && request.method === 'POST' && path.join('/') === 'stores') {
-    const session = (await upstream.json()) as Parameters<typeof authCookies>[0] & {
-      user: unknown;
-    };
+    let session: Parameters<typeof authCookies>[0] & { user: unknown };
+    try {
+      session = (await upstream.json()) as Parameters<typeof authCookies>[0] & {
+        user: unknown;
+      };
+    } catch {
+      return applySessionCookies(
+        NextResponse.json({ message: 'Invalid response from upstream service' }, { status: 502 }),
+      );
+    }
     const response = NextResponse.json({ user: session.user }, { status: upstream.status });
     for (const c of authCookies(session)) response.cookies.set(c.name, c.value, c.options);
     return response;

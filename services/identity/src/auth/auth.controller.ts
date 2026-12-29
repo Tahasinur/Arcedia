@@ -116,6 +116,6 @@ export class AuthController {
     @Body() dto: DisableTotpDto,
     @Meta() meta: RequestMeta,
   ) {
-    await this.auth.disableTotp(user.sub, dto.code, meta);
+    await this.auth.disableTotp(user.sub, dto.code, meta, dto.password);
   }
 }

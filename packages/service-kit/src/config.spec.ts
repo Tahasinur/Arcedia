@@ -8,6 +8,7 @@ import {
   serviceEnv,
 } from './config.js';
 import { parsePgPoolMax } from './db/pg-pool.js';
+import { captureException, setErrorReporter } from './error-tracking.js';
 
 describe('settings that must be safe in production', () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -50,5 +51,17 @@ describe('settings that must be safe in production', () => {
     vi.stubEnv('REDIS_URL', '');
     expect(redisUrlEnv('orders')).toBe('');
     expect(redisEnabled(redisUrlEnv('orders'))).toBe(false);
+  });
+
+  it('forwards captured server errors to registered error-tracking hooks (CODE-05)', () => {
+    const reported: Array<{ err: unknown; service: string }> = [];
+    setErrorReporter((err, ctx) => reported.push({ err, service: ctx.service }));
+    try {
+      const boom = new Error('boom');
+      captureException(boom, { service: 'orders', method: 'POST', path: '/checkout' });
+      expect(reported).toEqual([{ err: boom, service: 'orders' }]);
+    } finally {
+      setErrorReporter(null);
+    }
   });
 });

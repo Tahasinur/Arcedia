@@ -68,5 +68,5 @@ does not unlock anything. That is Phase 3 in [PLAN.md](../../PLAN.md). Evidence 
 disputes opened by the creator are Phase 4.
 
 ```bash
-npm test -w @arcedia/trades   # 23 tests (states, deadlines, simultaneous actions, disputes)
+npm test -w @arcedia/trades   # 24 tests (states, deadlines, simultaneous actions, disputes)
 ```

@@ -8,5 +8,6 @@ export * from './auth/auth.module.js';
 export * from './health/health.js';
 export * from './metrics.js';
 export * from './logging.js';
+export * from './error-tracking.js';
 export * from './bootstrap.js';
 export * from './db/pg-pool.js';

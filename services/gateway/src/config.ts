@@ -1,6 +1,7 @@
 import {
   developmentFlag,
   isProduction,
+  numberEnv,
   optionalServiceEnv,
   redisUrlEnv,
   secretEnv,
@@ -31,7 +32,7 @@ const DEFAULT_PORTS: Record<ServiceName, number> = {
 };
 
 export const config = () => ({
-  port: Number(serviceEnv(S, 'PORT', '4000')),
+  port: numberEnv(S, 'PORT', 4000, { min: 0, max: 65535, integer: true }),
   redisUrl: redisUrlEnv(S),
   /** Unlocks `/api/_svc/*` for services hosted in other containers (e.g. the AI service). */
   internalKey: secretEnv(S, 'INTERNAL_API_KEY', 'dev-internal-key'),
@@ -43,12 +44,12 @@ export const config = () => ({
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean),
-  breakerThreshold: Number(serviceEnv(S, 'BREAKER_THRESHOLD', '5')),
-  breakerCooldownMs: Number(serviceEnv(S, 'BREAKER_COOLDOWN_MS', '10000')),
+  breakerThreshold: numberEnv(S, 'BREAKER_THRESHOLD', 5, { min: 1, integer: true }),
+  breakerCooldownMs: numberEnv(S, 'BREAKER_COOLDOWN_MS', 10_000, { min: 100, integer: true }),
   rateLimits: {
-    auth: Number(serviceEnv(S, 'RATE_LIMIT_AUTH', '20')),
-    write: Number(serviceEnv(S, 'RATE_LIMIT_WRITE', '120')),
-    read: Number(serviceEnv(S, 'RATE_LIMIT_READ', '600')),
+    auth: numberEnv(S, 'RATE_LIMIT_AUTH', 20, { min: 1, integer: true }),
+    write: numberEnv(S, 'RATE_LIMIT_WRITE', 120, { min: 1, integer: true }),
+    read: numberEnv(S, 'RATE_LIMIT_READ', 600, { min: 1, integer: true }),
   },
   urls: Object.fromEntries(
     SERVICES.map((name) => [

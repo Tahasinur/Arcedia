@@ -53,21 +53,32 @@ export function Messages({
   } | null>(null);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
+  const [listError, setListError] = useState('');
   const [sendBusy, setSendBusy] = useState(false);
   const listSeq = useRef(0);
   const bottom = useRef<HTMLDivElement>(null);
 
-  const loadList = useCallback((as: Side) => {
-    const seq = ++listSeq.current;
-    return call<Conversation[]>(`/api/bff/conversations?as=${as}`).then(
-      (res) => {
-        if (seq === listSeq.current) setList(res);
-      },
-      () => {
-        if (seq === listSeq.current) setList([]);
-      },
-    );
-  }, []);
+  const loadList = useCallback(
+    (as: Side) => {
+      const seq = ++listSeq.current;
+      setListError('');
+      return call<Conversation[]>(`/api/bff/conversations?as=${as}`).then(
+        (res) => {
+          if (seq === listSeq.current) {
+            setListError('');
+            setList(res);
+          }
+        },
+        (err: Error) => {
+          if (seq === listSeq.current) {
+            setListError(err.message || t('loadError'));
+            setList([]);
+          }
+        },
+      );
+    },
+    [t],
+  );
 
   // Open the thread and show the list for the side (buyer/seller) it belongs to.
   useEffect(() => {
@@ -189,7 +200,24 @@ export function Messages({
                   </span>
                 </li>
               ))}
-            {list?.length === 0 && <li className="p-4 text-sm text-stone-500">{t('empty')}</li>}
+            {listError && (
+              <li className="space-y-2 p-4 text-sm" role="alert">
+                <p className="text-rose-700">{listError}</p>
+                <button
+                  type="button"
+                  className="btn-outline min-h-[36px] px-3 py-1 text-xs"
+                  onClick={() => {
+                    setList(null);
+                    void loadList(side);
+                  }}
+                >
+                  {t('retry')}
+                </button>
+              </li>
+            )}
+            {!listError && list?.length === 0 && (
+              <li className="p-4 text-sm text-stone-500">{t('empty')}</li>
+            )}
             {list?.map((c) => (
               <li key={c._id}>
                 <Link

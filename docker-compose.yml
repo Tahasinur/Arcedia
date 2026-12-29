@@ -39,13 +39,15 @@ services:
       retries: 20
 
   mailpit:
-    image: axllent/mailpit
+    image: axllent/mailpit:v1.22
     ports: ['127.0.0.1:8025:8025'] # inbox UI for the emails the demo sends
 
   api:
     build: { context: ., dockerfile: deploy/api/Dockerfile }
     environment:
       <<: *shared
+      NODE_ENV: ${NODE_ENV:-development}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
       PORT: '4000'
       DATABASE_URL: postgres://arcedia:arcedia@postgres:5432/arcedia
       AI_URL: http://ai:8000

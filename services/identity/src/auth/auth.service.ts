@@ -321,11 +321,17 @@ export class AuthService {
     return { recoveryCodes: codes };
   }
 
-  async disableTotp(userId: string, code: string, meta: RequestMeta) {
+  async disableTotp(userId: string, code: string, meta: RequestMeta, password?: string) {
     const [user] = await this.db.select().from(users).where(eq(users.id, userId));
     if (!user) throw new NotFoundException();
     if (!user.totpEnabled || !user.totpSecret)
       throw new BadRequestException('Two-factor authentication is off');
+    if (user.passwordHash) {
+      if (!password) throw new BadRequestException('Current password is required');
+      if (!(await verify(user.passwordHash, password))) {
+        throw new UnauthorizedException('Current password is incorrect');
+      }
+    }
     await this.throttle.spendCodeAttempt(userId);
     const totpStep = await this.totp.verifyStep(user.totpSecret, code);
     if (totpStep !== null) {

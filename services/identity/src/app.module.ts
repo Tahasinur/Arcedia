@@ -14,7 +14,7 @@ import { GoogleService } from './auth/google.service.js';
 import { LoginThrottleService } from './auth/login-throttle.service.js';
 import { TokensService } from './auth/tokens.service.js';
 import { TotpService } from './auth/totp.service.js';
-import { config } from './config.js';
+import { CONFIG, type IdentityConfig } from './config.js';
 import { ConfigModule } from './config.module.js';
 import { DatabaseModule } from './db/database.module.js';
 import { JwksController } from './keys/jwks.controller.js';
@@ -24,30 +24,31 @@ import { StoresController } from './stores/stores.controller.js';
 import { StoresService } from './stores/stores.service.js';
 import { UsersController } from './users/users.controller.js';
 
-const settings = config();
-// One KeysService instance shared by the global guard and the controllers.
-const keys = new KeysService(settings);
-
 @Module({
   imports: [
     loggingModule('identity'),
-    HealthModule,
-    EventBusModule.forRoot({
-      service: 'identity',
-      redisUrl: settings.redisUrl,
-      consume: settings.consumeEvents,
-    }),
-    AuthModule.forRoot({
-      internalKey: settings.internalKey,
-      // Identity verifies with its own key; the others fetch /.well-known/jwks.json.
-      localKey: () => keys.publicKey(),
-    }),
     ConfigModule,
+    HealthModule,
+    EventBusModule.forRootAsync({
+      inject: [CONFIG],
+      useFactory: (cfg: IdentityConfig) => ({
+        service: 'identity',
+        redisUrl: cfg.redisUrl,
+        consume: cfg.consumeEvents,
+      }),
+    }),
+    AuthModule.forRootAsync({
+      inject: [CONFIG, KeysService],
+      useFactory: (cfg: IdentityConfig, keys: KeysService) => ({
+        internalKey: cfg.internalKey,
+        // Identity verifies with its own key; the others fetch /.well-known/jwks.json.
+        localKey: () => keys.publicKey(),
+      }),
+    }),
     DatabaseModule,
   ],
   controllers: [AuthController, UsersController, StoresController, AdminController, JwksController],
   providers: [
-    { provide: KeysService, useFactory: () => keys },
     TokensService,
     AuthService,
     TotpService,

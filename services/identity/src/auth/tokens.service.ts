@@ -146,13 +146,25 @@ export class TokensService implements OnModuleInit, OnModuleDestroy {
     if (!user || user.status !== 'active') throw new UnauthorizedException('Account disabled');
 
     return this.db.transaction(async (tx) => {
+      const now = new Date();
+      const [freshUser] = await tx.select().from(users).where(eq(users.id, row.userId));
+      if (!freshUser || freshUser.status !== 'active') {
+        throw new UnauthorizedException('Account disabled');
+      }
       const rotated = await tx
         .update(refreshTokens)
-        .set({ rotatedAt: new Date() })
-        .where(and(eq(refreshTokens.id, row.id), isNull(refreshTokens.rotatedAt)))
+        .set({ rotatedAt: now })
+        .where(
+          and(
+            eq(refreshTokens.id, row.id),
+            isNull(refreshTokens.rotatedAt),
+            isNull(refreshTokens.revokedAt),
+            gt(refreshTokens.expiresAt, now),
+          ),
+        )
         .returning({ id: refreshTokens.id });
       if (rotated.length === 0) throw new UnauthorizedException('Session already refreshed');
-      return this.issue(user, meta, row.familyId, { interactive: false, tx });
+      return this.issue(freshUser, meta, row.familyId, { interactive: false, tx });
     });
   }
 

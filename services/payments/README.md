@@ -70,5 +70,5 @@ The demo runs without Stripe credentials, using Stripe's own test numbers:
 Numbers are validated with Luhn, expiry and CVC checks; only the last 4 digits are stored.
 
 ```bash
-npm test -w @arcedia/payments   # 22 tests (held money, payout and refund at once, recovery, test cards, saved cards)
+npm test -w @arcedia/payments   # 29 tests (held money, payout and refund at once, recovery, test cards, saved cards)
 ```
