@@ -12,7 +12,6 @@ import {
   IsObject,
   IsOptional,
   IsString,
-  IsUrl,
   Length,
   Matches,
   Max,
@@ -41,6 +40,8 @@ import { CATEGORIES } from '@arcedia/demo-data';
 
 /** A web address, or one of the covers served by the web app. */
 const IMAGE = /^(https:\/\/[^\s"'<>]+|\/listings\/[a-z0-9-]+\.webp)$/;
+/** HTTPS URL or bundled demo preview served by the web app. */
+const PREVIEW_MEDIA = /^(https:\/\/[^\s"'<>]+|\/demo\/[a-z0-9-]+\.(wav|mp3|ogg|glb|mp4|webm))$/;
 
 export class PriceDto {
   @ApiProperty({ example: 1900, description: 'Minor units (cents); 0 allowed for free/pwyw' })
@@ -128,19 +129,19 @@ export class DetailsDto implements ListingDetails {
 export class PreviewsDto {
   @IsOptional()
   @ValidateIf((_, v) => v !== null && v !== '')
-  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @Matches(PREVIEW_MEDIA, { message: 'Audio preview must be an HTTPS URL or bundled demo asset' })
   @MaxLength(500)
   audioUrl?: string | null;
 
   @IsOptional()
   @ValidateIf((_, v) => v !== null && v !== '')
-  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @Matches(PREVIEW_MEDIA, { message: '3D preview must be an HTTPS URL or bundled demo asset' })
   @MaxLength(500)
   model3dUrl?: string | null;
 
   @IsOptional()
   @ValidateIf((_, v) => v !== null && v !== '')
-  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @Matches(PREVIEW_MEDIA, { message: 'Video preview must be an HTTPS URL or bundled demo asset' })
   @MaxLength(500)
   videoUrl?: string | null;
 }

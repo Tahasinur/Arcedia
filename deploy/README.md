@@ -38,19 +38,45 @@ arcedia-web ──────► arcedia-api  (one Node process, ~220 MB)
 - **Cold starts**: a free instance sleeps after 15 minutes without visitors and takes about a
   minute to wake up. Trade deadlines are checked again as soon as the API wakes.
 
-### Put it online
+### Put it online ($0/month free stack)
 
-1. **Neon** (neon.com): create a free project in Singapore and copy its connection string.
-2. **MongoDB Atlas** (mongodb.com/atlas): create a free cluster in Singapore, add a database
+Everything in Arcedia — authentication, 2FA, AI assistant, SafeTrade escrow vault, PDF licenses/invoices, Bangladesh BDT (bKash/Nagad/Rocket) sandbox, Stripe test mode, realtime chat, DMCA triage, and all seeded demo data — runs on **100% free tiers** without removing any security controls:
+
+| Layer | Free Provider | Free Limits | What runs there |
+|---|---|---|---|
+| **PostgreSQL (4 DBs)** | **Neon** (neon.com) | 0.5 GB storage, auto-suspend | `identity`, `orders`, `payments`, `trades` (auto-created + migrated + seeded on boot) |
+| **MongoDB** | **MongoDB Atlas M0** (mongodb.com/atlas) | 512 MB shared cluster | `catalog`, `engagement`, `ai` search index (auto-seeded on boot) |
+| **Backend API + AI + Web** | **Render** (render.com) | 3 Free Docker Web Services (512 MB RAM each) | `arcedia-api` (bundled 6 NestJS services + Gateway), `arcedia-ai` (FastAPI), `arcedia-web` (Next.js 16) |
+| **Google OAuth** *(optional)* | **Google Cloud Auth Platform** | Free (no billing required) | Real "Continue with Google" PKCE login |
+| **AI Assistant** *(optional)* | **Google AI Studio** (`GEMINI_API_KEY`) | Free tier RPM/day | Live Gemini chat & copywriter (falls back to built-in search assistant if omitted) |
+| **Email OTP** *(optional)* | **Brevo / Resend** (`SMTP_URL`) | Free 300/day (Brevo) or 100/day (Resend) | Live 6-digit email verification OTP for newly registered accounts (seeded accounts are pre-verified) |
+| **Persistent Vault** *(optional)* | **Cloudflare R2** (`S3_*`) | Free 10 GB/month | Persistent SafeTrade deliverables across container restarts (falls back to private `/tmp/arcedia-files` vault if omitted) |
+
+1. **Neon** (neon.com): create a free project in Singapore and copy its **direct** connection string.
+2. **MongoDB Atlas** (mongodb.com/atlas): create a free M0 cluster in Singapore, add a database
    user, allow access from anywhere (`0.0.0.0/0`, because free Render services have no fixed
    address), then copy the *Drivers* connection string and put the user's password in it.
-3. **Render** (render.com): *New → Blueprint*, choose this repository and the branch, then paste
-   the Neon string into `DATABASE_URL` and the Atlas string into both `MONGODB_URI` boxes.
+3. **Generate `JWT_PRIVATE_KEY`** (required in production — RS256 keypair, never committed):
+   ```bash
+   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 | base64 -w0
+   ```
+   *(On macOS/PowerShell without `-w0`, remove newlines so it is one single line of base64.)*
+4. **Render** (render.com): *New → Blueprint*, choose this repository and your branch (`feat/arcedia-dev`), then paste:
+   - `DATABASE_URL` → Neon connection string
+   - `MONGODB_URI` → MongoDB Atlas connection string (on both `arcedia-api` and `arcedia-ai`)
+   - `JWT_PRIVATE_KEY` → the base64 RS256 key from step 3
+   - `CORS_ORIGINS` → your `https://<arcedia-web>.onrender.com` URL (or leave blank to default to `SITE_URL`)
+   - `GOOGLE_REDIRECT_URIS` → `https://<arcedia-web>.onrender.com/api/auth/google/callback` (if using Google OAuth)
 
-Never commit these strings. The demo accounts are created on the first start; the sign-in page has
-a button for the buyer and the seller. Everyone who opens the site can use those two, so they must
-only hold demo data. The admin is private: sign in as `admin@arcedia.dev` with the `ADMIN_PASSWORD`
-that Render shows under the environment of `arcedia-api`.
+Never commit these strings. On the first boot, all 6 services automatically seed **realistic demo data across every sector**:
+- **Accounts & Stores:** 14 users (buyers, sellers, admin — all pre-verified) & 8 creator studios with Partner/Verified tiers, completed trade counts, social links, and availability settings.
+- **Catalog & Previews:** 64 listings including bundled playable Audio waveform previews (`/demo/preview-chiptune.wav`), interactive 3D model viewers, Free/PWYW/Bundle badges, semantic version history (`v1.2.0`), commission add-ons, and sample Moderation Reports + DMCA Claims for `/en/admin?tab=dmca`.
+- **Orders & Coupons:** 80 historical orders + 4 live promo codes (`WELCOME15`, `DEMO20`, `INDIE10`, `LAUNCH5`) for `/en/checkout`.
+- **Payments & KYC:** Simulated cards + Bangladesh BDT SSLCommerz sandbox (`bKash`/`Nagad`/`Rocket`), saved Visa test cards, cross-border payout profiles (`Payoneer`/`Wise`/`bKash`/`Stripe` + `W-8BEN`/`W-9`/`BD_TIN` KYC), and 1 resolved chargeback record.
+- **SafeTrade Phase 3 & Library:** 80+ trades with active milestones, open/escalated disputes, and pre-seeded malware-scanned vault deliverables (unlocked in `/en/account/library` with 60s signed downloads + `%PDF-1.4` licenses, and escrow-locked on active `reviewing` trades).
+- **Engagement:** Reviews, creator follows, buyer wishlist with price drops, trade-linked conversations, and live notifications.
+
+The sign-in page has one-click buttons for **Demo Buyer** and **Demo Seller**. The **Admin** account stays private (`DEMO_ADMIN=false`): sign in as `admin@arcedia.dev` with the `ADMIN_PASSWORD` that Render generates under `arcedia-api → Environment` (or temporarily set `DEMO_ADMIN=true` during a live university grading demo, then flip it back to `false`).
 
 Settings on `arcedia-api` that decide what is public:
 

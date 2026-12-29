@@ -88,8 +88,8 @@ export class SeedService implements OnApplicationBootstrap {
             ],
           );
           await client.query(
-            `INSERT INTO order_lines (order_id, seller_order_id, product_id, sku, title, image, options, quantity, unit_price, tax_rate, total, listing_type, delivery_days, revisions)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+            `INSERT INTO order_lines (order_id, seller_order_id, product_id, sku, title, image, options, quantity, unit_price, tax_rate, total, listing_type, delivery_days, revisions, brief, license, asset_version)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
             [
               o.id,
               l.sellerOrderId,
@@ -105,6 +105,9 @@ export class SeedService implements OnApplicationBootstrap {
               l.listingType,
               l.deliveryDays,
               l.revisions,
+              l.listingType === 'commission' ? (o.brief ?? null) : null,
+              l.unitPriceUsd >= 2500 ? 'commercial' : 'personal',
+              '1.2.0',
             ],
           );
         }
@@ -119,6 +122,29 @@ export class SeedService implements OnApplicationBootstrap {
           );
       }
       await client.query("SELECT setval('order_number', 5000)");
+      // Seed active promo coupons so checkout discount flow works live out-of-the-box.
+      const demoCoupons = [
+        ['WELCOME15', null, 'percent', 15, 1000, 500, 14],
+        ['DEMO20', null, 'percent', 20, 0, null, 4],
+        ['INDIE10', STORES[0].id, 'percent', 10, 500, 200, 6],
+        ['LAUNCH5', STORES[1].id, 'fixed_usd', 500, 1500, 100, 3],
+      ] as const;
+      for (const [
+        code,
+        storeId,
+        discountType,
+        discountValue,
+        minOrderUsd,
+        maxUses,
+        usedCount,
+      ] of demoCoupons) {
+        await client.query(
+          `INSERT INTO coupons (code, store_id, discount_type, discount_value, min_order_usd, max_uses, used_count, active)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,true)
+           ON CONFLICT DO NOTHING`,
+          [code, storeId, discountType, discountValue, minOrderUsd, maxUses, usedCount],
+        );
+      }
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');

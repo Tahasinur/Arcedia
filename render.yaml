@@ -57,6 +57,13 @@ services:
         generateValue: true
       - key: SIMULATED_PAYMENTS # no real money; not needed once Stripe test keys are set
         value: 'true'
+      - key: SSLCOMMERZ_SANDBOX # enables Bangladesh BDT (bKash/Nagad/Rocket) sandbox demo out of the box
+        value: 'true'
+      - key: PUBLIC_GATEWAY_URL # used for SSLCommerz IPN callbacks
+        fromService:
+          name: arcedia-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: AI_URL
         fromService:
           name: arcedia-ai

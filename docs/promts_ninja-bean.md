@@ -154,3 +154,22 @@ A chronological, professional record of all prompts given during development on 
 
 **Summary of Actions:**
 - Executed the Final Stage commercial launch readiness gate: full dependency vulnerability audit (`npm audit`), cross-workspace build/lint/format/coverage/PG16 E2E sign-off, live browser verification of commercial routes (`360×800` mobile & `1280×800` desktop) including `/robots.txt`, `/sitemap.xml`, and `/en/dmca`, and finalized the Commercial Launch Sign-Off & Production Deployment Checklist in `docs/Update.md`.
+
+### Prompt 13 — Free Hosting Readiness & Full-Sector Demo Seed Data
+
+**Prompt:**
+> look i think curently we need to look if the full system is possible to host freely
+> and also the auth and rest of things
+> as it it a uni project we need to show the whole application i am not saying we will remove the squrity issues
+>
+> we need to add dummy datas in every sectors just to show thigns are working
+>
+> like all features are live and fully working thats all
+>
+> work only on my repo
+>
+> as we will not get real uasers here
+
+**Summary of Actions:**
+- Verified and hardened the 100% free hosting blueprint (`render.yaml`, `deploy/api/server.mjs`, `deploy/README.md`) for Render Free + Neon Postgres Free + MongoDB Atlas M0 Free while preserving all security controls (added `SSLCOMMERZ_SANDBOX`, `PUBLIC_GATEWAY_URL`, writable `FILE_STORAGE_DIR`, and step-by-step free-tier deployment guide).
+- Expanded automatic demo seeding across all 6 backend services (`identity`, `catalog`, `orders`, `payments`, `trades`, `engagement`) plus a bundled playable chiptune audio preview (`apps/web/public/demo/preview-chiptune.wav`) so every feature sector (Partner/Verified tiers, store settings & social links, Audio/3D previews, Free/PWYW/Bundles, asset versions, DMCA & moderation reports, live checkout promo coupons `WELCOME15`/`DEMO20`/`INDIE10`/`LAUNCH5`, cross-border Payoneer/Wise/bKash KYC profiles & resolved chargeback, SafeTrade Phase 3 vault deliverables & commission milestones, creator follows, wishlist price drops, trade-linked chat, and notifications) is populated out-of-the-box without weakening any security rule.

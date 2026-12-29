@@ -70,7 +70,7 @@ export class SeedService implements OnApplicationBootstrap {
       await tx
         .insert(stores)
         .values(
-          STORES.map((s) => ({
+          STORES.map((s, idx) => ({
             id: s.id,
             ownerId: s.ownerId,
             name: s.name,
@@ -79,8 +79,20 @@ export class SeedService implements OnApplicationBootstrap {
             description: s.description.en,
             accentColor: s.accent,
             payoutsEnabled: true,
-            verifiedTier: 'verified' as const,
-            completedTradesCount: 12,
+            vacationMode: false,
+            pauseCommissions: idx === STORES.length - 1,
+            maxCommissionSlots: [5, 4, 3, 6, 4, 3, 5, 2][idx % 8],
+            socialLinks: {
+              website: `https://${s.slug}.arcedia.dev`,
+              itch: `https://${s.slug}.itch.io`,
+              github: `https://github.com/${s.slug}`,
+              ...(idx % 2 === 0 && { twitter: `https://x.com/${s.slug.replace(/-/g, '_')}` }),
+              ...(idx % 2 === 1 && { artstation: `https://artstation.com/${s.slug}` }),
+            },
+            verifiedTier: (idx < 2 ? 'partner' : idx < 6 ? 'verified' : 'none') as
+              'partner' | 'verified' | 'none',
+            completedTradesCount: [42, 31, 24, 18, 15, 11, 6, 4][idx % 8],
+            dmcaStrikes: 0,
           })),
         )
         .onConflictDoNothing();

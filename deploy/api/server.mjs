@@ -7,6 +7,8 @@
  * Environment (see render.yaml): DATABASE_URL (one Neon/Postgres server; a database per
  * service is created here if missing), MONGODB_URI, REDIS_URL (optional), INTERNAL_API_KEY, AI_URL…
  */
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import pg from 'pg';
 
 const env = process.env;
@@ -73,6 +75,14 @@ function configure() {
   // in this process (every service shares it).
   setDefault('REDIS_URL', 'disabled');
   if (env.AI_URL) setDefault('GATEWAY_AI_URL', env.AI_URL);
+  // Default CORS and Google OAuth redirect allowlist to the deployed SITE_URL when not overridden.
+  if (env.SITE_URL) {
+    const origin = env.SITE_URL.replace(/\/+$/, '');
+    setDefault('CORS_ORIGINS', origin);
+    setDefault('GOOGLE_REDIRECT_URIS', `${origin}/api/auth/google/callback`);
+  }
+  // SafeTrade private vault directory (writable on read-only/ephemeral container roots unless S3/R2 is set).
+  setDefault('FILE_STORAGE_DIR', join(tmpdir(), 'arcedia-files'));
   // Postgres pools share one small server: keep them modest.
   setDefault('PG_POOL_MAX', '4');
 }
