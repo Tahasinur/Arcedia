@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { ScrollReveal } from '@/components/motion/ScrollReveal';
 import { StaggerText } from '@/components/motion/StaggerText';
-import { WebGLHero } from '@/components/motion/WebGLHero';
+import { WebGLHero, type HeroGlassCard } from '@/components/motion/WebGLHero';
 import { ProductRail } from '@/components/ProductRail';
 import { TradeWindow } from '@/components/TradeWindow';
 import { Link } from '@/i18n/navigation';
@@ -27,20 +27,57 @@ export default async function HomePage({ params }: PageProps<'/[locale]'>) {
     : [];
   const featured = home?.bestSellers.find((p) => p.listingType === 'asset' && p.image);
 
+  // Build real in-app frosted glass option cards for the 3D WebGL hero fan.
+  const allListings = home
+    ? [...home.bestSellers, ...home.newArrivals, ...home.commissions, ...home.deals]
+    : [];
+  const heroCards: HeroGlassCard[] = home
+    ? home.categories.slice(0, 8).map((c, idx) => {
+        const match = allListings.find((p) => p.category === c.slug && p.image);
+        const fallbackImg = allListings[idx % Math.max(1, allListings.length)]?.image;
+        return {
+          slug: c.slug,
+          title: c.name[locale],
+          subtitle: t('products', { count: c.count }),
+          href: `/search?category=${c.slug}`,
+          image: match?.image ?? fallbackImg ?? featured?.image ?? null,
+        };
+      })
+    : [
+        { slug: 'mods', title: 'Mods', subtitle: t('heroCta'), href: '/search?category=mods' },
+        { slug: 'maps', title: 'Maps', subtitle: t('heroCta'), href: '/search?category=maps' },
+        {
+          slug: 'models-3d',
+          title: '3D Models',
+          subtitle: t('heroCta'),
+          href: '/search?category=models-3d',
+        },
+        {
+          slug: 'art-2d',
+          title: '2D Art',
+          subtitle: t('heroCta'),
+          href: '/search?category=art-2d',
+        },
+        { slug: 'audio', title: 'Audio', subtitle: t('heroCta'), href: '/search?category=audio' },
+      ];
+
   return (
     <>
-      {/* Hero: 12-column grid, ONE big line (letter-by-letter), ONE button, WebGL 3D showcase */}
+      {/* Hero: 12-column grid, ONE big line (letter-by-letter), ONE pill button, 3D WebGL glass option cards */}
       <section className="relative overflow-hidden bg-night text-white">
         <div className="container-12 grid-12 items-center py-14 lg:py-20">
-          <div className="col-span-4 sm:col-span-8 lg:col-span-7">
+          <div className="relative z-20 col-span-4 sm:col-span-8 lg:col-span-5">
             <StaggerText
               text={t('heroTitle')}
               as="h1"
-              className="type-display max-w-2xl text-white"
+              className="type-display max-w-xl text-white"
             />
-            <p className="type-body mt-5 max-w-lg text-stone-300">{t('heroSubtitle')}</p>
+            <p className="type-body mt-5 max-w-md text-stone-300">{t('heroSubtitle')}</p>
             <div className="mt-8 flex flex-wrap items-center gap-6">
-              <Link href="/search?type=asset" className="btn-primary group px-7 py-3.5 text-base">
+              <Link
+                href="/search?type=asset"
+                className="btn-primary group rounded-full px-7 py-3.5 text-base"
+              >
                 <span>{t('heroCta')}</span>
                 <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
               </Link>
@@ -52,8 +89,8 @@ export default async function HomePage({ params }: PageProps<'/[locale]'>) {
               </Link>
             </div>
           </div>
-          <div className="col-span-4 sm:col-span-8 lg:col-span-5">
-            <WebGLHero label={t('heroTitle')} />
+          <div className="col-span-4 sm:col-span-8 lg:col-span-7">
+            <WebGLHero cards={heroCards} label={t('heroTitle')} />
           </div>
         </div>
       </section>
