@@ -118,9 +118,18 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
     if (postUpdate.status === 'ok') authState.renewed = postUpdate.tokens;
   }
 
+  const headers: Record<string, string> = {
+    'Content-Type': upstream.headers.get('content-type') ?? 'application/json',
+  };
+  const disposition = upstream.headers.get('content-disposition');
+  if (disposition) headers['Content-Disposition'] = disposition;
+  const noSniff = upstream.headers.get('x-content-type-options');
+  if (noSniff) headers['X-Content-Type-Options'] = noSniff;
+  const cacheControl = upstream.headers.get('cache-control');
+  if (cacheControl) headers['Cache-Control'] = cacheControl;
   const response = new NextResponse(upstream.status === 204 ? null : upstream.body, {
     status: upstream.status,
-    headers: { 'Content-Type': upstream.headers.get('content-type') ?? 'application/json' },
+    headers,
   });
   applySessionCookies(response);
   if (newCart) {

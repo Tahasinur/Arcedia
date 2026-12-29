@@ -132,6 +132,16 @@ export function ProductForm({
     const values = Array.from(new Set(list(optionValues)));
     const finalRows = syncedRows(cleanOptionName, optionValues, rows);
     setRows(finalRows);
+    const previewUrl = (name: string) => {
+      const raw = String(form.get(name) ?? '').trim();
+      return raw || null;
+    };
+    const previews = {
+      audioUrl: previewUrl('audioUrl'),
+      model3dUrl: previewUrl('model3dUrl'),
+      videoUrl: previewUrl('videoUrl'),
+    };
+    const hasPreview = Boolean(previews.audioUrl || previews.model3dUrl || previews.videoUrl);
     const body = {
       title: form.get('title'),
       description: form.get('description'),
@@ -147,6 +157,10 @@ export function ProductForm({
         revisions: type === 'commission' ? number('revisions') : null,
       },
       images,
+      ...(product || hasPreview ? { previews } : {}),
+      ...(type === 'commission'
+        ? { requireAcceptance: form.get('requireAcceptance') === 'on' }
+        : {}),
       price: { amount: toMinor(form.get('price')), currency },
       ...(form.get('compareAt')
         ? { compareAt: { amount: toMinor(form.get('compareAt')), currency } }
@@ -383,6 +397,15 @@ export function ProductForm({
                 className="field"
               />
             </div>
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-3 sm:col-span-2">
+              <input
+                type="checkbox"
+                name="requireAcceptance"
+                defaultChecked={product?.requireAcceptance ?? true}
+                className="h-5 w-5 shrink-0 accent-accent-600"
+              />
+              <span className="text-sm font-medium">{t('fields.requireAcceptance')}</span>
+            </label>
           </>
         )}
       </section>
@@ -474,6 +497,52 @@ export function ProductForm({
             </div>
           </div>
         )}
+      </section>
+
+      <section className="card space-y-3 p-6">
+        <p className="font-semibold">{t('fields.previews')}</p>
+        <p className="text-sm text-stone-500">{t('fields.previewsHelp')}</p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className="label" htmlFor="audioUrl">
+              {t('fields.audioPreview')}
+            </label>
+            <input
+              id="audioUrl"
+              name="audioUrl"
+              type="url"
+              placeholder="https://…/preview.mp3"
+              defaultValue={product?.previews?.audioUrl ?? ''}
+              className="field"
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="model3dUrl">
+              {t('fields.model3dPreview')}
+            </label>
+            <input
+              id="model3dUrl"
+              name="model3dUrl"
+              type="url"
+              placeholder="https://…/model.glb"
+              defaultValue={product?.previews?.model3dUrl ?? ''}
+              className="field"
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="videoUrl">
+              {t('fields.videoPreview')}
+            </label>
+            <input
+              id="videoUrl"
+              name="videoUrl"
+              type="url"
+              placeholder="https://…/demo.mp4"
+              defaultValue={product?.previews?.videoUrl ?? ''}
+              className="field"
+            />
+          </div>
+        </div>
       </section>
 
       <section className="card grid gap-4 p-4 sm:grid-cols-3 sm:p-6">

@@ -23,6 +23,8 @@ export interface OrderLineEvent {
   quantity: number;
   /** Unit price in the order currency, tax included, minor units. */
   unitPrice: number;
+  brief?: string | null;
+  referenceUrls?: string[];
 }
 
 export interface TradeEvent {
@@ -64,6 +66,13 @@ export interface EventPayloads {
     oldPriceUsd: number;
     newPriceUsd: number;
   };
+  'product.version_released': {
+    productId: string;
+    storeId: string;
+    title: string;
+    version: string;
+    changelog: string;
+  };
   'stock.reserved': { orderId: string };
   'stock.rejected': { orderId: string; reason: string; sku?: string };
   'stock.released': { orderId: string };
@@ -86,6 +95,7 @@ export interface EventPayloads {
     buyerId: string;
     status:
       | 'pending_payment'
+      | 'pending_acceptance'
       | 'paid'
       | 'in_progress'
       | 'reviewing'

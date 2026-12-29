@@ -48,33 +48,35 @@ export class DisputesService {
     input: { tradeId: string; reason: string; description: string; amount?: number },
   ) {
     const { trade, role } = await this.trades.forUser(input.tradeId, user);
-    if (role !== 'buyer') throw new ForbiddenException();
+    if (role !== 'buyer' && role !== 'seller') throw new ForbiddenException();
     const requested = Math.min(input.amount ?? trade.amount, trade.amount);
+    const initialStatus = role === 'seller' ? 'escalated' : 'open';
     let id = '';
-    await this.trades.move(trade.id, 'dispute', 'buyer', {
+    await this.trades.move(trade.id, 'dispute', role, {
       note: input.description,
       within: async (tx) => {
         const { rows } = await tx.query<{ id: string }>(
-          `INSERT INTO disputes (trade_id, order_id, seller_order_id, store_id, buyer_id, reason, description, requested_amount, max_amount, currency, seller_deadline)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now() + $11 * interval '1 minute') RETURNING id`,
+          `INSERT INTO disputes (trade_id, order_id, seller_order_id, store_id, buyer_id, reason, description, requested_amount, max_amount, currency, status, seller_deadline)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, now() + $12 * interval '1 minute') RETURNING id`,
           [
             trade.id,
             trade.orderId,
             trade.sellerOrderId,
             trade.storeId,
-            user.sub,
+            trade.buyerId,
             input.reason,
             input.description,
             requested,
             trade.amount,
             trade.currency,
+            initialStatus,
             this.config.sellerResponseMinutes,
           ],
         );
         id = rows[0].id;
         await tx.query(
-          `INSERT INTO dispute_messages (dispute_id, author_id, author_role, text) VALUES ($1,$2,'buyer',$3)`,
-          [id, user.sub, input.description],
+          `INSERT INTO dispute_messages (dispute_id, author_id, author_role, text) VALUES ($1,$2,$3,$4)`,
+          [id, user.sub, role, input.description],
         );
         await stageEvent(
           tx,

@@ -45,7 +45,7 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
     items: [],
     page: 1,
   };
-  const [related, reviews, user, reputation] = await Promise.all([
+  const [related, reviews, user, reputation, queue] = await Promise.all([
     // Semantic neighbours from the AI service; the catalog's same-category list as fallback.
     api<{ items: ProductSummary[] }>(
       `/ai/similar/${product.id}?currency=${product.currency}&limit=4`,
@@ -66,6 +66,12 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
       auth: false,
       revalidate: 60,
     }).catch(() => null),
+    product.listingType === 'commission'
+      ? api<{ activeCommissions: number; maxSlots: number; openSlots: number; accepting: boolean }>(
+          `/trades/stores/${product.store.id}/queue`,
+          { auth: false, revalidate: 30 },
+        ).catch(() => null)
+      : Promise.resolve(null),
   ]);
   const commission = product.listingType === 'commission';
 
@@ -101,7 +107,7 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
       <div className="grid gap-10 lg:grid-cols-2">
-        <Gallery images={product.images} title={product.title} />
+        <Gallery images={product.images} title={product.title} previews={product.previews} />
         <div className="space-y-6">
           <div>
             <h1 className="text-3xl leading-tight font-bold sm:text-4xl">{product.title}</h1>
@@ -111,6 +117,18 @@ export default async function ProductPage({ params }: PageProps<'/[locale]/p/[sl
                 {t('reviews', { count: product.rating.count })}
               </a>
               <span>{t('sold', { count: product.salesCount })}</span>
+              {product.assetVersion && (
+                <span className="rounded bg-accent-50 px-2 py-0.5 font-mono text-xs font-semibold text-accent-700">
+                  v{product.assetVersion}
+                </span>
+              )}
+              {queue && (
+                <span
+                  className={`rounded px-2 py-0.5 text-xs font-semibold ${queue.accepting ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}
+                >
+                  {t('queueSlots', { open: queue.openSlots, max: queue.maxSlots })}
+                </span>
+              )}
             </div>
           </div>
           <div>

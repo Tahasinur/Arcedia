@@ -6,16 +6,19 @@ import {
   ArrayUnique,
   Equals,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsObject,
   IsOptional,
   IsString,
+  IsUrl,
   Length,
   Matches,
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import {
@@ -120,6 +123,48 @@ export class DetailsDto implements ListingDetails {
   revisions: number | null = null;
 }
 
+export class PreviewsDto {
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(500)
+  audioUrl?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(500)
+  model3dUrl?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(500)
+  videoUrl?: string | null;
+}
+
+export class AddonDto {
+  @IsString()
+  @Length(2, 80)
+  name: string;
+
+  @IsInt()
+  @Min(100)
+  @Max(500_000)
+  priceUsd: number;
+}
+
+export class PublishVersionDto {
+  @ApiProperty({ example: '1.1.0' })
+  @Matches(/^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/, { message: 'Use semantic version e.g. 1.1.0' })
+  version: string;
+
+  @ApiProperty({ example: 'Added Godot 4.4 tilemap collision presets' })
+  @IsString()
+  @Length(3, 1000)
+  changelog: string;
+}
+
 export class CreateProductDto {
   @ApiProperty({ example: 'Mossy Ruins Tileset' })
   @IsString()
@@ -159,6 +204,37 @@ export class CreateProductDto {
   @ArrayMaxSize(15)
   @IsString({ each: true })
   tags?: string[];
+
+  @ApiPropertyOptional({ type: PreviewsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PreviewsDto)
+  previews?: PreviewsDto;
+
+  @ApiPropertyOptional({ example: '1.0.0' })
+  @IsOptional()
+  @Matches(/^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/)
+  assetVersion?: string;
+
+  @ApiPropertyOptional({ type: [AddonDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => AddonDto)
+  addons?: AddonDto[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(100)
+  @Max(500_000)
+  extraRevisionPriceUsd?: number | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  requireAcceptance?: boolean;
 
   @ApiProperty({ type: [String] })
   @IsArray()
@@ -226,6 +302,38 @@ export class UpdateProductDto {
   @ArrayMaxSize(8)
   @Matches(IMAGE, { each: true, message: 'Images must be https addresses' })
   images?: string[];
+
+  @ApiPropertyOptional({ type: PreviewsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PreviewsDto)
+  previews?: PreviewsDto;
+
+  @ApiPropertyOptional({ example: '1.0.1' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9A-Za-z._-]{1,24}$/)
+  assetVersion?: string;
+
+  @ApiPropertyOptional({ type: [AddonDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => AddonDto)
+  addons?: AddonDto[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(100)
+  @Max(500_000)
+  extraRevisionPriceUsd?: number | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  requireAcceptance?: boolean;
 
   @ApiPropertyOptional({ type: PriceDto })
   @IsOptional()

@@ -3,6 +3,7 @@ import type { Delivery, ListingType } from '@arcedia/contracts';
 import {
   bigint,
   bigserial,
+  boolean,
   index,
   integer,
   jsonb,
@@ -37,6 +38,8 @@ export const cartItems = pgTable(
     productId: varchar('product_id', { length: 64 }).notNull(),
     sku: varchar('sku', { length: 80 }).notNull(),
     quantity: integer('quantity').notNull(),
+    brief: text('brief'),
+    referenceUrls: jsonb('reference_urls').$type<string[]>().notNull().default([]),
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.cartId, t.sku] })],
@@ -56,6 +59,7 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const SELLER_ORDER_STATUSES = [
   'pending_payment',
+  'pending_acceptance',
   'paid',
   'in_progress',
   'reviewing',
@@ -161,6 +165,11 @@ export const orderLines = pgTable(
       .default('asset'),
     deliveryDays: integer('delivery_days'),
     revisions: integer('revisions'),
+    brief: text('brief'),
+    referenceUrls: jsonb('reference_urls').$type<string[]>().notNull().default([]),
+    license: varchar('license', { length: 20 }).notNull().default('personal'),
+    assetVersion: varchar('asset_version', { length: 32 }),
+    requireAcceptance: boolean('require_acceptance').notNull().default(false),
     quantity: integer('quantity').notNull(),
     unitPrice: bigint('unit_price', { mode: 'number' }).notNull(),
     taxRate: numeric('tax_rate', { precision: 5, scale: 4 }).notNull(),

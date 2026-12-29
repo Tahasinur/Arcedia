@@ -164,5 +164,22 @@ export class EventNotifications implements OnModuleInit {
         true,
       );
     });
+
+    // BIZ-10: Patch / new asset version alerts for users tracking the listing.
+    this.bus.on('product.version_released', async ({ data }) => {
+      const watchers = await this.wishlist
+        .find({ productId: data.productId })
+        .select({ userId: 1 })
+        .limit(2000)
+        .lean();
+      if (watchers.length === 0) return;
+      await this.notifications.notifyMany(
+        watchers.map((w) => w.userId),
+        'asset_updated',
+        { title: data.title, version: data.version, changelog: data.changelog },
+        '/account/library',
+        false,
+      );
+    });
   }
 }

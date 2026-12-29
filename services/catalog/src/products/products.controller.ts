@@ -3,7 +3,12 @@ import { ApiBearerAuth, ApiOperation, ApiProperty, ApiQuery, ApiTags } from '@ne
 import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString } from 'class-validator';
 import { CURRENCIES, type Currency } from '@arcedia/contracts';
 import { CurrentUser, Internal, Public, Roles, type AuthUser } from '@arcedia/service-kit';
-import { CreateProductDto, QuoteDto, UpdateProductDto } from './dto/product.dto.js';
+import {
+  CreateProductDto,
+  PublishVersionDto,
+  QuoteDto,
+  UpdateProductDto,
+} from './dto/product.dto.js';
 import { ProductQueryDto } from './dto/query.dto.js';
 import { PRODUCT_STATUSES, type ProductStatus } from './product.schema.js';
 import { ProductsService } from './products.service.js';
@@ -102,6 +107,17 @@ export class ProductsController {
   @Patch('seller/products/:id')
   update(@Param('id') id: string, @Body() dto: UpdateProductDto, @CurrentUser() user: AuthUser) {
     return this.products.update(id, dto, user);
+  }
+
+  @ApiBearerAuth()
+  @Roles('seller', 'admin')
+  @Post('seller/products/:id/versions')
+  publishVersion(
+    @Param('id') id: string,
+    @Body() dto: PublishVersionDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.products.publishVersion(id, dto, user);
   }
 
   // ----- admin -----

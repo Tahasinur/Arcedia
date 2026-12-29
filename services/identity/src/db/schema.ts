@@ -1,8 +1,10 @@
+import type { StoreSocialLinks } from '@arcedia/contracts';
 import { sql } from 'drizzle-orm';
 import {
   bigserial,
   boolean,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -96,6 +98,10 @@ export const stores = pgTable(
     accentColor: varchar('accent_color', { length: 9 }).notNull().default('#8246c1'),
     status: varchar('status', { length: 12 }).notNull().default('active'),
     payoutsEnabled: boolean('payouts_enabled').notNull().default(false),
+    vacationMode: boolean('vacation_mode').notNull().default(false),
+    pauseCommissions: boolean('pause_commissions').notNull().default(false),
+    maxCommissionSlots: integer('max_commission_slots').notNull().default(4),
+    socialLinks: jsonb('social_links').$type<StoreSocialLinks>().notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('stores_slug_key').on(t.slug), uniqueIndex('stores_owner_key').on(t.ownerId)],

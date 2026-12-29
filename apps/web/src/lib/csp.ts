@@ -19,6 +19,7 @@ export function contentSecurityPolicy(gateway: string, development = false) {
     `script-src 'self' 'unsafe-inline' https://js.stripe.com${development ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
+    "media-src 'self' https: blob:",
     "font-src 'self' data:",
     `connect-src ${connect}${development ? ' ws:' : ''}`,
     'frame-src https://js.stripe.com https://hooks.stripe.com',

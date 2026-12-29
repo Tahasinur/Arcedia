@@ -511,5 +511,47 @@ describe('Orders service (e2e)', () => {
       expect(r2.status).toBe(201);
       expect(r1.body.id).toBe(r2.body.id);
     });
+
+    it('isolates per-line commission briefs (BIZ-02) and generates a signed PDF Tax Invoice (BIZ-11)', async () => {
+      const auth = { Authorization: `Bearer ${buyer}` };
+      await addItem('CUSTOM-HERO', 1, auth).expect(204);
+      const customBrief = 'Draw a pixelated lighthouse keeper holding a glowing lantern.';
+      await http()
+        .patch('/cart/items/CUSTOM-HERO/brief')
+        .set(auth)
+        .send({ brief: customBrief, referenceUrls: ['https://example.com/ref-1.png'] })
+        .expect(204);
+
+      const { body: placed } = await http()
+        .post('/checkout')
+        .set(auth)
+        .send({ currency: 'USD', delivery: { email: DELIVERY.email } })
+        .expect(201);
+
+      const internal = await http()
+        .get(`/internal/orders/${placed.id}`)
+        .set('x-internal-key', 'dev-internal-key')
+        .expect(200);
+      expect(internal.body.sellers[0].line.brief).toBe(customBrief);
+      expect(internal.body.sellers[0].line.referenceUrls).toEqual([
+        'https://example.com/ref-1.png',
+      ]);
+
+      const pdfRes = await http()
+        .get(`/orders/${placed.id}/invoice.pdf`)
+        .set(auth)
+        .buffer(true)
+        .parse((res, cb) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c) => chunks.push(Buffer.from(c)));
+          res.on('end', () => cb(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect(pdfRes.headers['content-type']).toContain('application/pdf');
+      const pdfText = (pdfRes.body as Buffer).toString('latin1');
+      expect(pdfText.startsWith('%PDF-1.4\n')).toBe(true);
+      expect(pdfText).toContain(`Tax Invoice #${placed.number}`);
+      expect(pdfText).toContain('%%EOF');
+    });
   });
 });

@@ -13,6 +13,7 @@ export default async function SellerLayout({ children }: LayoutProps<'/[locale]/
     ['/seller/payouts', t('payouts')],
     ['/seller/disputes', t('disputes')],
     ['/seller/reviews', t('reviews')],
+    ['/seller/settings', t('settings')],
     ['/messages', t('messages')],
   ] as const;
   return (

@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 
 const COLORS: Record<string, string> = {
   pending_payment: 'bg-amber-50 text-amber-700',
+  pending_acceptance: 'bg-amber-50 text-amber-800',
   paid: 'bg-sky-50 text-sky-700',
   awaiting_payment: 'bg-amber-50 text-amber-700',
   in_progress: 'bg-sky-50 text-sky-700',

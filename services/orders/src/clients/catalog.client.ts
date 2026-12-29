@@ -18,6 +18,9 @@ export interface QuoteLine {
   listingType?: ListingType;
   deliveryDays?: number | null;
   revisions?: number | null;
+  license?: 'personal' | 'commercial';
+  assetVersion?: string;
+  requireAcceptance?: boolean;
   unitPriceUsd?: number;
   /** The creator's own taka price, when they set one. */
   unitPriceBdt?: number | null;

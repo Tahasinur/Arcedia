@@ -13,6 +13,9 @@ export function startTrades() {
     description:
       'SafeTrade: the state of every trade, its deadlines and timeline, and disputes with a ' +
       'creator response and an admin decision. It decides; payments moves the money.',
+    configure: (app) => {
+      app.useBodyParser('json', { limit: '72mb' });
+    },
   });
 }
 

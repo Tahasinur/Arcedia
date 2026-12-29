@@ -35,6 +35,12 @@ export default async function StorePage({ params }: PageProps<'/[locale]/s/[slug
       revalidate: 60,
     }).catch(() => null),
   ]);
+  const socialEntries = store.socialLinks
+    ? (Object.entries(store.socialLinks) as [string, string | undefined][]).filter(
+        (entry): entry is [string, string] =>
+          typeof entry[1] === 'string' && /^https:\/\/[^\s"'<>]+$/.test(entry[1]),
+      )
+    : [];
   return (
     <div>
       <section className="bg-white" style={{ borderTop: `6px solid ${store.accentColor}` }}>
@@ -46,7 +52,19 @@ export default async function StorePage({ params }: PageProps<'/[locale]/s/[slug
             {store.name.slice(0, 1)}
           </span>
           <div>
-            <h1 className="font-display text-4xl">{store.name}</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-4xl">{store.name}</h1>
+              {store.vacationMode && (
+                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
+                  {t('vacationBadge')}
+                </span>
+              )}
+              {store.pauseCommissions && (
+                <span className="rounded-full bg-stone-200 px-3 py-1 text-xs font-semibold text-stone-700">
+                  {t('commissionsPaused')}
+                </span>
+              )}
+            </div>
             <p className="mt-1 text-stone-600">{store.description}</p>
             <p className="mt-1 text-sm text-stone-500">
               {store.ownerName &&
@@ -59,6 +77,24 @@ export default async function StorePage({ params }: PageProps<'/[locale]/s/[slug
                   {t('replyRate', { percent: Math.round(reputation.replyRate * 100) })}
                 </span>
               </p>
+            )}
+            {socialEntries.length > 0 && (
+              <nav
+                aria-label={t('links')}
+                className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium"
+              >
+                {socialEntries.map(([key, url]) => (
+                  <a
+                    key={key}
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1 capitalize text-stone-700 hover:border-accent-500 hover:text-accent-700"
+                  >
+                    {key}
+                  </a>
+                ))}
+              </nav>
             )}
           </div>
         </div>

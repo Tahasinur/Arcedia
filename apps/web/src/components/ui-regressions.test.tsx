@@ -13,6 +13,9 @@ import { PayClient } from './commerce/PayClient';
 import { PaymentOverlay } from './payments/PaymentOverlay';
 import { TestCardForm } from './payments/TestCardForm';
 import { ProductForm } from './seller/ProductForm';
+import { Gallery } from '../app/[locale]/p/[slug]/Gallery';
+import { StoreSettingsForm } from './seller/StoreSettingsForm';
+import { TradeFilesPanel } from './trade/TradeFilesPanel';
 import { TradeActions } from './trade/TradeActions';
 import { ConfirmButton } from './ui/ConfirmButton';
 
@@ -295,6 +298,7 @@ describe('Sprint 4 & 5 React component regressions (TEST-01)', () => {
     expect(failedBanner).toHaveTextContent(/The payment was declined/i);
 
     const payBtn = await screen.findByRole('button', { name: /Pay \$24\.00/ });
+    await waitFor(() => expect(payBtn).not.toBeDisabled());
     fireEvent.click(payBtn);
 
     await waitFor(() =>
@@ -326,5 +330,144 @@ describe('Sprint 4 & 5 React component regressions (TEST-01)', () => {
     fireEvent.click(screen.getByRole('button', { name: messages.seller.fields.addImage }));
 
     expect(screen.getByRole('alert')).toHaveTextContent(messages.seller.fields.invalidImageUrl);
+  });
+
+  it('Gallery renders rich audio, 3D wireframe, and video preview tabs when configured (Sprint 6)', () => {
+    render(
+      wrap(
+        <Gallery
+          images={['/listings/cover-1.webp']}
+          title="Sci-Fi Synth & Drone Pack"
+          previews={{
+            audioUrl: 'https://cdn.example/preview.mp3',
+            model3dUrl: 'https://cdn.example/drone.glb',
+            videoUrl: 'https://cdn.example/turntable.mp4',
+          }}
+        />,
+      ),
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /Audio preview/i }));
+    expect(screen.getByText('Audio preview player')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /3D viewer/i }));
+    const wireBtn = screen.getByRole('button', { name: 'Wireframe' });
+    expect(wireBtn).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(wireBtn);
+    expect(wireBtn).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('TradeFilesPanel shows escrow-locked final files before approval and License PDF when completed (BIZ-01, BIZ-11)', async () => {
+    callMock.mockResolvedValueOnce({
+      files: [
+        {
+          id: 'f-prev',
+          tradeId: 'tr-1',
+          deliveryId: null,
+          kind: 'preview',
+          filename: 'preview.png',
+          contentType: 'image/png',
+          sizeBytes: 2048,
+          sha256: 'a'.repeat(64),
+          scanStatus: 'clean',
+          watermarked: true,
+          createdAt: '2026-12-29T00:00:00Z',
+          locked: false,
+        },
+        {
+          id: 'f-final',
+          tradeId: 'tr-1',
+          deliveryId: null,
+          kind: 'final',
+          filename: 'source.zip',
+          contentType: 'application/zip',
+          sizeBytes: 4096,
+          sha256: 'b'.repeat(64),
+          scanStatus: 'clean',
+          watermarked: false,
+          createdAt: '2026-12-29T00:00:00Z',
+          locked: true,
+        },
+      ],
+    });
+
+    render(
+      wrap(
+        <TradeFilesPanel
+          trade={{
+            id: 'tr-1',
+            reference: 'AR1234567890',
+            orderId: 'o-1',
+            orderNumber: 1001,
+            sellerOrderId: 'so-1',
+            title: 'Custom Boss Sprite',
+            image: null,
+            quantity: 1,
+            type: 'commission',
+            buyerName: 'Maya',
+            storeName: 'Pixel Foundry',
+            amount: 5000,
+            refundAmount: 0,
+            currency: 'USD',
+            state: 'reviewing',
+            brief: 'Boss sprite brief',
+            revisionsLeft: 2,
+            deliverBy: null,
+            reviewUntil: '2026-12-30T00:00:00Z',
+            settledAt: null,
+            viewerRole: 'buyer',
+            allowed: ['approve', 'request_changes'],
+            disputeId: null,
+            events: [],
+          }}
+        />,
+      ),
+    );
+
+    expect(await screen.findByText('Locked until approval')).toBeInTheDocument();
+    expect(screen.getByText('Watermarked preview')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /License certificate/i })).not.toBeInTheDocument();
+  });
+
+  it('StoreSettingsForm submits vacation mode, commission slots, and social links to PATCH /stores/mine (BIZ-13)', async () => {
+    callMock.mockResolvedValueOnce({});
+    render(
+      wrap(
+        <StoreSettingsForm
+          store={{
+            id: 'st-1',
+            name: 'Pixel Foundry',
+            slug: 'pixel-foundry',
+            description: 'Pixel art studio',
+            city: 'Dhaka',
+            logoUrl: null,
+            accentColor: '#8246c1',
+            vacationMode: false,
+            pauseCommissions: false,
+            maxCommissionSlots: 4,
+            socialLinks: {},
+          }}
+        />,
+      ),
+    );
+
+    fireEvent.click(screen.getByLabelText(/Vacation mode/i));
+    fireEvent.change(screen.getByLabelText(/Max active commission slots/i), {
+      target: { value: '6' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    await waitFor(() =>
+      expect(callMock).toHaveBeenCalledWith(
+        '/api/bff/stores/mine',
+        expect.objectContaining({
+          method: 'PATCH',
+          body: expect.objectContaining({
+            vacationMode: true,
+            maxCommissionSlots: 6,
+          }),
+        }),
+      ),
+    );
   });
 });

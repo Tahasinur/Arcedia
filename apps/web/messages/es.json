@@ -29,7 +29,8 @@
     "sellerNav": "Navegación del creador",
     "adminNav": "Secciones de administración",
     "pagination": "Paginación",
-    "accountMenu": "Menú de cuenta de {name}"
+    "accountMenu": "Menú de cuenta de {name}",
+    "library": "Mi biblioteca"
   },
   "home": {
     "heroTitle": "Compra arte, mods y música para juegos a quienes los crean",
@@ -116,7 +117,22 @@
     "deliveryDays": "{count, plural, one {# día} other {# días}}",
     "revisions": "Cambios incluidos",
     "revisionCount": "{count, plural, =0 {Ninguno} one {# ronda} other {# rondas}}",
-    "storeRating": "{avg} de {count, plural, one {# reseña} other {# reseñas}}"
+    "storeRating": "{avg} de {count, plural, one {# reseña} other {# reseñas}}",
+    "queueSlots": "{open} de {max} cupos disponibles",
+    "previews": {
+      "label": "Vistas previas del anuncio",
+      "images": "Imágenes",
+      "audio": "Vista de audio",
+      "model3d": "Visor 3D",
+      "video": "Vista de video",
+      "audioPlayer": "Reproductor de audio",
+      "play": "Reproducir",
+      "pause": "Pausar",
+      "model3dViewer": "Vista previa 3D interactiva",
+      "wireframe": "Malla",
+      "resetView": "Restablecer vista",
+      "orbit": "Órbita"
+    }
   },
   "search": {
     "title": "Todos los anuncios",
@@ -159,7 +175,10 @@
     "by": "Dirigida por {name}",
     "replyRate": "Responde el {percent}% de las reseñas",
     "byFrom": "Dirigida por {name} desde {city}",
-    "empty": "Este creador aún no tiene anuncios activos."
+    "empty": "Este creador aún no tiene anuncios activos.",
+    "vacationBadge": "De vacaciones",
+    "commissionsPaused": "Encargos en pausa",
+    "links": "Enlaces del creador"
   },
   "auth": {
     "loginTitle": "Ingresa a tu cuenta",
@@ -322,7 +341,13 @@
       "plainCovers": "¿Aún no tienes imagen? Elige una portada simple y cámbiala después.",
       "useCover": "Usar la portada simple {n}",
       "invalidImageUrl": "Escribe una dirección https:// válida para la imagen.",
-      "uploadingImage": "Subiendo imagen…"
+      "uploadingImage": "Subiendo imagen…",
+      "requireAcceptance": "Revisar y aceptar el encargo antes de iniciar el plazo de entrega (48 h)",
+      "previews": "Vistas previas multimedia (opcional)",
+      "previewsHelp": "Enlaces HTTPS opcionales a audio, modelos 3D (.glb/.gltf) o videos de demostración.",
+      "audioPreview": "URL de audio de muestra",
+      "model3dPreview": "URL de modelo 3D",
+      "videoPreview": "URL de video de demostración"
     },
     "stats": {
       "products": "Anuncios",
@@ -385,6 +410,22 @@
       "fee": "Comisión",
       "net": "Neto",
       "status": "Estado"
+    },
+    "settings": "Ajustes de la tienda",
+    "settingsSubtitle": "Administra el perfil de tu estudio, modo vacaciones, cupos de encargos y enlaces de portafolio.",
+    "settingsForm": {
+      "name": "Nombre de la tienda",
+      "city": "Ciudad / ubicación",
+      "description": "Descripción del estudio",
+      "logoUrl": "URL del logotipo (https://)",
+      "accentColor": "Color principal de marca",
+      "availability": "Disponibilidad y cola de encargos",
+      "vacationMode": "Modo vacaciones (pausar temporalmente nuevos pedidos)",
+      "pauseCommissions": "Pausar nuevas solicitudes de encargos",
+      "maxSlots": "Cupos máximos de encargos activos",
+      "socialLinks": "Portafolio y redes sociales",
+      "save": "Guardar ajustes",
+      "saved": "Ajustes de la tienda guardados."
     }
   },
   "admin": {
@@ -585,7 +626,8 @@
       "awaiting_payment": "Pendiente de pago",
       "in_progress": "En proceso",
       "reviewing": "Listo para revisar",
-      "disputed": "Problema reportado"
+      "disputed": "Problema reportado",
+      "pending_acceptance": "Esperando aceptación del creador"
     },
     "payNow": "Pagar ahora",
     "cancel": "Cancelar pedido",
@@ -609,7 +651,8 @@
     "deliveredTo": "Correo de contacto",
     "brief": "Lo que pediste",
     "openTrade": "Abrir trato",
-    "checkWork": "Revisar el trabajo"
+    "checkWork": "Revisar el trabajo",
+    "invoicePdf": "Factura fiscal (PDF)"
   },
   "disputes": {
     "title": "Casos y disputas",
@@ -776,6 +819,7 @@
       "asset": "Recurso listo",
       "commission": "Encargo"
     },
+    "acceptBy": "Aceptación del creador en",
     "deliverBy": "El trabajo se entrega en",
     "reviewUntil": "La revisión termina en",
     "left": {
@@ -791,7 +835,8 @@
       "disputed": "Se está resolviendo un problema",
       "completed": "Trato completado",
       "refunded": "Trato reembolsado",
-      "cancelled": "Pedido cancelado"
+      "cancelled": "Pedido cancelado",
+      "pending_acceptance": "{role, select, seller {Revisa y acepta este encargo} other {Esperando a que {store} acepte}}"
     },
     "money": {
       "awaiting_payment": "Aún no se ha pagado",
@@ -803,7 +848,8 @@
       "refunded": "Comprador reembolsado",
       "refunded_moving": "Reembolsando al comprador",
       "cancelled": "No se cobró nada",
-      "split": "{amount} al comprador, el resto al creador"
+      "split": "{amount} al comprador, el resto al creador",
+      "pending_acceptance": "Pago retenido por Arcedia"
     },
     "next": "Qué pasa ahora",
     "explain": {
@@ -813,7 +859,8 @@
       "disputed": "Nadie cobra hasta que se resuelva el problema. {role, select, buyer {{store} puede reembolsarte, o decide Arcedia.} seller {Responde en el caso. Puedes reembolsar al comprador, o decide Arcedia.} other {El creador puede reembolsar al comprador, o decide Arcedia.}}",
       "completed": "{role, select, seller {El dinero de este trato es tuyo, menos la comisión de Arcedia. Es definitivo.} other {El creador recibe el dinero de este trato. Es definitivo.}}",
       "refunded": "{role, select, buyer {El precio completo vuelve a la tarjeta con la que pagaste. Es definitivo.} other {El precio completo vuelve al comprador. Es definitivo.}}",
-      "cancelled": "El pedido se canceló antes de pagarse."
+      "cancelled": "El pedido se canceló antes de pagarse.",
+      "pending_acceptance": "{role, select, seller {Revisa el encargo en 48 horas. Al aceptar inicia el plazo de entrega; al rechazar se reembolsa al comprador.} other {Tu pago está protegido mientras {store} revisa tu encargo. Si no responde a tiempo, se reembolsa automáticamente.}}"
     },
     "partial": "El problema se resolvió a medias: {amount} vuelve al comprador y el creador recibe el resto, menos la comisión de Arcedia. Es definitivo.",
     "noFiles": "Aún no se pueden enviar archivos por Arcedia. Por ahora, acuerden la entrega en los mensajes.",
@@ -834,7 +881,12 @@
       "deadline_missed": "Plazo vencido, comprador reembolsado",
       "dispute": "Problema reportado",
       "decide_creator": "Problema resuelto, creador pagado",
-      "decide_buyer": "Problema resuelto, comprador reembolsado"
+      "decide_buyer": "Problema resuelto, comprador reembolsado",
+      "fund_commission_pending": "Pago retenido; esperando aceptación del creador",
+      "accept_commission": "El creador aceptó el encargo",
+      "decline_commission": "El creador rechazó el encargo; reembolso completo iniciado",
+      "accept_expired": "El creador no respondió a tiempo; reembolso completo iniciado",
+      "mutual_cancel": "Cancelación mutua acordada; reembolso completo iniciado"
     },
     "actors": {
       "buyer": "Comprador",
@@ -851,7 +903,59 @@
       "changes": "Pedir cambios (quedan {count})",
       "changesMessage": "¿Qué debería cambiar?",
       "changesSend": "Enviar solicitud",
-      "back": "Volver"
+      "back": "Volver",
+      "acceptCommission": "Aceptar encargo y empezar",
+      "declineCommission": "Rechazar y reembolsar",
+      "declineReason": "Motivo del rechazo"
+    },
+    "files": {
+      "heading": "Archivos y entregas SafeTrade",
+      "downloadLicense": "Certificado de licencia (PDF)",
+      "fileKind": "Tipo de archivo",
+      "kindPreview": "Vista previa (desbloqueada)",
+      "kindFinal": "Entrega final (bloqueada en custodia)",
+      "kindReference": "Archivo de referencia",
+      "upload": "Subir archivo",
+      "fileTooLarge": "El archivo supera el límite de 50 MB.",
+      "uploaded": "Archivo escaneado y subido con seguridad.",
+      "scanHint": "Escaneo antimalware automático · SHA-256 verificado",
+      "scanClean": "Sin amenazas detectadas",
+      "watermarked": "Vista previa con marca",
+      "empty": "Aún no se han subido archivos.",
+      "locked": "Bloqueado hasta aprobar",
+      "download": "Descargar",
+      "milestonesHeading": "Hitos del encargo",
+      "approveMilestone": "Aprobar etapa",
+      "milestonePlaceholder": "Añadir hito (ej. Boceto, Entrega final)",
+      "addMilestone": "Añadir etapa",
+      "extensionHeading": "Extensión de plazo",
+      "extensionPending": "El creador solicitó +{days} día(s)",
+      "acceptExtension": "Aceptar extensión",
+      "declineExtension": "Rechazar",
+      "extensionDays": "Días extra",
+      "extensionReason": "Motivo",
+      "requestExtension": "Solicitar extensión",
+      "extensionSent": "Solicitud de extensión enviada al comprador.",
+      "cancelHeading": "Cancelación mutua",
+      "cancelPending": "Cancelación propuesta por {by}",
+      "acceptCancel": "Confirmar cancelación",
+      "confirmCancel": "¿Confirmar reembolso total?",
+      "cancelPlaceholder": "Motivo para proponer cancelación mutua",
+      "proposeCancel": "Proponer cancelación",
+      "tipHeading": "Dejar propina al creador",
+      "tipSent": "Propina registrada: {amount}",
+      "tipThanks": "¡Gracias por apoyar al creador!",
+      "tipLabel": "Monto de propina",
+      "sendTip": "Enviar propina ({currency})"
     }
+  },
+  "library": {
+    "title": "Mi biblioteca",
+    "subtitle": "Todos tus recursos desbloqueados, encargos completados, licencias PDF firmadas y facturas.",
+    "empty": "Aún no tienes descargas desbloqueadas. Tus recursos comprados y encargos aprobados aparecerán aquí.",
+    "browse": "Explorar anuncios",
+    "openDownloads": "Archivos ({count})",
+    "licensePdf": "Licencia PDF",
+    "invoicePdf": "Factura PDF"
   }
 }

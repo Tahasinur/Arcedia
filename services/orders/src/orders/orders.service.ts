@@ -7,8 +7,15 @@ import {
 } from '@nestjs/common';
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import type pg from 'pg';
-import type { TradeEvent } from '@arcedia/contracts';
+import {
+  buildPdf,
+  formatMoney,
+  signCertificate,
+  type Currency,
+  type TradeEvent,
+} from '@arcedia/contracts';
 import { EventBus, type AuthUser } from '@arcedia/service-kit';
+import { CONFIG, type OrdersConfig } from '../config.js';
 import { DB, POOL, type Database } from '../db/database.module.js';
 import {
   orderLines,
@@ -23,13 +30,21 @@ import { stage } from './order-events.js';
 type Tx = pg.PoolClient;
 
 /** Paid and not refunded: what counts as a sale. */
-const SOLD: SellerOrderStatus[] = ['paid', 'in_progress', 'reviewing', 'disputed', 'completed'];
+const SOLD: SellerOrderStatus[] = [
+  'paid',
+  'pending_acceptance',
+  'in_progress',
+  'reviewing',
+  'disputed',
+  'completed',
+];
 
 @Injectable()
 export class OrdersService {
   constructor(
     @Inject(DB) private readonly db: Database,
     @Inject(POOL) private readonly pool: pg.Pool,
+    @Inject(CONFIG) private readonly config: OrdersConfig,
     private readonly bus: EventBus,
   ) {}
 
@@ -194,7 +209,12 @@ export class OrdersService {
     const [pending] = await this.db
       .select({ n: sql<number>`count(*)::int` })
       .from(sellerOrders)
-      .where(and(eq(sellerOrders.storeId, storeId), eq(sellerOrders.status, 'in_progress')));
+      .where(
+        and(
+          eq(sellerOrders.storeId, storeId),
+          inArray(sellerOrders.status, ['pending_acceptance', 'in_progress']),
+        ),
+      );
     return {
       currency: 'USD',
       days: byDay.map((d) => ({ ...d, revenue: Number(d.revenue) })),
@@ -280,9 +300,59 @@ export class OrdersService {
           listingType: s.lines[0].listingType,
           deliveryDays: s.lines[0].deliveryDays,
           revisions: s.lines[0].revisions,
+          brief: s.lines[0].brief ?? null,
+          referenceUrls: s.lines[0].referenceUrls ?? [],
+          license: s.lines[0].license ?? 'personal',
+          assetVersion: s.lines[0].assetVersion ?? '1.0.0',
+          requireAcceptance: Boolean(s.lines[0].requireAcceptance),
         },
       })),
     };
+  }
+
+  /** BIZ-11: Generates a downloadable PDF Tax Invoice for buyer, seller, or admin. */
+  async invoicePdf(orderId: string, user: AuthUser) {
+    const order = await this.detail(orderId, user);
+    const currency = order.currency as Currency;
+    const fmt = (minor: number) => formatMoney({ amount: minor, currency });
+    const invoiceNumber = `INV-${order.number}`;
+    const seal = signCertificate(
+      `${invoiceNumber}|${order.id}|${order.total}|${order.currency}`,
+      this.config.internalKey,
+    );
+    const lines = order.sellerOrders.flatMap((so) =>
+      so.lines.map(
+        (l) =>
+          `${l.quantity}x ${l.title} (${so.storeName}) - ${fmt(l.total)} [incl. tax ${fmt(so.tax)}]`,
+      ),
+    );
+    const pdf = buildPdf({
+      title: `Tax Invoice #${order.number}`,
+      subtitle: `Invoice ${invoiceNumber} | Status: ${order.status.toUpperCase()}`,
+      metadata: {
+        'Invoice Number': invoiceNumber,
+        'Order ID': order.id,
+        'Issued Date': new Date(order.createdAt).toISOString().slice(0, 10),
+        'Bill To': `${order.buyerName} (${'email' in order.delivery && order.delivery.email ? order.delivery.email : 'on file'})`,
+        Currency: `${order.currency} (FX ${order.fxRate} BDT/USD)`,
+        'Tax Included': fmt(order.taxTotal),
+        'Total Paid': fmt(order.total),
+        'Verification Seal': seal,
+      },
+      sections: [
+        { heading: 'Line Items', lines },
+        {
+          heading: 'Tax & Escrow Summary',
+          lines: [
+            `Subtotal (tax inclusive): ${fmt(order.subtotal)}`,
+            `VAT / Digital Goods Tax Included: ${fmt(order.taxTotal)}`,
+            'Funds are held in Arcedia SafeTrade escrow until delivery review completes.',
+          ],
+        },
+      ],
+      footer: `Arcedia Marketplace Tax Invoice | ${invoiceNumber} | Seal ${seal}`,
+    });
+    return { filename: `arcedia-invoice-${order.number}.pdf`, pdf };
   }
 
   /** Verified-purchase check used by reviews: the buyer has received the work. */

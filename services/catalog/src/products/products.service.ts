@@ -24,7 +24,12 @@ import { EventBus, type AuthUser } from '@arcedia/service-kit';
 import { CONFIG, type CatalogConfig } from '../config.js';
 import { RatesService } from '../currency/rates.service.js';
 import { StoreView } from '../stores/store.schema.js';
-import type { CreateProductDto, QuoteItemDto, UpdateProductDto } from './dto/product.dto.js';
+import type {
+  CreateProductDto,
+  PublishVersionDto,
+  QuoteItemDto,
+  UpdateProductDto,
+} from './dto/product.dto.js';
 import type { ProductQueryDto } from './dto/query.dto.js';
 import { LIVE, Product, type ProductDocument, type ProductStatus } from './product.schema.js';
 
@@ -166,6 +171,12 @@ export class ProductsService implements OnModuleInit {
       subcategory: p.subcategory,
       tags: p.tags,
       images: p.images,
+      previews: p.previews ?? {},
+      assetVersion: p.assetVersion ?? '1.0.0',
+      versionHistory: p.versionHistory ?? [],
+      addons: p.addons ?? [],
+      extraRevisionPriceUsd: p.extraRevisionPriceUsd ?? null,
+      requireAcceptance: Boolean(p.requireAcceptance),
       options: p.options,
       variants: p.variants.map((v) => ({ sku: v.sku, options: v.options, stock: v.stock })),
       taxRate: TAX_RATE,
@@ -478,6 +489,9 @@ export class ProductsService implements OnModuleInit {
         category: product.category,
         deliveryDays: product.details.deliveryDays,
         revisions: product.details.revisions,
+        license: product.details.license,
+        assetVersion: product.assetVersion ?? '1.0.0',
+        requireAcceptance: Boolean(product.requireAcceptance),
         unitPriceUsd: product.priceUsd,
         unitPriceBdt: product.priceBdt ?? null,
       };
@@ -570,6 +584,18 @@ export class ProductsService implements OnModuleInit {
         subcategory: dto.subcategory,
         tags: dto.tags ?? [],
         images: dto.images,
+        previews: dto.previews ?? {},
+        assetVersion: dto.assetVersion ?? '1.0.0',
+        versionHistory: [
+          {
+            version: dto.assetVersion ?? '1.0.0',
+            changelog: 'Initial release',
+            releasedAt: new Date(),
+          },
+        ],
+        addons: dto.addons ?? [],
+        extraRevisionPriceUsd: dto.extraRevisionPriceUsd ?? null,
+        requireAcceptance: Boolean(dto.requireAcceptance),
         priceUsd: price.usd!,
         priceBdt: price.bdt,
         compareAtUsd: compareAt.usd,
@@ -654,6 +680,33 @@ export class ProductsService implements OnModuleInit {
         newPriceUsd: product.priceUsd,
       });
     }
+    return this.detail(product.toObject(), this.ownCurrency(product));
+  }
+
+  /** BIZ-10: Publishes a new semantic asset version with changelog and notifies past buyers. */
+  async publishVersion(id: string, dto: PublishVersionDto, user: AuthUser) {
+    const product = await this.owned(id, user);
+    if (product.status === 'blocked')
+      throw new ForbiddenException('This product was blocked by moderation');
+    if (!user.roles.includes('admin')) {
+      const store = await this.stores.findById(product.storeId).lean();
+      if (product.storeSuspended || store?.suspended) {
+        throw new ForbiddenException('This store is suspended');
+      }
+    }
+    product.assetVersion = dto.version.trim();
+    product.versionHistory = [
+      { version: dto.version.trim(), changelog: dto.changelog.trim(), releasedAt: new Date() },
+      ...(product.versionHistory ?? []),
+    ].slice(0, 50);
+    await product.save();
+    await this.bus.publish('product.version_released', {
+      productId: product._id,
+      storeId: product.storeId,
+      title: product.title,
+      version: product.assetVersion,
+      changelog: dto.changelog.trim(),
+    });
     return this.detail(product.toObject(), this.ownCurrency(product));
   }
 

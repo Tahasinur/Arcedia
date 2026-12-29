@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { and, asc, eq, ilike } from 'drizzle-orm';
 import type pg from 'pg';
+import type { StoreSocialLinks } from '@arcedia/contracts';
 import { EventBus, stageEvent } from '@arcedia/service-kit';
 import { AuditService, type RequestMeta } from '../audit/audit.service.js';
 import { TokensService } from '../auth/tokens.service.js';
@@ -99,7 +100,16 @@ export class StoresService {
     return this.tokens.issue(user, meta);
   }
 
-  async update(userId: string, patch: Partial<OpenStoreInput> & { logoUrl?: string | null }) {
+  async update(
+    userId: string,
+    patch: Partial<OpenStoreInput> & {
+      logoUrl?: string | null;
+      vacationMode?: boolean;
+      pauseCommissions?: boolean;
+      maxCommissionSlots?: number;
+      socialLinks?: StoreSocialLinks;
+    },
+  ) {
     const [store] = await this.db.select().from(stores).where(eq(stores.ownerId, userId));
     if (!store) throw new NotFoundException('You do not have a store');
     if (store.status !== 'active') throw new ForbiddenException('This store is suspended');
@@ -115,6 +125,18 @@ export class StoresService {
     if (patch.city !== undefined) add('city', patch.city);
     if (patch.accentColor !== undefined) add('accent_color', patch.accentColor);
     if (patch.logoUrl !== undefined) add('logo_url', patch.logoUrl);
+    if (patch.vacationMode !== undefined) add('vacation_mode', patch.vacationMode);
+    if (patch.pauseCommissions !== undefined) add('pause_commissions', patch.pauseCommissions);
+    if (patch.maxCommissionSlots !== undefined)
+      add('max_commission_slots', patch.maxCommissionSlots);
+    if (patch.socialLinks !== undefined) {
+      const cleaned: StoreSocialLinks = {};
+      for (const key of ['website', 'twitter', 'github', 'artstation', 'itch'] as const) {
+        const val = patch.socialLinks[key]?.trim();
+        if (val) cleaned[key] = val;
+      }
+      add('social_links', JSON.stringify(cleaned));
+    }
     if (!sets.length) return store;
 
     const client = await this.pool.connect();
@@ -191,6 +213,10 @@ export class StoresService {
         logoUrl: stores.logoUrl,
         accentColor: stores.accentColor,
         payoutsEnabled: stores.payoutsEnabled,
+        vacationMode: stores.vacationMode,
+        pauseCommissions: stores.pauseCommissions,
+        maxCommissionSlots: stores.maxCommissionSlots,
+        socialLinks: stores.socialLinks,
         createdAt: stores.createdAt,
         ownerName: users.name,
       })

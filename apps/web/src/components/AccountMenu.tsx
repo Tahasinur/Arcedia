@@ -2,6 +2,7 @@
 
 import {
   ChevronDown,
+  FolderDown,
   Heart,
   LogOut,
   MessageCircle,
@@ -101,6 +102,9 @@ export function AccountMenu({
           </Link>
           <Link href="/account/orders" role="menuitem" className={item}>
             <Package className="h-4 w-4" /> {t('orders')}
+          </Link>
+          <Link href="/account/library" role="menuitem" className={item}>
+            <FolderDown className="h-4 w-4" /> {t('library')}
           </Link>
           <Link href="/account/payment-methods" role="menuitem" className={item}>
             <Wallet className="h-4 w-4" /> {t('paymentMethods')}

@@ -39,8 +39,14 @@ export default async function OrderPage({ params }: PageProps<'/[locale]/account
             {t('placedOn', { date: dateTime(order.createdAt, locale) })}
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <StatusPill status={order.status} />
+          <a
+            href={`/api/bff/orders/${order.id}/invoice.pdf`}
+            className="btn-outline min-h-[40px] text-xs"
+          >
+            {t('invoicePdf')}
+          </a>
           {order.status === 'pending_payment' && (
             <>
               <PayNowLink orderId={order.id} />

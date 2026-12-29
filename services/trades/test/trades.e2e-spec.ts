@@ -125,7 +125,11 @@ describe('Trades service (e2e)', () => {
       await post(seller, `/trades/${id}/deliver`, { message: ' ' }).expect(400);
 
       const delivered = await post(seller, `/trades/${id}/deliver`, { message }).expect(200);
-      expect(delivered.body).toMatchObject({ state: 'reviewing', deliverBy: null, allowed: [] });
+      expect(delivered.body).toMatchObject({
+        state: 'reviewing',
+        deliverBy: null,
+        allowed: ['dispute'],
+      });
       expect((await read(id)).allowed).toEqual(['request_changes', 'approve', 'dispute']);
       await post(seller, `/trades/${id}/approve`).expect(403);
 
@@ -228,11 +232,10 @@ describe('Trades service (e2e)', () => {
       expect((await events(id)).some((e) => e.type === 'trade.completed')).toBe(false);
     });
 
-    it('is only open to the buyer of the trade', async () => {
+    it('is open to trade participants and refuses strangers (BIZ-04)', async () => {
       const { id } = await paid('commission');
       const body = { tradeId: id, reason: 'late', description: 'Nothing has arrived yet' };
       await post(stranger, '/disputes', body).expect(403);
-      await post(seller, '/disputes', body).expect(403);
       await post(buyer, '/disputes', body).expect(201);
     });
 
@@ -384,5 +387,165 @@ describe('Trades service (e2e)', () => {
     // Listing seller disputes for a user without a storeId returns [] cleanly (CODE-05).
     const noStoreRes = await http().get('/disputes?as=seller').set(as(buyer)).expect(200);
     expect(noStoreRes.body).toEqual([]);
+  });
+
+  describe('Sprint 6: SafeTrade Phase 3 files, malware scan, PDF licenses & commission engine', () => {
+    it('enforces escrow file lock (403 before approve -> 200 signed download + download_log after approve) and rejects EICAR malware (BIZ-01, BIZ-11)', async () => {
+      const orderId = addOrder(['commission'], 2, 7500, {
+        requireAcceptance: true,
+        license: 'commercial',
+      });
+      await trades.fundOrder(orderId);
+      const [t] = await trades.createForOrder(orderId);
+      expect(t.state).toBe('pending_acceptance');
+
+      // Creator accepts pending commission brief -> transitions to in_progress (BIZ-03).
+      const accepted = await post(seller, `/trades/${t.id}/accept`, {
+        message: 'Starting sketch today',
+      }).expect(200);
+      expect(accepted.body.state).toBe('in_progress');
+      expect(accepted.body.deliverBy).toBeTruthy();
+
+      // EICAR antivirus test file is rejected with 422 before storage (BIZ-01).
+      const eicar = Buffer.from(
+        'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*',
+        'ascii',
+      ).toString('base64');
+      await post(seller, `/trades/${t.id}/files`, {
+        kind: 'final',
+        filename: 'infected.txt',
+        contentType: 'text/plain',
+        dataBase64: eicar,
+      }).expect(422);
+
+      // Creator uploads watermarked preview image + locked final zip archive.
+      const previewBytes = Buffer.from('PNG-PREVIEW-CONTENT');
+      const finalBytes = Buffer.from('PK\x03\x04FINAL-GAME-ASSET-ARCHIVE');
+      const preview = await post(seller, `/trades/${t.id}/files`, {
+        kind: 'preview',
+        filename: 'preview.png',
+        contentType: 'image/png',
+        dataBase64: previewBytes.toString('base64'),
+      }).expect(201);
+      expect(preview.body.watermarked).toBe(true);
+
+      const finalFile = await post(seller, `/trades/${t.id}/files`, {
+        kind: 'final',
+        filename: 'character-pack.zip',
+        contentType: 'application/zip',
+        dataBase64: finalBytes.toString('base64'),
+      }).expect(201);
+      expect(finalFile.body.sha256).toMatch(/^[a-f0-9]{64}$/);
+
+      // Creator proposes +4 day deadline extension & buyer accepts -> deliverBy shifts forward (BIZ-05).
+      const beforeDeliverBy = new Date(accepted.body.deliverBy).getTime();
+      await post(seller, `/trades/${t.id}/extend-request`, {
+        days: 4,
+        reason: 'Adding extra idle animation frames',
+      }).expect(200);
+      const extended = await post(buyer, `/trades/${t.id}/extend-respond`, {
+        accept: true,
+      }).expect(200);
+      expect(new Date(extended.body.deliverBy).getTime()).toBeGreaterThan(
+        beforeDeliverBy + 3 * 86_400_000,
+      );
+
+      // Milestones & buyer approval (BIZ-06).
+      await post(seller, `/trades/${t.id}/milestones`, {
+        milestones: [
+          { title: 'Rough sketch', status: 'submitted' },
+          { title: 'Final export', status: 'pending' },
+        ],
+      }).expect(200);
+      const afterMilestone = await post(buyer, `/trades/${t.id}/milestones/0/approve`).expect(200);
+      expect(afterMilestone.body.milestones[0].status).toBe('approved');
+
+      // Deliver work -> reviewing.
+      await post(seller, `/trades/${t.id}/deliver`, {
+        message: 'Uploaded preview and final archive.',
+      }).expect(200);
+
+      // Buyer can download preview immediately, but final file is LOCKED (403) before approval!
+      await post(buyer, `/trades/${t.id}/files/${preview.body.id}/download-url`).expect(200);
+      await post(buyer, `/trades/${t.id}/files/${finalFile.body.id}/download-url`).expect(403);
+      await http().get(`/trades/${t.id}/license.pdf`).set(as(buyer)).expect(403);
+
+      // Buyer approves -> final file immediately unlocks (200 signed URL + download_log entry)!
+      await post(buyer, `/trades/${t.id}/approve`).expect(200);
+      const signed = await post(
+        buyer,
+        `/trades/${t.id}/files/${finalFile.body.id}/download-url`,
+      ).expect(200);
+      expect(signed.body.sha256).toBe(finalFile.body.sha256);
+
+      const tokenPath = (signed.body.url as string).replace('/api/bff', '');
+      const downloaded = await http()
+        .get(tokenPath)
+        .buffer(true)
+        .parse((res, cb) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c) => chunks.push(Buffer.from(c)));
+          res.on('end', () => cb(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect((downloaded.body as Buffer).equals(finalBytes)).toBe(true);
+
+      const { rows: logRows } = await db.query(
+        'SELECT * FROM download_log WHERE trade_id = $1 AND file_id = $2',
+        [t.id, finalFile.body.id],
+      );
+      expect(logRows).toHaveLength(1);
+
+      // Signed PDF License Certificate includes deliverable SHA-256 (BIZ-11).
+      const licensePdf = await http()
+        .get(`/trades/${t.id}/license.pdf`)
+        .set(as(buyer))
+        .buffer(true)
+        .parse((res, cb) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c) => chunks.push(Buffer.from(c)));
+          res.on('end', () => cb(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect(licensePdf.headers['content-type']).toContain('application/pdf');
+      const pdfStr = (licensePdf.body as Buffer).toString('latin1');
+      expect(pdfStr.startsWith('%PDF-1.4\n')).toBe(true);
+      expect(pdfStr).toContain(finalFile.body.sha256);
+
+      // Post-approval tip + Buyer Library (BIZ-06, BIZ-10).
+      const tipped = await post(buyer, `/trades/${t.id}/tip`, { amount: 500 }).expect(200);
+      expect(tipped.body.tipAmount).toBe(500);
+
+      const lib = await http().get('/trades/library/mine').set(as(buyer)).expect(200);
+      const entry = lib.body.find((x: { tradeId: string }) => x.tradeId === t.id);
+      expect(entry).toBeTruthy();
+      expect(entry.files).toHaveLength(1);
+    });
+
+    it('supports creator-initiated disputes, mutual cancellation, and live store queue (BIZ-04, BIZ-06)', async () => {
+      // Creator-initiated dispute
+      const t1 = await paid('commission');
+      const creatorDispute = await post(seller, '/disputes', {
+        tradeId: t1.id,
+        reason: 'not_as_described',
+        description: 'Buyer scope changed drastically beyond original brief',
+      }).expect(201);
+      expect(creatorDispute.body.status).toBe('escalated');
+
+      // Mutual cancellation -> refunded + trade.refund_due outbox
+      const t2 = await paid('commission');
+      await post(seller, `/trades/${t2.id}/cancel-request`, {
+        message: 'Schedule conflict, proposing full refund',
+      }).expect(200);
+      // Same party cannot confirm their own cancellation request
+      await post(seller, `/trades/${t2.id}/cancel-accept`).expect(403);
+      const cancelled = await post(buyer, `/trades/${t2.id}/cancel-accept`).expect(200);
+      expect(cancelled.body.state).toBe('refunded');
+
+      // Live public queue endpoint
+      const queue = await http().get(`/trades/stores/${STORE}/queue?maxSlots=5`).expect(200);
+      expect(queue.body.maxSlots).toBe(5);
+      expect(typeof queue.body.openSlots).toBe('number');
+    });
   });
 });

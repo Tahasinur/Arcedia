@@ -4,6 +4,7 @@
  */
 export const TRADE_STATES = [
   'awaiting_payment',
+  'pending_acceptance',
   'in_progress',
   'reviewing',
   'disputed',
@@ -18,12 +19,17 @@ export const TRADE_MOVES = [
   'placed',
   'cancel',
   'fund_commission',
+  'fund_commission_pending',
+  'accept_commission',
+  'decline_commission',
+  'accept_expired',
   'fund_asset',
   'deliver',
   'request_changes',
   'approve',
   'review_ended',
   'deadline_missed',
+  'mutual_cancel',
   'dispute',
   'decide_creator',
   'decide_buyer',
@@ -31,3 +37,21 @@ export const TRADE_MOVES = [
 export type TradeMove = (typeof TRADE_MOVES)[number];
 
 export type TradeActor = 'buyer' | 'seller' | 'admin' | 'system';
+
+export const TRADE_FILE_KINDS = ['preview', 'final', 'reference'] as const;
+export type TradeFileKind = (typeof TRADE_FILE_KINDS)[number];
+
+export interface TradeMilestone {
+  title: string;
+  status: 'pending' | 'submitted' | 'approved';
+  note?: string;
+  updatedAt: string;
+}
+
+export interface StoreSocialLinks {
+  website?: string;
+  twitter?: string;
+  github?: string;
+  artstation?: string;
+  itch?: string;
+}

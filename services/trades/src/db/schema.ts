@@ -1,8 +1,18 @@
-import type { Currency, ListingType, TradeActor, TradeMove, TradeState } from '@arcedia/contracts';
+import type {
+  Currency,
+  License,
+  ListingType,
+  TradeActor,
+  TradeFileKind,
+  TradeMilestone,
+  TradeMove,
+  TradeState,
+} from '@arcedia/contracts';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
   bigserial,
+  boolean,
   check,
   index,
   integer,
@@ -42,12 +52,29 @@ export const trades = pgTable(
       .notNull()
       .default('awaiting_payment'),
     brief: text('brief'),
+    referenceUrls: jsonb('reference_urls').$type<string[]>().notNull().default([]),
+    license: varchar('license', { length: 20 }).$type<License>().notNull().default('personal'),
+    assetVersion: varchar('asset_version', { length: 32 }),
     deliveryDays: integer('delivery_days'),
     revisionsLeft: integer('revisions_left').notNull().default(0),
+    requireAcceptance: boolean('require_acceptance').notNull().default(false),
+    /** Set while the creator decides whether to accept a commission brief. */
+    acceptBy: timestamp('accept_by', { withTimezone: true }),
     /** Set only while the creator is working. */
     deliverBy: timestamp('deliver_by', { withTimezone: true }),
     /** Set only while the buyer is checking. */
     reviewUntil: timestamp('review_until', { withTimezone: true }),
+    /** Pending mutually agreed deadline extension request. */
+    extensionDays: integer('extension_days'),
+    extensionReason: text('extension_reason'),
+    extensionRequestedAt: timestamp('extension_requested_at', { withTimezone: true }),
+    /** Pending mutual cancellation request. */
+    cancelRequestedBy: varchar('cancel_requested_by', { length: 10 }).$type<'buyer' | 'seller'>(),
+    cancelReason: text('cancel_reason'),
+    /** Multi-stage commission milestones (e.g. Sketch -> Lineart -> Final). */
+    milestones: jsonb('milestones').$type<TradeMilestone[]>().notNull().default([]),
+    /** Optional post-approval tip amount in minor units. */
+    tipAmount: bigint('tip_amount', { mode: 'number' }).notNull().default(0),
     /** Part of the price sent back to the buyer when a problem is settled halfway. */
     refundAmount: bigint('refund_amount', { mode: 'number' }).notNull().default(0),
     /** When payments was last told to move the money, and when it confirmed. */
@@ -63,6 +90,9 @@ export const trades = pgTable(
     index('trades_order').on(t.orderId),
     index('trades_buyer').on(t.buyerId, t.updatedAt),
     index('trades_store').on(t.storeId, t.updatedAt),
+    index('trades_accept_by')
+      .on(t.acceptBy)
+      .where(sql`${t.state} = 'pending_acceptance'`),
     index('trades_deliver_by').on(t.deliverBy),
     index('trades_review_until').on(t.reviewUntil),
     index('trades_unsettled_announced_idx')
@@ -73,10 +103,71 @@ export const trades = pgTable(
       .where(sql`${t.state} = 'awaiting_payment'`),
     check(
       'trades_state_known',
-      sql`${t.state} IN ('awaiting_payment','in_progress','reviewing','disputed','completed','refunded','cancelled')`,
+      sql`${t.state} IN ('awaiting_payment','pending_acceptance','in_progress','reviewing','disputed','completed','refunded','cancelled')`,
     ),
     check('trades_refund_within_amount', sql`${t.refundAmount} BETWEEN 0 AND ${t.amount}`),
     check('trades_revisions_not_negative', sql`${t.revisionsLeft} >= 0`),
+  ],
+);
+
+/** Each creator delivery snapshot (version 1, 2, ...). */
+export const deliveries = pgTable(
+  'deliveries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tradeId: uuid('trade_id')
+      .notNull()
+      .references(() => trades.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    message: text('message').notNull(),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('deliveries_trade_idx').on(t.tradeId, t.version)],
+);
+
+/** Private SafeTrade files (previews, locked final deliverables, and buyer references). */
+export const tradeFiles = pgTable(
+  'trade_files',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tradeId: uuid('trade_id')
+      .notNull()
+      .references(() => trades.id, { onDelete: 'cascade' }),
+    deliveryId: uuid('delivery_id').references(() => deliveries.id, { onDelete: 'set null' }),
+    kind: varchar('kind', { length: 16 }).$type<TradeFileKind>().notNull(),
+    filename: varchar('filename', { length: 255 }).notNull(),
+    contentType: varchar('content_type', { length: 120 }).notNull(),
+    sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
+    sha256: varchar('sha256', { length: 64 }).notNull(),
+    storageKey: text('storage_key').notNull(),
+    scanStatus: varchar('scan_status', { length: 16 }).notNull().default('clean'),
+    watermarked: boolean('watermarked').notNull().default(false),
+    uploadedBy: uuid('uploaded_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('trade_files_trade_idx').on(t.tradeId, t.createdAt)],
+);
+
+/** Immutable audit log of every presigned download issued for a trade deliverable. */
+export const downloadLog = pgTable(
+  'download_log',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    tradeId: uuid('trade_id')
+      .notNull()
+      .references(() => trades.id, { onDelete: 'cascade' }),
+    fileId: uuid('file_id')
+      .notNull()
+      .references(() => tradeFiles.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull(),
+    ip: varchar('ip', { length: 64 }),
+    userAgent: text('user_agent'),
+    downloadedAt: timestamp('downloaded_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('download_log_trade_idx').on(t.tradeId, t.downloadedAt),
+    index('download_log_file_idx').on(t.fileId),
   ],
 );
 
@@ -91,7 +182,7 @@ export const tradeEvents = pgTable(
     fromState: varchar('from_state', { length: 20 }).$type<TradeState>(),
     toState: varchar('to_state', { length: 20 }).$type<TradeState>().notNull(),
     actor: varchar('actor', { length: 10 }).$type<TradeActor>().notNull(),
-    reason: varchar('reason', { length: 20 }).$type<TradeMove>().notNull(),
+    reason: varchar('reason', { length: 28 }).$type<TradeMove>().notNull(),
     /** What the person wrote. Never shown on the public status page. */
     note: text('note'),
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
@@ -178,4 +269,6 @@ export const outbox = pgTable(
 );
 
 export type Trade = typeof trades.$inferSelect;
+export type Delivery = typeof deliveries.$inferSelect;
+export type TradeFile = typeof tradeFiles.$inferSelect;
 export type Dispute = typeof disputes.$inferSelect;

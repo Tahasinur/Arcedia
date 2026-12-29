@@ -34,21 +34,40 @@ export function CheckoutClient({ currency, email }: { currency: Currency; email:
     };
   }, [currency]);
 
+  const commissionLines = (quote?.stores ?? []).flatMap((s) =>
+    s.lines
+      .filter((l) => l.listingType === 'commission')
+      .map((l) => ({ ...l, storeName: s.storeName })),
+  );
+
   const place = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (busy) return;
     const form = new FormData(e.currentTarget);
-    const brief = String(form.get('brief') ?? '').trim();
+    const fallbackBrief = String(form.get('brief') ?? '').trim();
     setBusy(true);
     setError('');
     try {
+      // Persist per-line commission briefs (BIZ-02) so multi-creator carts stay isolated.
+      for (const line of commissionLines) {
+        const lineBrief = String(form.get(`brief:${line.sku}`) ?? '').trim();
+        if (lineBrief) {
+          await call(`/api/bff/cart/items/${encodeURIComponent(line.sku)}/brief`, {
+            method: 'PATCH',
+            body: { brief: lineBrief },
+          });
+        }
+      }
       const idempotencyKey =
         typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
           ? crypto.randomUUID()
           : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const order = await call<{ id: string }>('/api/bff/checkout', {
         headers: { 'Idempotency-Key': idempotencyKey },
-        body: { currency, delivery: { email: form.get('email'), ...(brief && { brief }) } },
+        body: {
+          currency,
+          delivery: { email: form.get('email'), ...(fallbackBrief && { brief: fallbackBrief }) },
+        },
       });
       router.push(`/pay/${order.id}`);
       router.refresh();
@@ -82,25 +101,27 @@ export function CheckoutClient({ currency, email }: { currency: Currency; email:
             {t('emailHelp')}
           </p>
         </div>
-        {quote?.needsBrief && (
-          <div>
-            <label className="label" htmlFor="brief">
-              {t('brief')}
-            </label>
-            <textarea
-              id="brief"
-              name="brief"
-              required
-              rows={6}
-              minLength={MIN_BRIEF_LENGTH}
-              maxLength={MAX_BRIEF_LENGTH}
-              placeholder={t('briefPlaceholder')}
-              aria-describedby="brief-help"
-              className="field"
-            />
-            <p id="brief-help" className="mt-1.5 text-sm text-stone-500">
-              {t('briefHelp')}
-            </p>
+        {quote?.needsBrief && commissionLines.length > 0 && (
+          <div className="space-y-4">
+            {commissionLines.map((line) => (
+              <div key={line.sku}>
+                <label className="label" htmlFor={`brief-${line.sku}`}>
+                  {t('brief')} — {line.title} ({line.storeName})
+                </label>
+                <textarea
+                  id={`brief-${line.sku}`}
+                  name={`brief:${line.sku}`}
+                  required
+                  rows={5}
+                  minLength={MIN_BRIEF_LENGTH}
+                  maxLength={MAX_BRIEF_LENGTH}
+                  defaultValue={line.brief ?? ''}
+                  placeholder={t('briefPlaceholder')}
+                  className="field"
+                />
+              </div>
+            ))}
+            <p className="text-sm text-stone-500">{t('briefHelp')}</p>
           </div>
         )}
       </section>

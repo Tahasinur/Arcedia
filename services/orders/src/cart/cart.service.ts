@@ -95,7 +95,23 @@ export class CartService {
         count: 0,
       };
     const [quote, rate] = await Promise.all([this.catalog.quote(items), this.catalog.usdToBdt()]);
-    return { currency, ...priceLines(quote, currency, rate) };
+    const priced = priceLines(quote, currency, rate);
+    const byKey = new Map(items.map((i) => [`${i.productId}:${i.sku}`, i]));
+    return {
+      currency,
+      ...priced,
+      stores: priced.stores.map((s) => ({
+        ...s,
+        lines: s.lines.map((l) => {
+          const ci = byKey.get(`${l.productId}:${l.sku}`);
+          return {
+            ...l,
+            brief: ci?.brief ?? null,
+            referenceUrls: ci?.referenceUrls ?? [],
+          };
+        }),
+      })),
+    };
   }
 
   async add(
@@ -104,6 +120,8 @@ export class CartService {
     sku: string,
     quantity: number,
     ownStoreId?: string | null,
+    brief?: string,
+    referenceUrls?: string[],
   ) {
     const [existing] = await this.db
       .select()
@@ -120,13 +138,42 @@ export class CartService {
       line.listingType === 'commission'
         ? 1
         : Math.min(MAX_QUANTITY, Math.max(1, line.stock ?? MAX_QUANTITY));
+    const trimmedBrief = brief?.trim() || null;
+    const refs = referenceUrls?.slice(0, 8) ?? [];
     await this.db
       .insert(cartItems)
-      .values({ cartId, productId, sku, quantity: Math.min(quantity, cap) })
+      .values({
+        cartId,
+        productId,
+        sku,
+        quantity: Math.min(quantity, cap),
+        brief: trimmedBrief,
+        referenceUrls: refs,
+      })
       .onConflictDoUpdate({
         target: [cartItems.cartId, cartItems.sku],
-        set: { quantity: sql`LEAST(${cartItems.quantity} + ${quantity}, ${cap})` },
+        set: {
+          quantity: sql`LEAST(${cartItems.quantity} + ${quantity}, ${cap})`,
+          ...(trimmedBrief !== null && { brief: trimmedBrief }),
+          ...(referenceUrls !== undefined && { referenceUrls: refs }),
+        },
       });
+    await this.touch(cartId);
+  }
+
+  async setLineBrief(cartId: string, sku: string, brief?: string, referenceUrls?: string[]) {
+    const [item] = await this.db
+      .select()
+      .from(cartItems)
+      .where(and(eq(cartItems.cartId, cartId), eq(cartItems.sku, sku)));
+    if (!item) throw new BadRequestException('Item not in cart');
+    await this.db
+      .update(cartItems)
+      .set({
+        ...(brief !== undefined && { brief: brief.trim() || null }),
+        ...(referenceUrls !== undefined && { referenceUrls: referenceUrls.slice(0, 8) }),
+      })
+      .where(and(eq(cartItems.cartId, cartId), eq(cartItems.sku, sku)));
     await this.touch(cartId);
   }
 

@@ -524,6 +524,39 @@ describe('Identity service (e2e)', () => {
         .expect(200);
       expect(res.body).toEqual([]);
     });
+
+    it('updates Sprint 6 store settings (vacationMode, pauseCommissions, maxCommissionSlots, socialLinks) cleanly (BIZ-13)', async () => {
+      const { body: sellerAuth } = await login('nora@arcedia.dev', 'Arcedia2026!').expect(200);
+      const auth = { Authorization: `Bearer ${sellerAuth.accessToken}` };
+      await http()
+        .patch('/stores/mine')
+        .set(auth)
+        .send({ socialLinks: { website: 'javascript:alert(1)' } })
+        .expect(400);
+
+      const updated = await http()
+        .patch('/stores/mine')
+        .set(auth)
+        .send({
+          vacationMode: true,
+          pauseCommissions: true,
+          maxCommissionSlots: 6,
+          socialLinks: {
+            website: 'https://pixelfoundry.example',
+            itch: 'https://pixelfoundry.itch.io',
+          },
+        })
+        .expect(200);
+      expect(updated.body).toMatchObject({
+        vacationMode: true,
+        pauseCommissions: true,
+        maxCommissionSlots: 6,
+        socialLinks: {
+          website: 'https://pixelfoundry.example',
+          itch: 'https://pixelfoundry.itch.io',
+        },
+      });
+    });
   });
 
   // Last, because it changes the seeded admin.

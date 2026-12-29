@@ -28,11 +28,19 @@ export class CheckoutService {
     if (items.length === 0) throw new BadRequestException('Your cart is empty');
     const [quote, rate] = await Promise.all([this.catalog.quote(items), this.catalog.usdToBdt()]);
     const priced = priceLines(quote, currency, rate);
+    const byKey = new Map(items.map((i) => [`${i.productId}:${i.sku}`, i]));
     return {
       cartId,
       currency,
       rate,
-      stores: priced.stores.map((s) => ({ ...s, total: s.subtotal })),
+      stores: priced.stores.map((s) => ({
+        ...s,
+        total: s.subtotal,
+        lines: s.lines.map((l) => {
+          const ci = byKey.get(`${l.productId}:${l.sku}`);
+          return { ...l, brief: ci?.brief ?? null, referenceUrls: ci?.referenceUrls ?? [] };
+        }),
+      })),
       unavailable: priced.unavailable,
       needsBrief: priced.needsBrief,
       subtotal: priced.subtotal,
@@ -82,10 +90,20 @@ export class CheckoutService {
     }
     if (user.storeId && quote.stores.some((s) => s.storeId === user.storeId))
       throw new BadRequestException(OWN_LISTING);
-    if (quote.needsBrief && (delivery.brief?.length ?? 0) < MIN_BRIEF_LENGTH) {
-      throw new BadRequestException(
-        `Describe what you want made in at least ${MIN_BRIEF_LENGTH} characters`,
+    if (quote.needsBrief) {
+      const missingBrief = quote.stores.some((s) =>
+        s.lines.some(
+          (l) =>
+            l.listingType === 'commission' &&
+            Math.max(l.brief?.trim().length ?? 0, delivery.brief?.trim().length ?? 0) <
+              MIN_BRIEF_LENGTH,
+        ),
       );
+      if (missingBrief) {
+        throw new BadRequestException(
+          `Describe what you want made in at least ${MIN_BRIEF_LENGTH} characters`,
+        );
+      }
     }
     const client = await this.pool.connect();
     let orderId: string;
@@ -157,9 +175,14 @@ export class CheckoutService {
               Math.round(line.total * this.config.commissionRate),
             ],
           );
+          const lineBrief =
+            line.listingType === 'commission'
+              ? line.brief?.trim() || delivery.brief?.trim() || null
+              : null;
+          const lineRefs = line.listingType === 'commission' ? (line.referenceUrls ?? []) : [];
           await client.query(
-            `INSERT INTO order_lines (order_id, seller_order_id, product_id, sku, title, image, options, quantity, unit_price, tax_rate, total, listing_type, delivery_days, revisions)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+            `INSERT INTO order_lines (order_id, seller_order_id, product_id, sku, title, image, options, quantity, unit_price, tax_rate, total, listing_type, delivery_days, revisions, brief, reference_urls, license, asset_version, require_acceptance)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
             [
               orderId,
               so[0].id,
@@ -175,6 +198,11 @@ export class CheckoutService {
               line.listingType,
               line.deliveryDays,
               line.revisions,
+              lineBrief,
+              JSON.stringify(lineRefs),
+              line.license,
+              line.assetVersion,
+              line.requireAcceptance,
             ],
           );
           eventLines.push({
@@ -185,6 +213,8 @@ export class CheckoutService {
             title: line.title,
             quantity: line.quantity,
             unitPrice: line.unitPrice,
+            ...(lineBrief && { brief: lineBrief }),
+            ...(lineRefs.length > 0 && { referenceUrls: lineRefs }),
           });
         }
       }

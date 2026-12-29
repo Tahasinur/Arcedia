@@ -23,6 +23,11 @@ export interface InternalOrder {
       listingType: ListingType;
       deliveryDays: number | null;
       revisions: number | null;
+      brief?: string | null;
+      referenceUrls?: string[];
+      license?: 'personal' | 'commercial';
+      assetVersion?: string | null;
+      requireAcceptance?: boolean;
     };
   }[];
 }

@@ -1,15 +1,21 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsHexColor,
+  IsInt,
   IsOptional,
   IsString,
   IsUrl,
   Length,
+  Max,
   MaxLength,
+  Min,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+import type { StoreSocialLinks } from '@arcedia/contracts';
 import { CurrentUser, Public, Roles, type AuthUser } from '@arcedia/service-kit';
 import type { RequestMeta } from '../audit/audit.service.js';
 import { Meta } from '../request-meta.js';
@@ -42,6 +48,38 @@ class OpenStoreDto {
   accentColor?: string;
 }
 
+class SocialLinksDto implements StoreSocialLinks {
+  @IsOptional()
+  @ValidateIf((_, v) => v !== '' && v !== null)
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(300)
+  website?: string;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== '' && v !== null)
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(300)
+  twitter?: string;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== '' && v !== null)
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(300)
+  github?: string;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== '' && v !== null)
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(300)
+  artstation?: string;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== '' && v !== null)
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(300)
+  itch?: string;
+}
+
 class UpdateStoreDto extends OpenStoreDto {
   @ApiPropertyOptional()
   @IsOptional()
@@ -56,6 +94,29 @@ class UpdateStoreDto extends OpenStoreDto {
   @IsUrl({ protocols: ['https'], require_protocol: true })
   @MaxLength(500)
   logoUrl?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  vacationMode?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  pauseCommissions?: boolean;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 50 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  maxCommissionSlots?: number;
+
+  @ApiPropertyOptional({ type: SocialLinksDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => SocialLinksDto)
+  socialLinks?: SocialLinksDto;
 }
 
 @ApiTags('stores')

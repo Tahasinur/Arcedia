@@ -61,6 +61,39 @@ export class Details implements ListingDetails {
   revisions: number | null;
 }
 
+@Schema({ _id: false })
+export class ProductPreviews {
+  @Prop({ type: String, default: null })
+  audioUrl?: string | null;
+
+  @Prop({ type: String, default: null })
+  model3dUrl?: string | null;
+
+  @Prop({ type: String, default: null })
+  videoUrl?: string | null;
+}
+
+@Schema({ _id: false })
+export class VersionEntry {
+  @Prop({ required: true })
+  version: string;
+
+  @Prop({ required: true })
+  changelog: string;
+
+  @Prop({ type: Date, default: () => new Date() })
+  releasedAt: Date;
+}
+
+@Schema({ _id: false })
+export class CommissionAddon {
+  @Prop({ required: true })
+  name: string;
+
+  @Prop({ required: true, min: 100 })
+  priceUsd: number;
+}
+
 /**
  * Prices are stored once, in USD cents, and converted to the shopper's
  * currency at read time with the current rate.
@@ -105,6 +138,24 @@ export class Product {
 
   @Prop({ type: [String], default: [] })
   images: string[];
+
+  @Prop({ type: ProductPreviews, default: {} })
+  previews?: ProductPreviews;
+
+  @Prop({ type: String, default: '1.0.0' })
+  assetVersion: string;
+
+  @Prop({ type: [VersionEntry], default: [] })
+  versionHistory: VersionEntry[];
+
+  @Prop({ type: [CommissionAddon], default: [] })
+  addons: CommissionAddon[];
+
+  @Prop({ type: Number, default: null })
+  extraRevisionPriceUsd?: number | null;
+
+  @Prop({ type: Boolean, default: false })
+  requireAcceptance?: boolean;
 
   @Prop({ required: true, min: 1 })
   priceUsd: number;
