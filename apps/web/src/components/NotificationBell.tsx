@@ -126,23 +126,25 @@ export function NotificationBell({ initialUnread }: { initialUnread: number }) {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl bg-white text-ink shadow-xl ring-1 ring-stone-200">
-          <p className="border-b border-stone-100 px-4 py-3 text-sm font-semibold">{t('title')}</p>
-          <div className="max-h-96 overflow-y-auto">
+        <div className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right animate-scale-in overflow-hidden rounded-xl border border-white/14 bg-night/95 text-white shadow-[0_24px_60px_-14px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+          <p className="border-b border-white/10 px-4 py-3 text-sm font-semibold text-white">
+            {t('title')}
+          </p>
+          <div className="max-h-96 overflow-y-auto p-1.5">
             {items === null ? (
               <PanelLoader className="py-6" />
             ) : items.length === 0 ? (
-              <p className="px-4 py-6 text-center text-sm text-stone-500">{t('empty')}</p>
+              <p className="px-4 py-6 text-center text-sm text-stone-400">{t('empty')}</p>
             ) : (
               items.map((n) => (
                 <Link
                   key={n._id}
                   href={n.link || '/'}
                   onClick={() => setOpen(false)}
-                  className={`block border-b border-stone-50 px-4 py-3 text-sm hover:bg-stone-50 ${n.read ? '' : 'bg-accent-50/60'}`}
+                  className={`block rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-white/10 ${n.read ? 'text-stone-300' : 'bg-accent-600/20 text-white'}`}
                 >
                   <span className="block">{text(n)}</span>
-                  <span className="mt-0.5 block text-xs text-stone-500">
+                  <span className="mt-0.5 block text-xs text-stone-400">
                     {format.relativeTime(new Date(n.createdAt))}
                   </span>
                 </Link>
@@ -152,7 +154,7 @@ export function NotificationBell({ initialUnread }: { initialUnread: number }) {
           <Link
             href="/messages"
             onClick={() => setOpen(false)}
-            className="block border-t border-stone-100 px-4 py-2.5 text-center text-sm font-medium text-accent-600 hover:bg-stone-50"
+            className="block border-t border-white/10 px-4 py-2.5 text-center text-sm font-medium text-accent-100 transition-colors hover:bg-white/10 hover:text-white"
           >
             {t('messages')}
           </Link>

@@ -88,7 +88,7 @@ export default async function HomePage({ params }: PageProps<'/[locale]'>) {
             <StaggerText
               text={t('heroTitle')}
               as="h1"
-              className="font-sans text-[clamp(2rem,3.6vw,3.25rem)] leading-[1.06] font-bold tracking-[-0.03em] text-balance text-white"
+              className="type-display max-w-lg text-white"
             />
             <p className="type-body mt-5 max-w-md text-stone-300">{t('heroSubtitle')}</p>
             <div className="mt-8 flex flex-wrap items-center gap-6">

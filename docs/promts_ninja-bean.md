@@ -236,3 +236,16 @@ A chronological, professional record of all prompts given during development on 
 **Summary of Actions:**
 - Researched 2025/2026 Awwwards WebGL glass hero best practices (domain-warped fBm GLSL fluid backgrounds, optical Fresnel + chromatic aberration glass shaders, smoked crystal rims, architectural perspective studio floors, closed 3D elliptical orbits, soft circular GLSL bokeh, and IntersectionObserver GPU pause).
 - Rebuilt `WebGLHero.tsx` and the homepage hero in `apps/web/src/app/[locale]/page.tsx` with 4 custom GLSL shaders (silk-nebula fluid backdrop, perspective studio floor grid, optical Fresnel + RGB chromatic aberration + light-sweep glass card shader, and circular bokeh motes), razor-thin smoked crystal 3D bezels orbiting continuously in a closed 3D ellipse (zero mid-air fade/clipping, no grab hand cursor), crisp geometric editorial hero typography with glass eyebrow pill, glowing violet pill CTA, and mobile cards-first ordering.
+
+### Prompt 19 — Restore Hero Pixel Display Font, Shift 3D Glasses Right & Unify All Dropdown Menus
+
+**Prompt:**
+> font should be like before it was best
+> and shift the glasses a bit on right
+> also fic the topdown menus ui need to be consistand
+> rn its like default
+
+**Summary of Actions:**
+- Restored the signature `Pixelify Sans` display font (`type-display`) on the homepage hero headline (`apps/web/src/app/[locale]/page.tsx`) while keeping the letter-by-letter staggered blur reveal.
+- Shifted the desktop 3D orbital glass card deck and floor/spotlight framing further right (`x: 3.25`, `lookAt: 0.85`) in `WebGLHero.tsx` for clean editorial breathing room beside the headline.
+- Replaced OS-default `<select>` dropdowns and unified every top-bar & search dropdown (`CurrencySwitch`, `AccountMenu`, `NotificationBell`, `SearchSortSelect`) into consistent animated frosted-glass / custom popover menus with Arcedia Violet active checkmarks and full keyboard accessibility.

@@ -71,8 +71,8 @@ void main() {
   vec2 q = vec2(fbm(p * 1.4 + vec2(t, -t * 0.5)), fbm(p * 1.4 + vec2(-t * 0.6, t * 0.8)));
   float f = fbm(p * 1.8 + q * 1.4 + vec2(t * 0.35, 0.0));
 
-  // Mouse-reactive volumetric studio spotlight centered toward the 3D card deck
-  vec2 focus = vec2(uAspect > 1.25 ? 0.67 : 0.5, 0.52) + (uMouse - 0.5) * 0.14;
+  // Mouse-reactive volumetric studio spotlight centered toward the right 3D card deck
+  vec2 focus = vec2(uAspect > 1.25 ? 0.72 : 0.5, 0.52) + (uMouse - 0.5) * 0.14;
   vec2 dp = (uv - focus) * vec2(uAspect, 1.0);
   float spotlight = exp(-dot(dp, dp) * 2.6);
 
@@ -657,9 +657,9 @@ export function WebGLHero({
       const aspect = w / h;
       camera.aspect = aspect;
       backdropMat.uniforms.uAspect.value = aspect;
-      floorMat.uniforms.uCenter.value.set(isDesktop ? 2.55 : 0, 0);
-      camera.position.set(isDesktop ? -1.1 : 0, isDesktop ? 0.55 : 0.45, isDesktop ? 10.8 : 10.2);
-      camera.lookAt(isDesktop ? 0.65 : 0, -0.08, 0);
+      floorMat.uniforms.uCenter.value.set(isDesktop ? 3.25 : 0, 0);
+      camera.position.set(isDesktop ? -0.85 : 0, isDesktop ? 0.55 : 0.45, isDesktop ? 11.1 : 10.2);
+      camera.lookAt(isDesktop ? 0.85 : 0, -0.08, 0);
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
     };
@@ -766,12 +766,12 @@ export function WebGLHero({
       moteMat.uniforms.uTime.value = elapsed;
 
       // Moving Arcedia Violet studio key reflection light
-      cursorLight.position.x = (isDesktop ? 2.2 : 0) + normX * 4.2;
+      cursorLight.position.x = (isDesktop ? 3.2 : 0) + normX * 4.2;
       cursorLight.position.y = 1.2 - normY * 2.4;
       cursorLight.position.z = 5.4;
 
       // Whole 3D orbital deck framing + subtle pointer parallax + scroll-linked tilt
-      deckGroup.position.x = isDesktop ? 2.65 - smScroll * 0.35 : 0;
+      deckGroup.position.x = isDesktop ? 3.25 - smScroll * 0.35 : 0;
       deckGroup.position.y = (isDesktop ? 0.05 : 0.12) + smScroll * 0.5;
       deckGroup.rotation.x = 0.14 - normY * 0.07 + smScroll * 0.22;
       deckGroup.rotation.y = normX * 0.1 - smScroll * 0.32;
