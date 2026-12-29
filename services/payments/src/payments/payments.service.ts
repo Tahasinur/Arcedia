@@ -15,7 +15,6 @@ import { OrdersClient } from '../clients/orders.client.js';
 import { CONFIG, type PaymentsConfig } from '../config.js';
 import { DB, POOL, type Database } from '../db/database.module.js';
 import {
-  chargebacks,
   connectedAccounts,
   payments,
   refunds,

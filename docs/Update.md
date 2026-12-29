@@ -385,3 +385,39 @@ Before entering Sprint 6, three independent specialist auditors (Security & Core
   - Python `services/ai`: `ruff format --check .` (0 diffs), `ruff check .` (0 errors), `pytest` **30/30 PASS**
   - Independent Adversarial Verification: 2 full passes (`008acaf5` + `70359fe5`); all 19 + 2 residual items verified 100% closed.
 - **Program Verdict:** **ALL 7 SPRINTS (`94/94` ITEMS) COMPLETE — 100% INDUSTRY-GRADE COMMERCIAL-LAUNCH READY.**
+
+---
+
+## Final Stage — Commercial Launch Readiness Sign-Off (2026-12-29)
+
+### 1. Transformation Scorecard (Baseline `cdede68` -> Launch Candidate `feat/arcedia-dev`)
+
+| Dimension | Baseline Audit (`cdede68`) | Final Stage (`feat/arcedia-dev`) | Evidence |
+|---|---:|---:|---|
+| **Audit & Commercial Backlog** | `0 / 94` (38% ready) | **`94 / 94` (100% `DONE`)** | All 74 technical findings + 6 mobile UX defects + 14 commercial/domain gaps closed |
+| **TypeScript Build & Lint** | Partial lint, multi-pass build | **`11 / 11` workspaces** (`0` errors, `0` warnings) | Single-pass `npm run build` (`62/62` Next.js routes), `oxlint` `0` warnings, `prettier --check` clean |
+| **Automated Test Suites** | ~195 tests, 0 web component/E2E tests | **`311 / 311` live runnable tests** + Playwright smoke | `151` TS unit/relay/web/gateway + `130` PG16 E2E + `30` Python pytest; V8 coverage gates enforced |
+| **Security & Dependency Audit** | 14 OWASP/ASVS gaps + 8 npm audit warnings | **`0` high/critical CVEs**, OWASP ASVS L2 hardened | `npm audit --audit-level=high` exit 0; RFC 3986 path canonicalization, PKCE, RS256 pinning, out-of-band OTP, ClamAV fail-closed, SSLCommerz IPN secret binding |
+| **Mobile & Commercial Live Browser** | 6 mobile blowouts + S1 storefront crash | **`0px` overflow (`360px`/`1280px`), `0` console errors** | Verified live on production Next.js server: `/robots.txt`, `/sitemap.xml`, `/en/dmca`, `/en/login`, `/en/privacy`, `/en/s/pixel-foundry`, `/en/cart`, `/en/seller/*`, `/en/admin` |
+
+### 2. Commit History on `feat/arcedia-dev`
+- `e4205f6` — Documentation consolidation (`docs/report.md`, `docs/Update.md`, `docs/promts_ninja-bean.md`)
+- `ad8fe44` — **Sprint 1:** P0 security bypasses, storefront/AI/catalog crashes, checkout concurrency, EventBus/Outbox & mobile blowouts
+- `a57a71e` — **Sprint 2:** OAuth PKCE, Socket.IO auth/CORS, AI prompt-injection defense, Redis Lua atomicity & PG indexes
+- `cfcff10` — **Sprint 3:** Backend functional integrity, `bigint` money, transactions, pagination/scaling & cross-platform ops
+- `26f2888` — **Sprint 4:** Frontend resilience, error boundaries, mobile-first ergonomics, WCAG 2.2 AA & i18n parity
+- `e5271ea` — **Sprint 5:** React Testing Library & coverage thresholds, CI/lockfile hygiene, SRE backup/restore tooling
+- `783e919` — Fixed Mermaid sequence diagram syntax in `docs/report.md`
+- `6d8403c` — **Sprints 1–5 Full Recheck:** Closed 20 cross-sprint regressions, security edges, Playwright smoke suite & Docker/CI parity
+- `33ca660` — **Sprint 6:** SafeTrade Phase 3 malware-scanned file vault, PDF licenses/invoices, rich audio/3D/video previews, production commissions, buyer library & store settings
+- `faf537c` — **Sprint 7:** Bangladesh BDT SSLCommerz/bKash + Apple/Google Pay, fee floor, chargebacks, cross-border KYC payouts, email OTP verification, DMCA 3-strike portal, chat scam detection, coupons, follows & SEO
+
+### 3. Production Deployment Environment Checklist
+Before flipping DNS to live traffic, configure these environment variables in your host secrets manager (Render / Vercel / Cloudflare / Fly.io):
+1. **Core Secrets (Required in Production):** `JWT_PRIVATE_KEY` (RS256 PEM), `INTERNAL_API_KEY` (32+ random bytes), `WEB_PROXY_KEY`, `ADMIN_PASSWORD` (12+ chars, non-demo), `TOTP_ENCRYPTION_KEY`, `DATABASE_URL` (per PG service), `MONGO_URI` (`catalog`/`engagement`), `REDIS_URL`.
+2. **Domain & Auth:** `SITE_URL`, `PUBLIC_GATEWAY_URL`, `CORS_ORIGINS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URIS`, `DEMO_LOGIN=false`, `SEED_DEMO_DATA=false`.
+3. **Global + Bangladesh Payments:** `SIMULATED_PAYMENTS=false`, `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` (platform + Connect), `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWD`, `SSLCOMMERZ_SANDBOX=false`.
+4. **SafeTrade Phase 3 Vault & Malware Scan:** `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `CLAMAV_HOST`, `CLAMAV_PORT=3310`, `TRADES_CATALOG_URL`.
+5. **Email, AI & Observability:** `SMTP_URL`, `MAIL_FROM`, `GEMINI_API_KEY`, `CLOUDINARY_URL` / credentials, `SENTRY_DSN` (optional), `NEXT_PUBLIC_PLAUSIBLE_DOMAIN` (optional).
+
+**FINAL LAUNCH SIGN-OFF: READY FOR PRODUCTION DEPLOYMENT.**
