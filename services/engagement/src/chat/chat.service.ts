@@ -11,6 +11,7 @@ import { ServiceClients } from '../clients/clients.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { Conversation, Message, StoreOwner } from '../schemas.js';
+import { detectOffPlatformScam } from './scam-detector.js';
 
 /** Buyer ↔ seller conversations (optionally about a product), delivered live over Socket.IO. */
 @Injectable()
@@ -32,7 +33,10 @@ export class ChatService {
     throw new ForbiddenException();
   }
 
-  async start(user: AuthUser, input: { storeId: string; productId?: string; text: string }) {
+  async start(
+    user: AuthUser,
+    input: { storeId: string; productId?: string; tradeId?: string; text: string },
+  ) {
     const store = await this.stores.findById(input.storeId).lean();
     if (!store) throw new NotFoundException('Store not found');
     if (store.ownerId === user.sub)
@@ -52,6 +56,7 @@ export class ChatService {
           productTitle: product?.title ?? null,
           productImage: product?.image ?? null,
         },
+        ...(input.tradeId ? { $set: { tradeId: input.tradeId } } : {}),
       },
       { upsert: true, new: true },
     );
@@ -62,11 +67,14 @@ export class ChatService {
     const cleanText = text.trim();
     if (!cleanText) throw new BadRequestException('Message cannot be empty');
     const { conversation, role } = await this.access(id, user);
+    const scam = detectOffPlatformScam(cleanText);
     const message = await this.messages.create({
       conversationId: id,
       senderId: user.sub,
       senderRole: role,
       text: cleanText,
+      scamWarning: scam.warning,
+      scamSignals: scam.signals,
     });
     // Atomic increment prevents lost unread counts under concurrent sends.
     const updated =

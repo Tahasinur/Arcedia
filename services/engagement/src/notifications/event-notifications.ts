@@ -5,7 +5,7 @@ import type { TradeEvent } from '@arcedia/contracts';
 import { EventBus } from '@arcedia/service-kit';
 import { ServiceClients } from '../clients/clients.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
-import { Conversation, StoreOwner, WishlistItem } from '../schemas.js';
+import { Conversation, CreatorFollow, StoreOwner, WishlistItem } from '../schemas.js';
 import { NotificationsService } from './notifications.service.js';
 
 /** Turns platform events into notifications for buyers and sellers. */
@@ -19,6 +19,7 @@ export class EventNotifications implements OnModuleInit {
     @InjectModel(StoreOwner.name) private readonly stores: Model<StoreOwner>,
     @InjectModel(WishlistItem.name) private readonly wishlist: Model<WishlistItem>,
     @InjectModel(Conversation.name) private readonly conversations: Model<Conversation>,
+    @InjectModel(CreatorFollow.name) private readonly follows: Model<CreatorFollow>,
   ) {}
 
   private async ownerOf(storeId: string) {
@@ -30,6 +31,16 @@ export class EventNotifications implements OnModuleInit {
 
     this.bus.on('user.registered', ({ data }) =>
       this.notifications.notify(data.userId, 'welcome', { name: data.name }, '/', true),
+    );
+
+    // BIZ-09: Email verification OTP delivery — strictly out-of-band email only (never in-app/WS!)
+    this.bus.on('user.verification_requested', ({ data }) =>
+      this.notifications.sendEmailOnly(
+        { email: data.email, locale: data.locale },
+        'email_verification',
+        { code: data.code },
+        '/account',
+      ),
     );
 
     this.bus.on('store.opened', async ({ data }) => {
@@ -178,6 +189,23 @@ export class EventNotifications implements OnModuleInit {
         'asset_updated',
         { title: data.title, version: data.version, changelog: data.changelog },
         '/account/library',
+        false,
+      );
+    });
+
+    // BIZ-14: Notify followers when a creator publishes a new asset or commission.
+    this.bus.on('product.published', async ({ data }) => {
+      const followers = await this.follows
+        .find({ storeId: data.storeId })
+        .select({ userId: 1 })
+        .limit(2000)
+        .lean();
+      if (followers.length === 0) return;
+      await this.notifications.notifyMany(
+        followers.map((f) => f.userId),
+        'new_release',
+        { title: data.title },
+        data.slug ? `/p/${data.slug}` : '/search',
         false,
       );
     });

@@ -7,6 +7,8 @@ import { CheckoutService } from './checkout/checkout.service.js';
 import { CatalogClient } from './clients/catalog.client.js';
 import { CONFIG, type OrdersConfig } from './config.js';
 import { ConfigModule } from './config.module.js';
+import { CouponsController } from './coupons/coupons.controller.js';
+import { CouponsService } from './coupons/coupons.service.js';
 import { DatabaseModule } from './db/database.module.js';
 import { OrdersController } from './orders/orders.controller.js';
 import { OrdersService } from './orders/orders.service.js';
@@ -35,7 +37,15 @@ import { SeedService } from './seed/seed.service.js';
     }),
     DatabaseModule,
   ],
-  controllers: [CartController, CheckoutController, OrdersController],
-  providers: [CartService, CheckoutService, OrdersService, CatalogClient, OrderSaga, SeedService],
+  controllers: [CartController, CheckoutController, CouponsController, OrdersController],
+  providers: [
+    CartService,
+    CheckoutService,
+    CouponsService,
+    OrdersService,
+    CatalogClient,
+    OrderSaga,
+    SeedService,
+  ],
 })
 export class AppModule {}

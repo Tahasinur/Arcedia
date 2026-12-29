@@ -70,6 +70,24 @@ const EMAIL: Record<string, { es: [string, string]; en: [string, string] }> = {
     es: ['Bienvenido a Arcedia', 'Ya puedes comprar trabajo hecho por creadores de juegos.'],
     en: ['Welcome to Arcedia', 'You can now buy work made by game creators.'],
   },
+  email_verification: {
+    es: [
+      'Verifica tu correo en Arcedia',
+      'Tu código de verificación de 6 dígitos es: {code}. Vence en 15 minutos.',
+    ],
+    en: [
+      'Verify your Arcedia email',
+      'Your 6-digit verification code is: {code}. It expires in 15 minutes.',
+    ],
+  },
+  asset_updated: {
+    es: ['Nueva versión disponible', '«{title}» se actualizó a la versión v{version}.'],
+    en: ['New version released', '“{title}” has been updated to v{version}.'],
+  },
+  new_release: {
+    es: ['Nuevo lanzamiento', 'Un creador al que sigues publicó «{title}».'],
+    en: ['New release', 'A creator you follow just published “{title}”.'],
+  },
 };
 
 const fill = (text: string, params: Params) =>
@@ -96,6 +114,20 @@ export class NotificationsService {
       if (contact) await this.sendEmail(contact, type, params, link);
     }
     return doc;
+  }
+
+  /**
+   * Sends a security-sensitive email (such as an email-verification OTP) strictly out-of-band via
+   * SMTP without persisting the secret in MongoDB `notifications` or pushing it over Socket.IO.
+   */
+  async sendEmailOnly(
+    contact: { email: string; locale: string },
+    type: string,
+    params: Params,
+    link: string,
+  ) {
+    if (!EMAIL[type]) return;
+    await this.sendEmail(contact, type, params, link);
   }
 
   /** Batched fan-out: bulk inserts notifications, batches contact lookups (200/req), and caps SMTP concurrency. */

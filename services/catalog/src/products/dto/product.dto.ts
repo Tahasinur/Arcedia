@@ -28,12 +28,14 @@ import {
   ENGINES,
   LICENSES,
   LISTING_TYPES,
+  PRICING_MODES,
   type AiUse,
   type Currency,
   type Engine,
   type License,
   type ListingDetails,
   type ListingType,
+  type PricingMode,
 } from '@arcedia/contracts';
 import { CATEGORIES } from '@arcedia/demo-data';
 
@@ -41,9 +43,9 @@ import { CATEGORIES } from '@arcedia/demo-data';
 const IMAGE = /^(https:\/\/[^\s"'<>]+|\/listings\/[a-z0-9-]+\.webp)$/;
 
 export class PriceDto {
-  @ApiProperty({ example: 1900, description: 'Minor units (cents)' })
+  @ApiProperty({ example: 1900, description: 'Minor units (cents); 0 allowed for free/pwyw' })
   @IsInt()
-  @Min(100)
+  @Min(0)
   amount: number;
 
   @ApiProperty({ enum: CURRENCIES })
@@ -236,6 +238,21 @@ export class CreateProductDto {
   @IsBoolean()
   requireAcceptance?: boolean;
 
+  @ApiPropertyOptional({ enum: PRICING_MODES, default: 'fixed' })
+  @IsOptional()
+  @IsIn(PRICING_MODES)
+  pricingMode?: PricingMode;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Product IDs included in a multi-asset bundle',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  bundleProductIds?: string[];
+
   @ApiProperty({ type: [String] })
   @IsArray()
   @ArrayMinSize(1)
@@ -334,6 +351,18 @@ export class UpdateProductDto {
   @IsOptional()
   @IsBoolean()
   requireAcceptance?: boolean;
+
+  @ApiPropertyOptional({ enum: PRICING_MODES })
+  @IsOptional()
+  @IsIn(PRICING_MODES)
+  pricingMode?: PricingMode;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  bundleProductIds?: string[];
 
   @ApiPropertyOptional({ type: PriceDto })
   @IsOptional()

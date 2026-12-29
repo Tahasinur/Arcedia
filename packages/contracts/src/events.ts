@@ -45,6 +45,13 @@ export interface TradeEvent {
 export interface EventPayloads {
   // identity
   'user.registered': { userId: string; email: string; name: string; locale: string };
+  'user.verification_requested': {
+    userId: string;
+    email: string;
+    name: string;
+    locale: string;
+    code: string;
+  };
   'store.opened': { storeId: string; ownerId: string; name: string; slug: string };
   'store.status_changed': { storeId: string; status: 'active' | 'suspended' };
   'store.updated': { storeId: string; name: string; slug: string; logoUrl?: string | null };
@@ -53,10 +60,17 @@ export interface EventPayloads {
   'product.published': {
     productId: string;
     storeId: string;
+    slug?: string;
     title: string;
     category: string;
     priceUsd: number;
     imageUrl?: string;
+  };
+  'dmca.strike_issued': {
+    claimId: string;
+    productId: string;
+    storeId: string;
+    reason: string;
   };
   'product.updated': { productId: string; storeId: string; title: string; category: string };
   'product.unpublished': { productId: string; storeId: string };
@@ -109,6 +123,14 @@ export interface EventPayloads {
   // payments
   'payment.succeeded': { orderId: string; paymentId: string; amount: number; currency: Currency };
   'payment.failed': { orderId: string; paymentId: string; reason: string };
+  'payment.chargeback_opened': {
+    orderId: string;
+    paymentId: string;
+    disputeId: string;
+    amount: number;
+    currency: Currency;
+    reason: string;
+  };
   'refund.succeeded': {
     orderId: string;
     sellerOrderId: string;

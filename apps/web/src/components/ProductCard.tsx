@@ -33,6 +33,17 @@ export async function ProductCard({
         {commission && (
           <span className={`${badge} top-4 bg-teal text-white`}>{t('commission')}</span>
         )}
+        {!commission && product.pricingMode === 'free' && (
+          <span className={`${badge} top-4 bg-emerald-700 text-white`}>{t('freeBadge')}</span>
+        )}
+        {!commission && product.pricingMode === 'pwyw' && (
+          <span className={`${badge} top-4 bg-accent-700 text-white`}>{t('pwywBadge')}</span>
+        )}
+        {(product.bundleCount ?? 0) > 0 && (
+          <span className={`${badge} top-12 bg-ink text-white`}>
+            {t('bundleBadge', { count: product.bundleCount! })}
+          </span>
+        )}
         {!product.inStock && (
           <span className={`${badge} bottom-4 bg-ink text-white`}>
             {t(commission ? 'noSlots' : 'outOfStock')}

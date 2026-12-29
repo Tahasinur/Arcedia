@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { AvatarUploader } from '@/components/account/AvatarUploader';
+import { EmailVerificationBanner } from '@/components/account/EmailVerificationBanner';
 import { PasswordForm } from '@/components/account/PasswordForm';
 import { ProfileForm } from '@/components/account/ProfileForm';
 import { SessionsList, type Session } from '@/components/account/SessionsList';
@@ -37,10 +38,14 @@ export default async function AccountPage() {
   const section = 'card p-6 space-y-4';
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-10">
-      <div>
-        <h1 className="font-display text-4xl">{t('title')}</h1>
-        <p className="text-stone-500">{user.email}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="font-display text-4xl">{t('title')}</h1>
+          <p className="text-stone-500">{user.email}</p>
+        </div>
+        {user.emailVerified && <EmailVerificationBanner verified />}
       </div>
+      {!user.emailVerified && <EmailVerificationBanner verified={false} />}
       <section className={section}>
         <h2 className="text-lg font-semibold">{t('profile')}</h2>
         <AvatarUploader name={user.name} initial={user.avatarUrl} />

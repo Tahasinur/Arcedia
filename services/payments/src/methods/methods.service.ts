@@ -254,6 +254,9 @@ export class MethodsService {
     if (!payment || payment.buyerId !== user.sub) throw new NotFoundException();
     if (payment.status !== 'requires_payment')
       throw new ConflictException(`Payment is ${payment.status}`);
+    if (payment.provider !== this.provider.name) {
+      throw new ConflictException(`Payment uses ${payment.provider}; start a card intent first`);
+    }
     const method = await this.own(user.sub, methodId);
     const locale = requestedLocale === 'es' ? 'es' : 'en';
     const result = await this.provider.chargeSaved(

@@ -94,6 +94,26 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
+  @Post('verify-email/request')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Sends a 6-digit email verification OTP (BIZ-09)' })
+  requestEmailVerification(@CurrentUser() user: AuthUser, @Meta() meta: RequestMeta) {
+    return this.auth.requestEmailVerification(user.sub, meta);
+  }
+
+  @ApiBearerAuth()
+  @Post('verify-email/confirm')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Verifies the 6-digit email OTP and returns fresh tokens' })
+  confirmEmailVerification(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: TotpCodeDto,
+    @Meta() meta: RequestMeta,
+  ) {
+    return this.auth.confirmEmailVerification(user.sub, dto.code, meta);
+  }
+
+  @ApiBearerAuth()
   @Post('2fa/setup')
   @ApiOperation({ summary: 'Creates a TOTP secret and returns it with a QR code' })
   setup(@CurrentUser() user: AuthUser) {

@@ -2,12 +2,15 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { hash, verify } from '@node-rs/argon2';
+import { randomInt } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { jwtVerify } from 'jose';
 import { JWT_ISSUER } from '@arcedia/contracts';
@@ -92,6 +95,107 @@ export class AuthService {
     }
     await this.audit.record('register', user.id, meta);
     return this.tokens.issue(user, meta);
+  }
+
+  /**
+   * Issues a signed 6-digit OTP for email ownership verification (BIZ-09) and stages
+   * `user.verification_requested` on the transactional outbox so Engagement emails it.
+   */
+  async requestEmailVerification(userId: string, meta: RequestMeta) {
+    const [user] = await this.db.select().from(users).where(eq(users.id, userId));
+    if (!user) throw new NotFoundException();
+    if (user.status !== 'active') throw new ForbiddenException('Account suspended');
+    if (user.emailVerifiedAt) return { sent: false, alreadyVerified: true };
+
+    // Cooldown prevents email bombing and verification token table spam.
+    const { rows: recent } = await this.pool.query(
+      `SELECT 1 FROM email_verification_tokens
+       WHERE user_id = $1 AND created_at > now() - interval '30 seconds'
+       LIMIT 1`,
+      [user.id],
+    );
+    if (recent.length > 0) {
+      throw new HttpException(
+        'Please wait before requesting another verification code',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    const code = String(randomInt(100_000, 1_000_000));
+    const expiresAt = new Date(Date.now() + 15 * 60_000);
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `UPDATE email_verification_tokens SET used_at = now()
+         WHERE user_id = $1 AND used_at IS NULL`,
+        [user.id],
+      );
+      await client.query(
+        `INSERT INTO email_verification_tokens (user_id, code_hash, expires_at)
+         VALUES ($1, $2, $3)`,
+        [user.id, sha256(code), expiresAt],
+      );
+      await stageEvent(
+        client,
+        this.bus.build('user.verification_requested', {
+          userId: user.id,
+          email: user.email,
+          name: user.name,
+          locale: user.locale,
+          code,
+        }),
+      );
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+    await this.audit.record('email_verification_sent', user.id, meta);
+    // Never expose OTP codes in HTTP responses in production (even when DEMO_LOGIN is enabled).
+    const exposeDevCode = process.env.NODE_ENV !== 'production';
+    return { sent: true, ...(exposeDevCode && { devCode: code }) };
+  }
+
+  /** Confirms a 6-digit email OTP, marks the account verified, and returns fresh tokens. */
+  async confirmEmailVerification(userId: string, code: string, meta: RequestMeta) {
+    const [user] = await this.db.select().from(users).where(eq(users.id, userId));
+    if (!user) throw new NotFoundException();
+    if (user.status !== 'active') throw new ForbiddenException('Account suspended');
+    if (user.emailVerifiedAt) return this.tokens.issue(user, meta);
+
+    await this.throttle.spendCodeAttempt(user.id);
+    const client = await this.pool.connect();
+    let updated: User | undefined;
+    try {
+      await client.query('BEGIN');
+      const { rowCount } = await client.query(
+        `UPDATE email_verification_tokens
+         SET used_at = now()
+         WHERE user_id = $1 AND code_hash = $2 AND used_at IS NULL AND expires_at > now()`,
+        [user.id, sha256(code.trim())],
+      );
+      if (!rowCount) {
+        await client.query('ROLLBACK');
+        throw new BadRequestException('Invalid or expired verification code');
+      }
+      await client.query(
+        `UPDATE users SET email_verified_at = now(), updated_at = now() WHERE id = $1`,
+        [user.id],
+      );
+      await client.query('COMMIT');
+      [updated] = await this.db.select().from(users).where(eq(users.id, user.id));
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+    await this.throttle.resetCodeAttempts(user.id);
+    await this.audit.record('email_verified', user.id, meta);
+    return this.tokens.issue(updated!, meta);
   }
 
   async login(email: string, password: string, meta: RequestMeta): Promise<LoginResult> {
@@ -232,6 +336,7 @@ export class AuthService {
             avatarUrl: existing.avatarUrl ?? profile.picture,
             passwordHash: null,
             totpSecret: null,
+            emailVerifiedAt: existing.emailVerifiedAt ?? new Date(),
             updatedAt: new Date(),
           })
           .where(eq(users.id, existing.id))
@@ -243,8 +348,8 @@ export class AuthService {
         try {
           await client.query('BEGIN');
           const { rows } = await client.query<{ id: string }>(
-            `INSERT INTO users (email, name, google_sub, avatar_url)
-             VALUES ($1, $2, $3, $4) RETURNING id`,
+            `INSERT INTO users (email, name, google_sub, avatar_url, email_verified_at)
+             VALUES ($1, $2, $3, $4, now()) RETURNING id`,
             [
               profile.email.toLowerCase(),
               profile.name.trim() || profile.email.toLowerCase(),

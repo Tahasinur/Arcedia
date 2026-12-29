@@ -1,9 +1,9 @@
 'use client';
 
-import { Heart, MessageCircle, Send } from 'lucide-react';
+import { Flag, Heart, MessageCircle, Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
-import { useRouter } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import { call } from '@/lib/client';
 import { Spinner } from '@/components/ui/Spinner';
 
@@ -84,6 +84,14 @@ export function ProductSocial({ productId, productSlug, storeId, signedIn, ownSt
           >
             <MessageCircle className="h-4 w-4" /> {t('askSeller')}
           </button>
+        )}
+        {!ownStore && (
+          <Link
+            href={`/dmca?listing=${encodeURIComponent(productSlug)}`}
+            className="btn border border-stone-200 bg-white px-3 py-2 text-xs text-stone-600 hover:border-rose-400 hover:text-rose-700"
+          >
+            <Flag className="h-3.5 w-3.5" /> {t('reportListing')}
+          </Link>
         )}
       </div>
       {asking && (

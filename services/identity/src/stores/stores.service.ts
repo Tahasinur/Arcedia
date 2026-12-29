@@ -40,8 +40,16 @@ export class StoresService {
     private readonly bus: EventBus,
   ) {}
 
-  /** Any buyer can open a store: they get the seller role and fresh tokens that carry it. */
+  /** Any verified buyer can open a store: they get the seller role and fresh tokens that carry it. */
   async open(userId: string, input: OpenStoreInput, meta: RequestMeta) {
+    const [owner] = await this.db
+      .select({ id: users.id, emailVerifiedAt: users.emailVerifiedAt })
+      .from(users)
+      .where(eq(users.id, userId));
+    if (!owner) throw new NotFoundException('User not found');
+    if (!owner.emailVerifiedAt) {
+      throw new ForbiddenException('Verify your email before opening a store');
+    }
     const [existing] = await this.db.select().from(stores).where(eq(stores.ownerId, userId));
     if (existing) throw new ConflictException('You already have a store');
 
@@ -217,6 +225,8 @@ export class StoresService {
         pauseCommissions: stores.pauseCommissions,
         maxCommissionSlots: stores.maxCommissionSlots,
         socialLinks: stores.socialLinks,
+        verifiedTier: stores.verifiedTier,
+        completedTradesCount: stores.completedTradesCount,
         createdAt: stores.createdAt,
         ownerName: users.name,
       })
@@ -229,5 +239,71 @@ export class StoresService {
 
   async setPayoutsEnabled(storeId: string) {
     await this.db.update(stores).set({ payoutsEnabled: true }).where(eq(stores.id, storeId));
+  }
+
+  /** Increments completed SafeTrade count and promotes creator verification tier automatically. */
+  async recordCompletedTrade(storeId: string) {
+    await this.pool.query(
+      `UPDATE stores
+       SET completed_trades_count = completed_trades_count + 1,
+           verified_tier = CASE
+             WHEN completed_trades_count + 1 >= 25 THEN 'partner'
+             WHEN completed_trades_count + 1 >= 5 THEN 'verified'
+             ELSE verified_tier
+           END
+       WHERE id = $1`,
+      [storeId],
+    );
+  }
+
+  /**
+   * Automated DMCA 3-strike repeat-infringer enforcement (Phase 5 Trust & Safety):
+   * deduplicates by `claimId` inside the transaction so at-least-once event redelivery can never
+   * amplify a single claim into multiple strikes, and suspends the store at strike >= 3.
+   */
+  async recordDmcaStrike(storeId: string, claimId: string, reason: string) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`dmca:${storeId}`]);
+      const { rows: seen } = await client.query(
+        `SELECT 1 FROM audit_events WHERE action = 'dmca_strike' AND metadata->>'claimId' = $1 LIMIT 1`,
+        [claimId],
+      );
+      if (seen.length > 0) {
+        const { rows: current } = await client.query<{ dmca_strikes: number; status: string }>(
+          'SELECT dmca_strikes, status FROM stores WHERE id = $1',
+          [storeId],
+        );
+        await client.query('COMMIT');
+        return current[0] ?? null;
+      }
+      const { rows } = await client.query<{ dmca_strikes: number; status: string }>(
+        `UPDATE stores
+         SET dmca_strikes = dmca_strikes + 1,
+             status = CASE WHEN dmca_strikes + 1 >= 3 THEN 'suspended' ELSE status END
+         WHERE id = $1
+         RETURNING dmca_strikes, status`,
+        [storeId],
+      );
+      const row = rows[0];
+      await client.query(
+        `INSERT INTO audit_events (action, metadata) VALUES ('dmca_strike', $1::jsonb)`,
+        [JSON.stringify({ storeId, claimId, reason, strikes: row?.dmca_strikes ?? 0 })],
+      );
+      if (row && row.dmca_strikes >= 3 && row.status === 'suspended') {
+        await stageEvent(
+          client,
+          this.bus.build('store.status_changed', { storeId, status: 'suspended' }),
+        );
+      }
+      await client.query('COMMIT');
+      return row ?? null;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 }

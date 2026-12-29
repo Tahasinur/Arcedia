@@ -7,7 +7,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, Length } from 'class-validator';
+import { IsOptional, IsString, IsUUID, Length } from 'class-validator';
 import { CurrentUser, type AuthUser } from '@arcedia/service-kit';
 import { ChatService } from './chat.service.js';
 
@@ -16,6 +16,7 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 class StartDto {
   @ApiProperty() @IsString() storeId: string;
   @ApiPropertyOptional() @IsOptional() @IsString() productId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() tradeId?: string;
   @ApiProperty() @Transform(trim) @IsString() @Length(1, 2000) text: string;
 }
 

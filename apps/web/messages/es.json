@@ -119,6 +119,10 @@
     "revisionCount": "{count, plural, =0 {Ninguno} one {# ronda} other {# rondas}}",
     "storeRating": "{avg} de {count, plural, one {# reseña} other {# reseñas}}",
     "queueSlots": "{open} de {max} cupos disponibles",
+    "freeBadge": "Gratis",
+    "pwywBadge": "Paga lo que quieras",
+    "bundleBadge": "Paquete ({count} artículos)",
+    "reportListing": "Reportar / DMCA",
     "previews": {
       "label": "Vistas previas del anuncio",
       "images": "Imágenes",
@@ -178,7 +182,14 @@
     "empty": "Este creador aún no tiene anuncios activos.",
     "vacationBadge": "De vacaciones",
     "commissionsPaused": "Encargos en pausa",
-    "links": "Enlaces del creador"
+    "links": "Enlaces del creador",
+    "tier": {
+      "verified": "Creador verificado",
+      "partner": "Estudio aliado"
+    },
+    "completedTrades": "{count} SafeTrades",
+    "follow": "Seguir creador",
+    "following": "Siguiendo"
   },
   "auth": {
     "loginTitle": "Ingresa a tu cuenta",
@@ -253,8 +264,20 @@
       "recovery_code_used": "Código de recuperación usado",
       "store_opened": "Tienda creada",
       "admin_user_updated": "Cuenta modificada por un admin",
-      "admin_store_updated": "Tienda modificada por un admin"
+      "admin_store_updated": "Tienda modificada por un admin",
+      "email_verification_sent": "Código de verificación enviado",
+      "email_verified": "Correo verificado"
     },
+    "emailVerifiedBadge": "Correo verificado",
+    "verifyEmailHeading": "Verifica tu correo electrónico",
+    "verifyEmailHelp": "Debes verificar tu correo antes de pagar, abrir una tienda o publicar reseñas.",
+    "sendVerifyCode": "Enviar código de 6 dígitos",
+    "resendVerifyCode": "Reenviar código",
+    "verifyCodeSent": "Código de verificación enviado.",
+    "devVerifyHint": "Código OTP de prueba / demo: {code}",
+    "verifyCodeLabel": "Código de verificación de 6 dígitos",
+    "confirmVerifyCode": "Verificar correo",
+    "emailVerifiedDone": "¡Correo verificado!",
     "photo": "Foto de perfil",
     "photoHint": "JPG, PNG o WebP de hasta 10 MB. La recortamos en un cuadrado.",
     "uploadPhoto": "Subir foto",
@@ -290,7 +313,10 @@
       "draft": "Borrador",
       "active": "Publicado",
       "archived": "Archivado",
-      "blocked": "Bloqueado"
+      "blocked": "Bloqueado",
+      "open": "Abierto",
+      "takedown_enforced": "Retiro aplicado",
+      "dismissed": "Descartado"
     },
     "stock": "Quedan",
     "sales": "Ventas",
@@ -347,7 +373,13 @@
       "previewsHelp": "Enlaces HTTPS opcionales a audio, modelos 3D (.glb/.gltf) o videos de demostración.",
       "audioPreview": "URL de audio de muestra",
       "model3dPreview": "URL de modelo 3D",
-      "videoPreview": "URL de video de demostración"
+      "videoPreview": "URL de video de demostración",
+      "pricingMode": "Modelo de precio",
+      "pricingModes": {
+        "fixed": "Precio fijo ($3+ / ৳350+)",
+        "free": "Lanzamiento gratis ($0)",
+        "pwyw": "Paga lo que quieras"
+      }
     },
     "stats": {
       "products": "Anuncios",
@@ -426,6 +458,24 @@
       "socialLinks": "Portafolio y redes sociales",
       "save": "Guardar ajustes",
       "saved": "Ajustes de la tienda guardados."
+    },
+    "payoutProfile": {
+      "heading": "Pagos internacionales y KYC fiscal",
+      "subtitle": "Configura Payoneer, Wise, bKash (Bangladesh) o Stripe Express junto con tus datos W-8BEN / W-9 / BD e-TIN.",
+      "method": "Método de pago",
+      "country": "País (ISO-2)",
+      "destination": "Correo de pago o número de billetera",
+      "destinationPlaceholder": "creador@payoneer.com o 017XXXXXXXX",
+      "taxForm": "Formulario fiscal",
+      "taxIdLast4": "ID fiscal / TIN (últimos 4 dígitos)",
+      "save": "Guardar perfil de pagos y KYC",
+      "saved": "Perfil de pagos y KYC guardado.",
+      "kyc": {
+        "unverified": "KYC pendiente de envío",
+        "pending": "KYC en revisión",
+        "verified": "KYC verificado",
+        "rejected": "KYC requiere actualización"
+      }
     }
   },
   "admin": {
@@ -433,7 +483,10 @@
     "users": "Usuarios",
     "stores": "Tiendas",
     "products": "Moderación",
+    "dmca": "DMCA",
     "audit": "Auditoría",
+    "enforceTakedown": "Aplicar retiro",
+    "dismissClaim": "Descartar",
     "suspend": "Suspender",
     "activate": "Activar",
     "block": "Bloquear",
@@ -460,7 +513,10 @@
       "suspended": "Suspendido",
       "draft": "Borrador",
       "archived": "Archivado",
-      "blocked": "Bloqueado"
+      "blocked": "Bloqueado",
+      "open": "Abierto",
+      "takedown_enforced": "Retiro aplicado",
+      "dismissed": "Descartado"
     },
     "table": {
       "user": "Usuario",
@@ -511,6 +567,7 @@
     "tagline": "Recursos, mods y encargos para juegos, de quienes los crean.",
     "source": "Código fuente",
     "privacy": "Privacidad",
+    "dmca": "DMCA / Derechos de autor",
     "docs": "API",
     "by": "Proyecto estudiantil GED 1005",
     "demoNote": "Demo en hosting gratuito: la primera carga puede tardar hasta un minuto."
@@ -557,7 +614,11 @@
     "emailHelp": "Tus archivos y avisos quedan ligados a este correo.",
     "brief": "¿Qué debe hacer el creador?",
     "briefHelp": "Di qué es, el estilo, el tamaño y para qué lo quieres. Lo leen, antes de empezar, todos los creadores con un encargo en este pedido.",
-    "briefPlaceholder": "Un farero con linterna y abrigo amarillo, de 64 px, en cuatro direcciones."
+    "briefPlaceholder": "Un farero con linterna y abrigo amarillo, de 64 px, en cuatro direcciones.",
+    "couponPlaceholder": "Código promocional",
+    "applyCoupon": "Aplicar",
+    "couponApplied": "Promo ({code})",
+    "removeCoupon": "Quitar"
   },
   "pay": {
     "title": "Pago del pedido #{number}",
@@ -609,7 +670,10 @@
     "invalidExpiry": "Escribe un mes de vencimiento válido (01–12).",
     "pendingTitle": "Seguimos confirmando tu pago",
     "pendingText": "Tu banco aceptó la autorización y estamos esperando la confirmación. Revisa tu pedido antes de volver a intentar para no pagar dos veces.",
-    "stripeUnavailable": "No se pudo cargar Stripe para verificar con tu banco. Recarga la página e intenta de nuevo."
+    "stripeUnavailable": "No se pudo cargar Stripe para verificar con tu banco. Recarga la página e intenta de nuevo.",
+    "bdtWalletTitle": "bKash, Nagad, Rocket y tarjetas BD",
+    "bdtWalletSubtitle": "Pago local en BDT con SSLCommerz",
+    "bdtPhoneLabel": "Número de billetera móvil (bKash / Nagad / Rocket)"
   },
   "orders": {
     "title": "Mis compras",
@@ -737,7 +801,10 @@
       "work_ready": "«{title}» está listo. Revísalo antes de que termine el plazo.",
       "changes_requested": "El comprador pidió cambios en «{title}».",
       "trade_completed": "«{title}» está completado. Tu pago está en camino.",
-      "trade_refunded": "El pago de «{title}» vuelve al comprador."
+      "trade_refunded": "El pago de «{title}» vuelve al comprador.",
+      "email_verification": "Tu código de verificación de correo en Arcedia es {code}.",
+      "asset_updated": "«{title}» se actualizó a v{version}. Descarga la última versión en tu biblioteca.",
+      "new_release": "Un creador al que sigues publicó «{title}»."
     }
   },
   "messages": {
@@ -751,7 +818,9 @@
     "placeholder": "Escribe un mensaje…",
     "send": "Enviar",
     "loadError": "No pudimos cargar las conversaciones.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "viewTrade": "Abrir trato",
+    "scamWarning": "Alerta de protección SafeTrade: nunca envíes dinero fuera de Arcedia (PayPal, cripto o bKash/Nagad personal). Los pagos externos no tienen custodia."
   },
   "wishlist": {
     "title": "Favoritos",
@@ -957,5 +1026,20 @@
     "openDownloads": "Archivos ({count})",
     "licensePdf": "Licencia PDF",
     "invoicePdf": "Factura PDF"
+  },
+  "dmca": {
+    "title": "Retiro por derechos de autor (DMCA)",
+    "subtitle": "Envía una notificación formal de propiedad intelectual. Los reclamos validados retiran el anuncio, bloquean hashes infractores y aplican la política de 3 faltas.",
+    "notice": "Enviar un reclamo de derechos de autor falso puede acarrear responsabilidad legal bajo DMCA §512(f).",
+    "productId": "Slug o ID del anuncio",
+    "originalWorkUrl": "URL de la obra original (https://)",
+    "claimantName": "Nombre completo del titular",
+    "claimantEmail": "Correo de contacto",
+    "statement": "Declaración de buena fe sobre la infracción",
+    "fileSha256": "SHA-256 del archivo infractor (opcional)",
+    "signature": "Firma electrónica",
+    "submit": "Enviar notificación DMCA",
+    "submittedTitle": "Notificación DMCA recibida",
+    "submittedBody": "ID de referencia: {id}. Nuestro equipo de Seguridad y Confianza revisará este reclamo pronto."
   }
 }

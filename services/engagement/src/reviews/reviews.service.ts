@@ -102,6 +102,9 @@ export class ReviewsService {
     user: AuthUser,
     input: { productId: string; rating: number; title?: string; comment: string },
   ) {
+    if (user.emailVerified === false) {
+      throw new ForbiddenException('Verify your email before posting a review');
+    }
     const [product] = await this.clients.products([input.productId]);
     if (!product) throw new NotFoundException('Product not found');
     const isOwner =

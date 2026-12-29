@@ -32,6 +32,7 @@ export interface PublicUser {
   currency: string;
   roles: Role[];
   totpEnabled: boolean;
+  emailVerified: boolean;
   store: { id: string; slug: string; name: string } | null;
 }
 
@@ -82,6 +83,7 @@ export class TokensService implements OnModuleInit, OnModuleDestroy {
       currency: user.currency,
       roles: user.roles as Role[],
       totpEnabled: user.totpEnabled,
+      emailVerified: Boolean(user.emailVerifiedAt),
       store: store ?? null,
     };
   }
@@ -100,6 +102,7 @@ export class TokensService implements OnModuleInit, OnModuleDestroy {
       email: user.email,
       name: user.name,
       roles: profile.roles,
+      emailVerified: profile.emailVerified,
       ...(profile.store && { storeId: profile.store.id }),
       ...(user.avatarUrl && { picture: user.avatarUrl }),
     };

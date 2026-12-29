@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { Currency } from '@arcedia/contracts';
 import { ConnectPayouts } from '@/components/seller/ConnectPayouts';
+import { PayoutProfileForm, type PayoutProfile } from '@/components/seller/PayoutProfileForm';
 import { api } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
 
 interface Payouts {
   provider: string;
   payoutsEnabled: boolean;
+  payoutProfile?: PayoutProfile;
   totals: { currency: Currency; held: number; released: number; commission: number }[];
   transfers: {
     id: string;
@@ -56,6 +58,7 @@ export default async function SellerPayouts() {
           </div>
         ))}
       </div>
+      {data.payoutProfile && <PayoutProfileForm initial={data.payoutProfile} />}
       <section className="card min-w-0 overflow-x-auto">
         <h2 className="p-4 font-semibold">{t('transfers')}</h2>
         {data.transfers.length === 0 ? (

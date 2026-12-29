@@ -11,8 +11,10 @@ import { PaymentsSaga } from './payments/payments.saga.js';
 import { PaymentsService } from './payments/payments.service.js';
 import { MockProvider } from './providers/mock.provider.js';
 import { PaymentProvider } from './providers/payment-provider.js';
+import { SslCommerzProvider } from './providers/sslcommerz.provider.js';
 import { StripeProvider } from './providers/stripe.provider.js';
 import { SeedService } from './seed/seed.service.js';
+import { SslCommerzWebhookController } from './webhooks/sslcommerz-webhook.controller.js';
 import { StripeWebhookController } from './webhooks/stripe-webhook.controller.js';
 
 @Module({
@@ -37,7 +39,12 @@ import { StripeWebhookController } from './webhooks/stripe-webhook.controller.js
     }),
     DatabaseModule,
   ],
-  controllers: [PaymentsController, MethodsController, StripeWebhookController],
+  controllers: [
+    PaymentsController,
+    MethodsController,
+    StripeWebhookController,
+    SslCommerzWebhookController,
+  ],
   providers: [
     {
       provide: PaymentProvider,
@@ -52,6 +59,7 @@ import { StripeWebhookController } from './webhooks/stripe-webhook.controller.js
         return new MockProvider();
       },
     },
+    SslCommerzProvider,
     PaymentsService,
     MethodsService,
     PaymentsSaga,

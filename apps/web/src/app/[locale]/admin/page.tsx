@@ -45,7 +45,17 @@ interface Stats {
   newThisWeek: number;
 }
 
-const TABS = ['users', 'stores', 'products', 'disputes', 'audit'] as const;
+interface AdminDmca {
+  _id: string;
+  productId: string;
+  productTitle: string;
+  claimantName: string;
+  claimantEmail: string;
+  status: string;
+  createdAt: string;
+}
+
+const TABS = ['users', 'stores', 'products', 'disputes', 'dmca', 'audit'] as const;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('admin');
@@ -290,6 +300,69 @@ export default async function AdminPage({ searchParams }: PageProps<'/[locale]/a
                 <td className={cell}>{td(`status.${d.status}`)}</td>
                 <td className={`${cell} text-xs text-stone-500`}>
                   {dateTime(d.createdAt, locale)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+  } else if (tab === 'dmca') {
+    const claims = await api<AdminDmca[]>('/admin/dmca').catch(() => []);
+    content =
+      claims.length === 0 ? (
+        <p className="p-8 text-center text-sm text-stone-500">{t('empty')}</p>
+      ) : (
+        <table className="w-full min-w-[600px] text-sm">
+          <thead className={head}>
+            <tr>
+              <th scope="col" className="p-3">
+                {t('table.listing')}
+              </th>
+              <th scope="col" className="p-3">
+                {t('table.owner')}
+              </th>
+              <th scope="col" className="p-3">
+                {t('table.status')}
+              </th>
+              <th scope="col" className="p-3 text-right">
+                {t('table.action')}
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-stone-100">
+            {claims.map((c) => (
+              <tr key={c._id}>
+                <td className={cell}>
+                  <span className="font-medium">{c.productTitle}</span>
+                  <span className="block text-xs text-stone-500">
+                    {dateTime(c.createdAt, locale)}
+                  </span>
+                </td>
+                <td className={cell}>
+                  <span>{c.claimantName}</span>
+                  <span className="block text-xs text-stone-500">{c.claimantEmail}</span>
+                </td>
+                <td className={cell}>{statusLabel(c.status)}</td>
+                <td className={`${cell} text-right`}>
+                  {c.status === 'open' ? (
+                    <span className="inline-flex gap-2">
+                      <AdminAction
+                        path={`/admin/dmca/${c._id}/enforce`}
+                        method="POST"
+                        body={{ action: 'enforce' }}
+                        label={t('enforceTakedown')}
+                        danger
+                      />
+                      <AdminAction
+                        path={`/admin/dmca/${c._id}/enforce`}
+                        method="POST"
+                        body={{ action: 'dismiss' }}
+                        label={t('dismissClaim')}
+                      />
+                    </span>
+                  ) : (
+                    '—'
+                  )}
                 </td>
               </tr>
             ))}

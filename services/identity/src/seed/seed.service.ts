@@ -63,6 +63,7 @@ export class SeedService implements OnApplicationBootstrap {
             locale: u.locale,
             currency: 'USD',
             passwordHash,
+            emailVerifiedAt: new Date(),
           })),
         )
         .onConflictDoNothing();
@@ -78,6 +79,8 @@ export class SeedService implements OnApplicationBootstrap {
             description: s.description.en,
             accentColor: s.accent,
             payoutsEnabled: true,
+            verifiedTier: 'verified' as const,
+            completedTradesCount: 12,
           })),
         )
         .onConflictDoNothing();

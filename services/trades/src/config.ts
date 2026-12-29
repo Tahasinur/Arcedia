@@ -26,6 +26,7 @@ export const config = () => {
     internalKey: secretEnv(S, 'INTERNAL_API_KEY', 'dev-internal-key'),
     jwksUrl: serviceEnv(S, 'JWKS_URL', 'http://localhost:4001/.well-known/jwks.json'),
     ordersUrl: serviceEnv(S, 'ORDERS_URL', 'http://localhost:4003'),
+    catalogUrl: optionalServiceEnv(S, 'CATALOG_URL'),
     /** How long the buyer has to check the work before the creator is paid. */
     assetReviewMinutes: minutes('ASSET_REVIEW_MINUTES', 48 * 60, 2),
     commissionReviewMinutes: minutes('COMMISSION_REVIEW_MINUTES', 72 * 60, 5),

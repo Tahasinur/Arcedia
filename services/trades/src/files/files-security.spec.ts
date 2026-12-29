@@ -15,6 +15,7 @@ function baseConfig(overrides: Partial<TradesConfig> = {}): TradesConfig {
     internalKey: 'test-internal-signing-secret',
     jwksUrl: '',
     ordersUrl: '',
+    catalogUrl: undefined,
     assetReviewMinutes: 60,
     commissionReviewMinutes: 60,
     acceptWindowMinutes: 60,

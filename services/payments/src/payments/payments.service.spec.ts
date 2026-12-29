@@ -44,6 +44,7 @@ describe('Stripe Connect onboarding & transfer guards', () => {
       {} as never,
       { siteUrl: 'https://site' } as never,
       provider as never,
+      {} as never,
       orders as never,
       {} as never,
     );
@@ -100,6 +101,7 @@ describe('Stripe Connect onboarding & transfer guards', () => {
       {} as never,
       { siteUrl: 'https://site' } as never,
       { name: 'mock' } as never,
+      {} as never,
       {} as never,
       {
         build: vi.fn((type: string, data: unknown) => ({

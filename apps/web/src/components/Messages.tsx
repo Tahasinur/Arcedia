@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, MessageCircle, Send } from 'lucide-react';
+import { ArrowLeft, MessageCircle, Send, ShieldAlert } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
@@ -15,6 +15,7 @@ interface Conversation {
   storeName: string;
   productTitle: string | null;
   productImage: string | null;
+  tradeId?: string | null;
   lastMessage: string;
   lastAt: string;
   unreadBuyer: number;
@@ -26,6 +27,8 @@ interface ChatMessage {
   conversationId: string;
   senderRole: 'buyer' | 'seller';
   text: string;
+  scamWarning?: boolean;
+  scamSignals?: string[];
   createdAt: string;
 }
 
@@ -109,7 +112,7 @@ export function Messages({
   }, [activeId, loadList]);
 
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: 'end' });
+    bottom.current?.scrollIntoView?.({ block: 'end' });
   }, [thread?.messages.length]);
 
   useRealtime<{ conversation: Conversation; message: ChatMessage }>('message', (payload) => {
@@ -284,7 +287,7 @@ export function Messages({
                   <ArrowLeft className="h-5 w-5" />
                   <span className="sr-only">{t('back')}</span>
                 </Link>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">
                     {thread.role === 'seller'
                       ? thread.conversation.buyerName
@@ -296,22 +299,41 @@ export function Messages({
                     </p>
                   )}
                 </div>
+                {thread.conversation.tradeId && (
+                  <Link
+                    href={`/trades/${thread.conversation.tradeId}`}
+                    className="btn-outline min-h-[36px] shrink-0 px-3 py-1 text-xs"
+                  >
+                    {t('viewTrade')}
+                  </Link>
+                )}
               </header>
               <div className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-stone-50 p-4">
                 {thread.messages.map((m) => {
                   const own = m.senderRole === thread.role;
                   return (
-                    <div key={m._id} className={`flex ${own ? 'justify-end' : 'justify-start'}`}>
-                      <p
-                        className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-line shadow-sm ${own ? 'rounded-br-md bg-ink text-white' : 'rounded-bl-md bg-white'}`}
-                      >
-                        {m.text}
-                        <span
-                          className={`mt-0.5 block text-right text-[10px] ${own ? 'text-white/60' : 'text-stone-400'}`}
+                    <div key={m._id} className="space-y-1">
+                      <div className={`flex ${own ? 'justify-end' : 'justify-start'}`}>
+                        <p
+                          className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-line shadow-sm ${own ? 'rounded-br-md bg-ink text-white' : 'rounded-bl-md bg-white'}`}
                         >
-                          {format.dateTime(new Date(m.createdAt), { timeStyle: 'short' })}
-                        </span>
-                      </p>
+                          {m.text}
+                          <span
+                            className={`mt-0.5 block text-right text-[10px] ${own ? 'text-white/60' : 'text-stone-400'}`}
+                          >
+                            {format.dateTime(new Date(m.createdAt), { timeStyle: 'short' })}
+                          </span>
+                        </p>
+                      </div>
+                      {m.scamWarning && (
+                        <div
+                          role="alert"
+                          className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950"
+                        >
+                          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-800" />
+                          <span>{t('scamWarning')}</span>
+                        </div>
+                      )}
                     </div>
                   );
                 })}

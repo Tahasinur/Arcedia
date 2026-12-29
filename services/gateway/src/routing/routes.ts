@@ -17,9 +17,13 @@ export const ROUTES: { prefix: string; service: ServiceName; websocket?: boolean
   { prefix: '/categories', service: 'catalog' },
   { prefix: '/products', service: 'catalog' },
   { prefix: '/currency', service: 'catalog' },
+  { prefix: '/reports', service: 'catalog' },
+  { prefix: '/dmca', service: 'catalog' },
   { prefix: '/seller/products', service: 'catalog' },
   { prefix: '/seller/uploads', service: 'catalog' },
   { prefix: '/admin/products', service: 'catalog' },
+  { prefix: '/admin/reports', service: 'catalog' },
+  { prefix: '/admin/dmca', service: 'catalog' },
   { prefix: '/admin/catalog-stats', service: 'catalog' },
   // orders
   { prefix: '/cart', service: 'orders' },
@@ -27,12 +31,15 @@ export const ROUTES: { prefix: string; service: ServiceName; websocket?: boolean
   { prefix: '/orders', service: 'orders' },
   { prefix: '/seller/orders', service: 'orders' },
   { prefix: '/seller/sales', service: 'orders' },
+  { prefix: '/seller/coupons', service: 'orders' },
   { prefix: '/admin/orders', service: 'orders' },
   // payments
   { prefix: '/payments', service: 'payments' },
   { prefix: '/webhooks/stripe', service: 'payments' },
+  { prefix: '/webhooks/sslcommerz', service: 'payments' },
   { prefix: '/seller/payouts', service: 'payments' },
   { prefix: '/admin/payments', service: 'payments' },
+  { prefix: '/admin/payouts', service: 'payments' },
   // trades
   { prefix: '/trades', service: 'trades' },
   { prefix: '/disputes', service: 'trades' },
@@ -40,6 +47,7 @@ export const ROUTES: { prefix: string; service: ServiceName; websocket?: boolean
   // engagement
   { prefix: '/reviews', service: 'engagement' },
   { prefix: '/wishlist', service: 'engagement' },
+  { prefix: '/follows', service: 'engagement' },
   { prefix: '/conversations', service: 'engagement' },
   { prefix: '/notifications', service: 'engagement' },
   { prefix: '/realtime', service: 'engagement', websocket: true },

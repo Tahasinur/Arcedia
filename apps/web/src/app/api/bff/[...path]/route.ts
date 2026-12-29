@@ -93,8 +93,13 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
     );
   }
 
-  // Opening a store returns a fresh session (new roles): keep tokens out of the browser.
-  if (upstream.ok && request.method === 'POST' && path.join('/') === 'stores') {
+  // Opening a store or confirming email returns a fresh session: keep tokens out of the browser.
+  const routeKey = path.join('/');
+  if (
+    upstream.ok &&
+    request.method === 'POST' &&
+    (routeKey === 'stores' || routeKey === 'auth/verify-email/confirm')
+  ) {
     let session: Parameters<typeof authCookies>[0] & { user: unknown };
     try {
       session = (await upstream.json()) as Parameters<typeof authCookies>[0] & {

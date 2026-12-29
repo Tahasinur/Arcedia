@@ -1,9 +1,11 @@
+import { ShieldCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { FollowStoreButton } from '@/components/FollowStoreButton';
 import { ProductCard, ProductGrid } from '@/components/ProductCard';
 import { Rating } from '@/components/Rating';
-import { api, ApiError, currency } from '@/lib/api';
+import { api, ApiError, currency, session } from '@/lib/api';
 import type { SearchResult, StoreSummary } from '@/lib/types';
 
 async function loadStore(slug: string) {
@@ -26,7 +28,7 @@ export default async function StorePage({ params }: PageProps<'/[locale]/s/[slug
   const { slug } = await params;
   const store = await loadStore(slug);
   const t = await getTranslations('store');
-  const [products, reputation] = await Promise.all([
+  const [products, reputation, followStatus, user] = await Promise.all([
     api<SearchResult>(`/products?store=${slug}&limit=48&currency=${await currency()}`, {
       auth: false,
     }),
@@ -34,6 +36,10 @@ export default async function StorePage({ params }: PageProps<'/[locale]/s/[slug
       auth: false,
       revalidate: 60,
     }).catch(() => null),
+    api<{ count: number; following: boolean }>(`/follows/stores/${store.id}`, {
+      revalidate: 30,
+    }).catch(() => ({ count: 0, following: false })),
+    session().catch(() => null),
   ]);
   const socialEntries = store.socialLinks
     ? (Object.entries(store.socialLinks) as [string, string | undefined][]).filter(
@@ -54,6 +60,14 @@ export default async function StorePage({ params }: PageProps<'/[locale]/s/[slug
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-display text-4xl">{store.name}</h1>
+              {store.verifiedTier && store.verifiedTier !== 'none' && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">
+                  <ShieldCheck className="h-3.5 w-3.5" /> {t(`tier.${store.verifiedTier}`)}
+                  {store.completedTradesCount
+                    ? ` · ${t('completedTrades', { count: store.completedTradesCount })}`
+                    : ''}
+                </span>
+              )}
               {store.vacationMode && (
                 <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
                   {t('vacationBadge')}
@@ -64,6 +78,12 @@ export default async function StorePage({ params }: PageProps<'/[locale]/s/[slug
                   {t('commissionsPaused')}
                 </span>
               )}
+              <FollowStoreButton
+                storeId={store.id}
+                initialFollowing={followStatus.following}
+                initialCount={followStatus.count}
+                signedIn={Boolean(user)}
+              />
             </div>
             <p className="mt-1 text-stone-600">{store.description}</p>
             <p className="mt-1 text-sm text-stone-500">

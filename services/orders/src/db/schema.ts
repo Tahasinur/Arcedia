@@ -89,6 +89,8 @@ export const orders = pgTable(
     fxRate: numeric('fx_rate', { precision: 12, scale: 4 }).notNull(),
     subtotal: bigint('subtotal', { mode: 'number' }).notNull(),
     taxTotal: bigint('tax_total', { mode: 'number' }).notNull(),
+    couponCode: varchar('coupon_code', { length: 32 }),
+    discount: bigint('discount', { mode: 'number' }).notNull().default(0),
     total: bigint('total', { mode: 'number' }).notNull(),
     status: varchar('status', { length: 20 })
       .$type<OrderStatus>()
@@ -213,6 +215,30 @@ export const outbox = pgTable(
   ],
 );
 
+export const coupons = pgTable(
+  'coupons',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    code: varchar('code', { length: 32 }).notNull(),
+    storeId: uuid('store_id'),
+    discountType: varchar('discount_type', { length: 12 })
+      .$type<'percent' | 'fixed_usd'>()
+      .notNull(),
+    discountValue: integer('discount_value').notNull(),
+    minOrderUsd: integer('min_order_usd').notNull().default(0),
+    maxUses: integer('max_uses'),
+    usedCount: integer('used_count').notNull().default(0),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    active: boolean('active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('coupons_code_key').on(sql`upper(${t.code})`),
+    index('coupons_store_idx').on(t.storeId),
+  ],
+);
+
 export type Order = typeof orders.$inferSelect;
 export type SellerOrder = typeof sellerOrders.$inferSelect;
 export type OrderLine = typeof orderLines.$inferSelect;
+export type Coupon = typeof coupons.$inferSelect;

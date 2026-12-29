@@ -12,13 +12,13 @@ export class CheckoutController {
 
   @Post('quote')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Cart totals per creator' })
+  @ApiOperation({ summary: 'Cart totals per creator (with optional promo coupon & regional tax)' })
   quote(
     @CurrentUser() user: AuthUser,
     @Body() dto: CheckoutQuoteDto,
     @Headers('x-cart-id') cartId?: string,
   ) {
-    return this.checkout.quote(user, dto.currency, cartId);
+    return this.checkout.quote(user, dto.currency, cartId, dto.couponCode, dto.country);
   }
 
   @Post()
@@ -29,6 +29,14 @@ export class CheckoutController {
     @Headers('x-cart-id') cartId?: string,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    return this.checkout.place(user, dto.currency, dto.delivery, cartId, idempotencyKey);
+    return this.checkout.place(
+      user,
+      dto.currency,
+      dto.delivery,
+      cartId,
+      idempotencyKey,
+      dto.couponCode,
+      dto.country,
+    );
   }
 }

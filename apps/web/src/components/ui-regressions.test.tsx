@@ -5,6 +5,7 @@ import { type ReactNode, useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
 import { AccountMenu } from './AccountMenu';
+import { EmailVerificationBanner } from './account/EmailVerificationBanner';
 import { AuthForm } from './AuthForm';
 import { Messages } from './Messages';
 import { CartClient } from './commerce/CartClient';
@@ -12,6 +13,7 @@ import { DisputeThread } from './commerce/DisputeThread';
 import { PayClient } from './commerce/PayClient';
 import { PaymentOverlay } from './payments/PaymentOverlay';
 import { TestCardForm } from './payments/TestCardForm';
+import { PayoutProfileForm } from './seller/PayoutProfileForm';
 import { ProductForm } from './seller/ProductForm';
 import { Gallery } from '../app/[locale]/p/[slug]/Gallery';
 import { StoreSettingsForm } from './seller/StoreSettingsForm';
@@ -468,6 +470,104 @@ describe('Sprint 4 & 5 React component regressions (TEST-01)', () => {
           }),
         }),
       ),
+    );
+  });
+
+  it('EmailVerificationBanner requests OTP and confirms 6-digit code (BIZ-09)', async () => {
+    callMock
+      .mockResolvedValueOnce({ sent: true, devCode: '654321' })
+      .mockResolvedValueOnce({ user: { id: 'u1', emailVerified: true } });
+
+    render(wrap(<EmailVerificationBanner verified={false} />));
+    fireEvent.click(screen.getByRole('button', { name: 'Send 6-digit code' }));
+
+    expect(await screen.findByText(/654321/)).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '654321' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Verify email' }));
+
+    await waitFor(() =>
+      expect(callMock).toHaveBeenCalledWith('/api/bff/auth/verify-email/confirm', {
+        body: { code: '654321' },
+      }),
+    );
+  });
+
+  it('PayoutProfileForm saves Bangladesh Payoneer/bKash + W-8BEN KYC metadata (BIZ-07/08)', async () => {
+    callMock.mockResolvedValueOnce({ kycStatus: 'verified' });
+    render(
+      wrap(
+        <PayoutProfileForm
+          initial={{
+            payoutMethod: 'payoneer',
+            payoutDestination: null,
+            country: 'BD',
+            taxFormType: 'W-8BEN',
+            taxIdLast4: null,
+            kycStatus: 'unverified',
+          }}
+        />,
+      ),
+    );
+
+    fireEvent.change(screen.getByLabelText(/Payout email or wallet number/i), {
+      target: { value: 'dhaka-studio@payoneer.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/Tax ID/i), { target: { value: '4321' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save payout & KYC profile/i }));
+
+    await waitFor(() =>
+      expect(callMock).toHaveBeenCalledWith(
+        '/api/bff/seller/payouts/profile',
+        expect.objectContaining({
+          method: 'PUT',
+          body: expect.objectContaining({
+            payoutMethod: 'payoneer',
+            country: 'BD',
+            taxFormType: 'W-8BEN',
+            taxIdLast4: '4321',
+          }),
+        }),
+      ),
+    );
+  });
+
+  it('Messages renders live SafeTrade scam warning banner on flagged off-platform messages (Phase 5)', async () => {
+    callMock
+      .mockResolvedValueOnce({
+        conversation: {
+          _id: 'c-scam',
+          buyerId: 'b1',
+          buyerName: 'Maya',
+          storeId: 's1',
+          storeName: 'Studio',
+          productTitle: 'Tiles',
+          productImage: null,
+          tradeId: 'tr-9',
+          lastMessage: 'Pay via PayPal',
+          lastAt: new Date().toISOString(),
+          unreadBuyer: 0,
+          unreadSeller: 0,
+        },
+        role: 'buyer',
+        messages: [
+          {
+            _id: 'm1',
+            conversationId: 'c-scam',
+            senderRole: 'seller',
+            text: 'Pay me directly on PayPal outside Arcedia',
+            scamWarning: true,
+            scamSignals: ['off_platform_payment_app'],
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      })
+      .mockResolvedValueOnce([]);
+
+    render(wrap(<Messages activeId="c-scam" userId="b1" />));
+    expect(await screen.findByText(/SafeTrade protection alert/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open trade' })).toHaveAttribute(
+      'href',
+      '/trades/tr-9',
     );
   });
 });

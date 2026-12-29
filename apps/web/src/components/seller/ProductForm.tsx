@@ -10,7 +10,9 @@ import {
   MAX_DELIVERY_DAYS,
   MAX_REVISIONS,
   MODS_CATEGORY,
+  PRICING_MODES,
   type ListingType,
+  type PricingMode,
 } from '@arcedia/contracts';
 import { ImagePlus, Trash2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -57,6 +59,8 @@ export function ProductForm({
     ],
   );
   const [type, setType] = useState<ListingType>(product?.listingType ?? 'asset');
+  const [pricingMode, setPricingMode] = useState<PricingMode>(product?.pricingMode ?? 'fixed');
+  const [currency, setCurrency] = useState<'USD' | 'BDT'>(product?.currency ?? 'USD');
   const [category, setCategory] = useState(product?.category ?? categories[0]?.slug ?? '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -161,7 +165,8 @@ export function ProductForm({
       ...(type === 'commission'
         ? { requireAcceptance: form.get('requireAcceptance') === 'on' }
         : {}),
-      price: { amount: toMinor(form.get('price')), currency },
+      pricingMode,
+      price: { amount: pricingMode === 'free' ? 0 : toMinor(form.get('price')), currency },
       ...(form.get('compareAt')
         ? { compareAt: { amount: toMinor(form.get('compareAt')), currency } }
         : {}),
@@ -545,7 +550,25 @@ export function ProductForm({
         </div>
       </section>
 
-      <section className="card grid gap-4 p-4 sm:grid-cols-3 sm:p-6">
+      <section className="card grid gap-4 p-4 sm:grid-cols-4 sm:p-6">
+        <div className="min-w-0">
+          <label className="label" htmlFor="pricingMode">
+            {t('fields.pricingMode')}
+          </label>
+          <select
+            id="pricingMode"
+            name="pricingMode"
+            value={pricingMode}
+            onChange={(e) => setPricingMode(e.target.value as PricingMode)}
+            className="field"
+          >
+            {PRICING_MODES.map((m) => (
+              <option key={m} value={m}>
+                {t(`fields.pricingModes.${m}`)}
+              </option>
+            ))}
+          </select>
+        </div>
         <div className="min-w-0">
           <label className="label" htmlFor="currency">
             {t('fields.currency')}
@@ -553,7 +576,8 @@ export function ProductForm({
           <select
             id="currency"
             name="currency"
-            defaultValue={product?.currency ?? 'USD'}
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value as 'USD' | 'BDT')}
             className="field"
           >
             <option value="USD">USD ($)</option>
@@ -569,9 +593,10 @@ export function ProductForm({
             name="price"
             type="number"
             step="0.01"
-            min="1"
-            required
-            defaultValue={product ? product.price / 100 : undefined}
+            min={pricingMode === 'fixed' ? (currency === 'BDT' ? '350' : '3') : '0'}
+            required={pricingMode !== 'free'}
+            disabled={pricingMode === 'free'}
+            defaultValue={product ? product.price / 100 : pricingMode === 'free' ? 0 : undefined}
             className="field"
           />
         </div>

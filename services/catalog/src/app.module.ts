@@ -21,6 +21,16 @@ import { Reservation, ReservationSchema } from './stock/reservation.schema.js';
 import { StockService } from './stock/stock.service.js';
 import { StoreView, StoreViewSchema } from './stores/store.schema.js';
 import { StoresProjection } from './stores/stores.service.js';
+import { TrustSafetyController } from './trust/trust.controller.js';
+import {
+  BlockedFileHash,
+  BlockedFileHashSchema,
+  DmcaClaim,
+  DmcaClaimSchema,
+  ModerationReport,
+  ModerationReportSchema,
+} from './trust/trust.schema.js';
+import { TrustSafetyService } from './trust/trust.service.js';
 import { UploadsController } from './uploads/uploads.controller.js';
 
 @Module({
@@ -36,6 +46,9 @@ import { UploadsController } from './uploads/uploads.controller.js';
       { name: Product.name, schema: ProductSchema },
       { name: StoreView.name, schema: StoreViewSchema },
       { name: Reservation.name, schema: ReservationSchema },
+      { name: ModerationReport.name, schema: ModerationReportSchema },
+      { name: DmcaClaim.name, schema: DmcaClaimSchema },
+      { name: BlockedFileHash.name, schema: BlockedFileHashSchema },
     ]),
     EventBusModule.forRootAsync({
       inject: [CONFIG],
@@ -53,8 +66,15 @@ import { UploadsController } from './uploads/uploads.controller.js';
       }),
     }),
   ],
-  controllers: [ProductsController, CurrencyController, UploadsController],
-  providers: [ProductsService, RatesService, StockService, StoresProjection, SeedService],
+  controllers: [ProductsController, CurrencyController, UploadsController, TrustSafetyController],
+  providers: [
+    ProductsService,
+    RatesService,
+    StockService,
+    StoresProjection,
+    TrustSafetyService,
+    SeedService,
+  ],
 })
 export class AppModule implements OnModuleInit {
   constructor(

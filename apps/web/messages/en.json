@@ -119,6 +119,10 @@
     "revisionCount": "{count, plural, =0 {None} one {# round} other {# rounds}}",
     "storeRating": "{avg} from {count, plural, one {# review} other {# reviews}}",
     "queueSlots": "{open} of {max} slots open",
+    "freeBadge": "Free",
+    "pwywBadge": "Pay what you want",
+    "bundleBadge": "Bundle ({count} items)",
+    "reportListing": "Report / DMCA",
     "previews": {
       "label": "Listing previews",
       "images": "Images",
@@ -178,7 +182,14 @@
     "empty": "This creator has no active listings yet.",
     "vacationBadge": "On vacation",
     "commissionsPaused": "Commissions paused",
-    "links": "Creator links"
+    "links": "Creator links",
+    "tier": {
+      "verified": "Verified creator",
+      "partner": "Partner studio"
+    },
+    "completedTrades": "{count} SafeTrades",
+    "follow": "Follow creator",
+    "following": "Following"
   },
   "auth": {
     "loginTitle": "Sign in to your account",
@@ -253,8 +264,20 @@
       "recovery_code_used": "Recovery code used",
       "store_opened": "Store opened",
       "admin_user_updated": "Account changed by an admin",
-      "admin_store_updated": "Store changed by an admin"
+      "admin_store_updated": "Store changed by an admin",
+      "email_verification_sent": "Email verification code sent",
+      "email_verified": "Email verified"
     },
+    "emailVerifiedBadge": "Email verified",
+    "verifyEmailHeading": "Verify your email address",
+    "verifyEmailHelp": "Email verification is required before checkout, opening a store, or posting reviews.",
+    "sendVerifyCode": "Send 6-digit code",
+    "resendVerifyCode": "Resend code",
+    "verifyCodeSent": "Verification code sent.",
+    "devVerifyHint": "Sandbox / demo OTP code: {code}",
+    "verifyCodeLabel": "6-digit email verification code",
+    "confirmVerifyCode": "Verify email",
+    "emailVerifiedDone": "Email verified!",
     "photo": "Profile photo",
     "photoHint": "JPG, PNG or WebP up to 10 MB. We crop it to a square.",
     "uploadPhoto": "Upload photo",
@@ -290,7 +313,10 @@
       "draft": "Draft",
       "active": "Published",
       "archived": "Archived",
-      "blocked": "Blocked"
+      "blocked": "Blocked",
+      "open": "Open",
+      "takedown_enforced": "Takedown enforced",
+      "dismissed": "Dismissed"
     },
     "stock": "Left",
     "sales": "Sales",
@@ -347,7 +373,13 @@
       "previewsHelp": "Optional HTTPS links to playable audio, 3D models (.glb/.gltf), or demo videos.",
       "audioPreview": "Audio preview URL",
       "model3dPreview": "3D model preview URL",
-      "videoPreview": "Video demo URL"
+      "videoPreview": "Video demo URL",
+      "pricingMode": "Pricing model",
+      "pricingModes": {
+        "fixed": "Fixed price ($3+ / ৳350+)",
+        "free": "Free release ($0)",
+        "pwyw": "Pay what you want"
+      }
     },
     "stats": {
       "products": "Listings",
@@ -426,6 +458,24 @@
       "socialLinks": "Portfolio & social links",
       "save": "Save settings",
       "saved": "Store settings saved."
+    },
+    "payoutProfile": {
+      "heading": "Cross-border payouts & tax KYC",
+      "subtitle": "Configure Payoneer, Wise, bKash (Bangladesh), or Stripe Express plus W-8BEN / W-9 / BD e-TIN compliance details.",
+      "method": "Payout rail",
+      "country": "Country (ISO-2)",
+      "destination": "Payout email or wallet number",
+      "destinationPlaceholder": "creator@payoneer.com or 017XXXXXXXX",
+      "taxForm": "Tax declaration form",
+      "taxIdLast4": "Tax ID / TIN (last 4 digits)",
+      "save": "Save payout & KYC profile",
+      "saved": "Payout & KYC profile saved.",
+      "kyc": {
+        "unverified": "KYC not submitted",
+        "pending": "KYC under review",
+        "verified": "KYC verified",
+        "rejected": "KYC needs update"
+      }
     }
   },
   "admin": {
@@ -433,7 +483,10 @@
     "users": "Users",
     "stores": "Stores",
     "products": "Moderation",
+    "dmca": "DMCA",
     "audit": "Audit log",
+    "enforceTakedown": "Enforce takedown",
+    "dismissClaim": "Dismiss",
     "suspend": "Suspend",
     "activate": "Activate",
     "block": "Block",
@@ -460,7 +513,10 @@
       "suspended": "Suspended",
       "draft": "Draft",
       "archived": "Archived",
-      "blocked": "Blocked"
+      "blocked": "Blocked",
+      "open": "Open",
+      "takedown_enforced": "Takedown enforced",
+      "dismissed": "Dismissed"
     },
     "table": {
       "user": "User",
@@ -511,6 +567,7 @@
     "tagline": "Game assets, mods and commissions from the people who make them.",
     "source": "Source code",
     "privacy": "Privacy",
+    "dmca": "DMCA / Copyright",
     "docs": "API",
     "by": "A GED 1005 student project",
     "demoNote": "Demo on free hosting: the first load can take up to a minute."
@@ -557,7 +614,11 @@
     "emailHelp": "Your files and updates are linked to this address.",
     "brief": "What should the creator make?",
     "briefHelp": "Say what it is, the style, the size and what it is for. Every creator of a commission in this order reads it before starting.",
-    "briefPlaceholder": "A lighthouse keeper with a lantern and a yellow coat, 64 px tall, facing four directions."
+    "briefPlaceholder": "A lighthouse keeper with a lantern and a yellow coat, 64 px tall, facing four directions.",
+    "couponPlaceholder": "Promo code",
+    "applyCoupon": "Apply",
+    "couponApplied": "Promo ({code})",
+    "removeCoupon": "Remove"
   },
   "pay": {
     "title": "Payment for order #{number}",
@@ -609,7 +670,10 @@
     "invalidExpiry": "Enter a valid expiry month (01–12).",
     "pendingTitle": "Still confirming your payment",
     "pendingText": "Your bank accepted the authorization, and we are waiting for confirmation. Check your order before trying again so you are not charged twice.",
-    "stripeUnavailable": "Stripe could not be loaded for bank verification. Refresh the page and try again."
+    "stripeUnavailable": "Stripe could not be loaded for bank verification. Refresh the page and try again.",
+    "bdtWalletTitle": "bKash, Nagad, Rocket & BD Cards",
+    "bdtWalletSubtitle": "Local BDT checkout powered by SSLCommerz",
+    "bdtPhoneLabel": "Mobile wallet number (bKash / Nagad / Rocket)"
   },
   "orders": {
     "title": "My orders",
@@ -737,7 +801,10 @@
       "work_ready": "“{title}” is ready. Check it before the review ends.",
       "changes_requested": "The buyer asked for changes to “{title}”.",
       "trade_completed": "“{title}” is completed. Your payment is on its way.",
-      "trade_refunded": "The payment for “{title}” goes back to the buyer."
+      "trade_refunded": "The payment for “{title}” goes back to the buyer.",
+      "email_verification": "Your Arcedia email verification code is {code}.",
+      "asset_updated": "“{title}” was updated to v{version}. Download the latest release in your library.",
+      "new_release": "A creator you follow just published “{title}”."
     }
   },
   "messages": {
@@ -751,7 +818,9 @@
     "placeholder": "Write a message…",
     "send": "Send",
     "loadError": "Could not load conversations.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "viewTrade": "Open trade",
+    "scamWarning": "SafeTrade protection alert: never send money outside Arcedia (PayPal, crypto, or personal bKash/Nagad). Off-platform payments are not covered by escrow."
   },
   "wishlist": {
     "title": "Wishlist",
@@ -957,5 +1026,20 @@
     "openDownloads": "Files ({count})",
     "licensePdf": "License PDF",
     "invoicePdf": "Invoice PDF"
+  },
+  "dmca": {
+    "title": "DMCA Copyright Takedown",
+    "subtitle": "Submit a formal intellectual-property takedown notice. Validated claims remove the listing, block re-upload of infringing file hashes, and enforce our 3-strike policy.",
+    "notice": "Submitting a materially false copyright claim may carry legal liability under DMCA §512(f).",
+    "productId": "Listing slug or ID",
+    "originalWorkUrl": "Original work URL (https://)",
+    "claimantName": "Rights holder full name",
+    "claimantEmail": "Contact email",
+    "statement": "Good-faith infringement statement",
+    "fileSha256": "Infringing file SHA-256 (optional)",
+    "signature": "Electronic signature",
+    "submit": "Submit DMCA notice",
+    "submittedTitle": "DMCA notice received",
+    "submittedBody": "Reference ID: {id}. Our Trust & Safety team will review this claim promptly."
   }
 }

@@ -12,12 +12,16 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Model, PipelineStage, QueryFilter } from 'mongoose';
 import { randomBytes } from 'node:crypto';
 import {
+  isValidPaidPrice,
   listingProblem,
+  MIN_PAID_PRICE_BDT,
+  MIN_PAID_PRICE_USD,
   TAX_RATE,
   type Currency,
   type ListingDetails,
   type ListingType,
   type Money,
+  type PricingMode,
 } from '@arcedia/contracts';
 import { CATEGORIES, SUBCATEGORY_NAMES } from '@arcedia/demo-data';
 import { EventBus, type AuthUser } from '@arcedia/service-kit';
@@ -124,9 +128,12 @@ export class ProductsService implements OnModuleInit {
     return this.rates.fromUsd(amountUsd, currency);
   }
 
-  /** What is stored for a price the creator typed. Rejects values rounding below $0.01 USD. */
+  /** What is stored for a price the creator typed. Allows $0 for free/pwyw; paid floors checked separately. */
   private stored(price: Money | null | undefined) {
     if (!price) return { usd: null, bdt: null };
+    if (price.amount === 0) {
+      return { usd: 0, bdt: price.currency === 'BDT' ? 0 : null };
+    }
     const usd = this.rates.toUsd(price.amount, price.currency);
     if (usd < 1) throw new BadRequestException('Price must be at least $0.01 USD');
     return {
@@ -158,6 +165,8 @@ export class ProductsService implements OnModuleInit {
       price: this.money(p.priceUsd, p.priceBdt, currency),
       compareAt: this.money(p.compareAtUsd, p.compareAtBdt, currency),
       currency,
+      pricingMode: p.pricingMode ?? 'fixed',
+      bundleCount: p.bundleProductIds?.length ?? 0,
       rating: { avg: p.ratingAvg, count: p.ratingCount },
       store: { id: p.storeId, name: p.storeName, slug: p.storeSlug },
       inStock: p.totalStock > 0,
@@ -177,6 +186,7 @@ export class ProductsService implements OnModuleInit {
       addons: p.addons ?? [],
       extraRevisionPriceUsd: p.extraRevisionPriceUsd ?? null,
       requireAcceptance: Boolean(p.requireAcceptance),
+      bundleProductIds: p.bundleProductIds ?? [],
       options: p.options,
       variants: p.variants.map((v) => ({ sku: v.sku, options: v.options, stock: v.stock })),
       taxRate: TAX_RATE,
@@ -559,9 +569,36 @@ export class ProductsService implements OnModuleInit {
     return this.detail(product, this.ownCurrency(product));
   }
 
+  private assertValidPricing(mode: PricingMode, price: { amount: number; currency: Currency }) {
+    if (mode === 'free') {
+      if (price.amount !== 0) throw new BadRequestException('Free listings must be priced at 0');
+      return;
+    }
+    if (mode === 'pwyw') {
+      if (price.amount === 0) return;
+      if (!isValidPaidPrice(price.amount, price.currency)) {
+        throw new BadRequestException(
+          'Pay-What-You-Want suggested price must be 0 or meet the paid minimum price floor',
+        );
+      }
+      return;
+    }
+    if (!isValidPaidPrice(price.amount, price.currency)) {
+      const floor =
+        price.currency === 'BDT'
+          ? `৳${MIN_PAID_PRICE_BDT / 100}`
+          : `$${(MIN_PAID_PRICE_USD / 100).toFixed(2)}`;
+      throw new BadRequestException(
+        `Paid listings must be at least ${floor} to prevent negative-margin processing fees (use Free or Pay-What-You-Want for $0 items)`,
+      );
+    }
+  }
+
   async create(dto: CreateProductDto, user: AuthUser) {
     if (!user.storeId) throw new ForbiddenException('Open a store first');
     this.checkRules(dto.listingType, dto.category, dto.details);
+    const pricingMode: PricingMode = dto.pricingMode ?? 'fixed';
+    this.assertValidPricing(pricingMode, dto.price);
     const store = await this.stores.findById(user.storeId).lean();
     if (!store) throw new ConflictException('Store is not ready yet, try again in a few seconds');
     if (store.suspended) throw new ForbiddenException('This store is suspended');
@@ -569,7 +606,7 @@ export class ProductsService implements OnModuleInit {
     const variants = this.normaliseVariants(dto.variants, slug);
     const price = this.stored(dto.price);
     const compareAt = this.stored(dto.compareAt);
-    this.assertValidCompareAt(price.usd!, compareAt.usd);
+    if (pricingMode === 'fixed') this.assertValidCompareAt(price.usd!, compareAt.usd);
     try {
       const product = await this.products.create({
         storeId: store._id,
@@ -596,6 +633,8 @@ export class ProductsService implements OnModuleInit {
         addons: dto.addons ?? [],
         extraRevisionPriceUsd: dto.extraRevisionPriceUsd ?? null,
         requireAcceptance: Boolean(dto.requireAcceptance),
+        pricingMode,
+        bundleProductIds: dto.bundleProductIds ?? [],
         priceUsd: price.usd!,
         priceBdt: price.bdt,
         compareAtUsd: compareAt.usd,
@@ -634,16 +673,30 @@ export class ProductsService implements OnModuleInit {
       Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)),
     );
     if (price) {
+      this.assertValidPricing((product.pricingMode ?? 'fixed') as PricingMode, price);
       const next = this.stored(price);
       product.priceUsd = next.usd!;
       product.priceBdt = next.bdt;
+    } else {
+      // Re-validate effective price when pricingMode changes without resending price.
+      const effectiveCurrency = this.ownCurrency(product);
+      const effectiveAmount =
+        effectiveCurrency === 'BDT' && product.priceBdt != null
+          ? product.priceBdt
+          : product.priceUsd;
+      this.assertValidPricing((product.pricingMode ?? 'fixed') as PricingMode, {
+        amount: effectiveAmount,
+        currency: effectiveCurrency,
+      });
     }
     if (compareAt !== undefined) {
       const next = this.stored(compareAt);
       product.compareAtUsd = next.usd;
       product.compareAtBdt = next.bdt;
     }
-    this.assertValidCompareAt(product.priceUsd, product.compareAtUsd ?? null);
+    if ((product.pricingMode ?? 'fixed') === 'fixed') {
+      this.assertValidCompareAt(product.priceUsd, product.compareAtUsd ?? null);
+    }
     if (variants) {
       product.variants = this.normaliseVariants(variants, product.slug) as never;
       product.totalStock = variants.reduce((n, v) => n + v.stock, 0);
@@ -714,6 +767,7 @@ export class ProductsService implements OnModuleInit {
     return this.bus.publish('product.published', {
       productId: product._id,
       storeId: product.storeId,
+      slug: product.slug,
       title: product.title,
       category: product.category,
       priceUsd: product.priceUsd,

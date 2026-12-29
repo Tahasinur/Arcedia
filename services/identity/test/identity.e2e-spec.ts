@@ -218,11 +218,35 @@ describe('Identity service (e2e)', () => {
   });
 
   describe('stores and roles', () => {
-    it('lets a buyer open a store and returns tokens with the seller role', async () => {
+    it('blocks unverified accounts from opening a store until OTP verified, then returns seller tokens (BIZ-09)', async () => {
       const { body } = await register('seller@example.com').expect(201);
-      const res = await http()
+      expect(body.user.emailVerified).toBe(false);
+
+      // Unverified account is blocked from opening a store (BIZ-09)
+      await http()
         .post('/stores')
         .set('Authorization', `Bearer ${body.accessToken}`)
+        .send({ name: 'Café de la Sierra', city: 'Santa Marta' })
+        .expect(403);
+
+      // Request and confirm 6-digit email OTP
+      const reqOtp = await http()
+        .post('/auth/verify-email/request')
+        .set('Authorization', `Bearer ${body.accessToken}`)
+        .expect(200);
+      expect(reqOtp.body.sent).toBe(true);
+      expect(reqOtp.body.devCode).toMatch(/^\d{6}$/);
+
+      const verified = await http()
+        .post('/auth/verify-email/confirm')
+        .set('Authorization', `Bearer ${body.accessToken}`)
+        .send({ code: reqOtp.body.devCode })
+        .expect(200);
+      expect(verified.body.user.emailVerified).toBe(true);
+
+      const res = await http()
+        .post('/stores')
+        .set('Authorization', `Bearer ${verified.body.accessToken}`)
         .send({ name: 'Café de la Sierra', city: 'Santa Marta' })
         .expect(201);
       expect(res.body.user.roles).toEqual(['buyer', 'seller']);
@@ -233,6 +257,26 @@ describe('Identity service (e2e)', () => {
         .set('Authorization', `Bearer ${res.body.accessToken}`)
         .expect(200);
       expect(mine.body.name).toBe('Café de la Sierra');
+
+      // Automated DMCA 3-strike repeat-infringer suspension & tier promotion check
+      const { StoresService } = await import('../src/stores/stores.service.js');
+      const storesSvc = app.get(StoresService);
+      for (let i = 0; i < 5; i++) await storesSvc.recordCompletedTrade(mine.body.id);
+      const promoted = await http().get(`/stores/${res.body.user.store.slug}`).expect(200);
+      expect(promoted.body).toMatchObject({ verifiedTier: 'verified', completedTradesCount: 5 });
+
+      await storesSvc.recordDmcaStrike(mine.body.id, 'claim-1', 'copied sprite');
+      await storesSvc.recordDmcaStrike(mine.body.id, 'claim-2', 'copied tileset');
+      const third = await storesSvc.recordDmcaStrike(mine.body.id, 'claim-3', 'copied audio');
+      expect(third).toEqual({ dmca_strikes: 3, status: 'suspended' });
+      // Restore active and clean up test outbox event so subsequent tests see a clean state
+      const { POOL } = await import('../src/db/database.module.js');
+      await app
+        .get(POOL)
+        .query(`UPDATE stores SET status = 'active' WHERE id = $1`, [mine.body.id]);
+      await app
+        .get(POOL)
+        .query(`DELETE FROM outbox WHERE payload->'data'->>'storeId' = $1`, [mine.body.id]);
       await http()
         .post('/stores')
         .set('Authorization', `Bearer ${res.body.accessToken}`)

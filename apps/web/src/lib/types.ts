@@ -4,6 +4,7 @@ import type {
   License,
   ListingDetails,
   ListingType,
+  PricingMode,
   Role,
   StoreSocialLinks,
   TradeActor,
@@ -11,6 +12,7 @@ import type {
   TradeMilestone,
   TradeMove,
   TradeState,
+  VerifiedTier,
 } from '@arcedia/contracts';
 
 export type Localized = { en: string; es: string };
@@ -26,6 +28,8 @@ export interface ProductSummary {
   price: number;
   compareAt: number | null;
   currency: Currency;
+  pricingMode?: PricingMode;
+  bundleCount?: number;
   rating: { avg: number; count: number };
   store: { id: string; name: string; slug: string };
   inStock: boolean;
@@ -60,6 +64,7 @@ export interface ProductDetail extends ProductSummary {
   addons?: { name: string; priceUsd: number }[];
   extraRevisionPriceUsd?: number | null;
   requireAcceptance?: boolean;
+  bundleProductIds?: string[];
   options: { name: string; values: string[] }[];
   variants: Variant[];
   salesCount: number;
@@ -107,6 +112,8 @@ export interface StoreSummary {
   pauseCommissions?: boolean;
   maxCommissionSlots?: number;
   socialLinks?: StoreSocialLinks;
+  verifiedTier?: VerifiedTier;
+  completedTradesCount?: number;
   ownerName?: string;
   createdAt?: string;
 }
@@ -120,6 +127,7 @@ export interface CurrentUser {
   currency: Currency;
   roles: Role[];
   totpEnabled: boolean;
+  emailVerified?: boolean;
   store: { id: string; slug: string; name: string } | null;
 }
 
@@ -162,6 +170,9 @@ export interface CartView {
   unavailable: { productId: string; sku: string; reason: string }[];
   needsBrief: boolean;
   subtotal: number;
+  couponCode?: string | null;
+  discount?: number;
+  tax?: number;
   count: number;
   total?: number;
 }

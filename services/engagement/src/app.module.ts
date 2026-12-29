@@ -13,6 +13,8 @@ import { ChatService } from './chat/chat.service.js';
 import { ServiceClients } from './clients/clients.js';
 import { CONFIG, type EngagementConfig } from './config.js';
 import { ConfigModule } from './config.module.js';
+import { FollowsController } from './follows/follows.controller.js';
+import { FollowsService } from './follows/follows.service.js';
 import { EventNotifications } from './notifications/event-notifications.js';
 import { Mailer } from './notifications/mailer.js';
 import { NotificationsController } from './notifications/notifications.controller.js';
@@ -23,6 +25,8 @@ import { ReviewsService } from './reviews/reviews.service.js';
 import {
   Conversation,
   ConversationSchema,
+  CreatorFollow,
+  CreatorFollowSchema,
   Message,
   MessageSchema,
   Notification,
@@ -50,6 +54,7 @@ import { WishlistController } from './wishlist/wishlist.controller.js';
       { name: Review.name, schema: ReviewSchema },
       { name: StoreOwner.name, schema: StoreOwnerSchema },
       { name: Conversation.name, schema: ConversationSchema },
+      { name: CreatorFollow.name, schema: CreatorFollowSchema },
       { name: Message.name, schema: MessageSchema },
       { name: Notification.name, schema: NotificationSchema },
       { name: WishlistItem.name, schema: WishlistItemSchema },
@@ -70,7 +75,13 @@ import { WishlistController } from './wishlist/wishlist.controller.js';
       }),
     }),
   ],
-  controllers: [ReviewsController, ChatController, NotificationsController, WishlistController],
+  controllers: [
+    ReviewsController,
+    ChatController,
+    NotificationsController,
+    WishlistController,
+    FollowsController,
+  ],
   providers: [
     ServiceClients,
     Mailer,
@@ -78,6 +89,7 @@ import { WishlistController } from './wishlist/wishlist.controller.js';
     NotificationsService,
     ReviewsService,
     ChatService,
+    FollowsService,
     EventNotifications,
     SeedService,
   ],

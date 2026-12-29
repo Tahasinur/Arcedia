@@ -29,6 +29,13 @@
       "when": 1798800000000,
       "tag": "0003_sprint6_store_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798900000000,
+      "tag": "0004_sprint7_email_verification_and_trust",
+      "breakpoints": true
     }
   ]
 }

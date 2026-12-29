@@ -22,6 +22,9 @@ export async function Footer() {
           <Link href="/privacy" className="hover:text-white hover:underline">
             {t('privacy')}
           </Link>
+          <Link href="/dmca" className="hover:text-white hover:underline">
+            {t('dmca')}
+          </Link>
           <a
             href="https://github.com/Tahasinur/Arcedia"
             className="hover:text-white hover:underline"

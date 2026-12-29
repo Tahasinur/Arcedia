@@ -69,5 +69,11 @@ export class AppModule implements OnModuleInit {
     this.bus.on('store.payouts_enabled', (event) =>
       this.stores.setPayoutsEnabled(event.data.storeId),
     );
+    this.bus.on('trade.completed', (event) => this.stores.recordCompletedTrade(event.data.storeId));
+    this.bus.on('dmca.strike_issued', (event) =>
+      this.stores
+        .recordDmcaStrike(event.data.storeId, event.data.claimId, event.data.reason)
+        .then(() => undefined),
+    );
   }
 }

@@ -8,7 +8,7 @@ import { rateLimitClient, sameSecret } from './client-ip.js';
 
 const WINDOW_SECONDS = 60;
 const AUTH_PATHS =
-  /^\/api\/(auth\/(login|register|login\/2fa|google|demo|refresh|2fa(\/|$))|users\/me\/password(\/|$))/i;
+  /^\/api\/(auth\/(login|register|login\/2fa|google|demo|refresh|2fa(\/|$)|verify-email(\/|$))|users\/me\/password(\/|$))/i;
 /** Atomic INCR + EXPIRE so a crash between commands can never leave a permanent TTL=-1 key. */
 const ATOMIC_INCR_LUA = `
 local c = redis.call('INCR', KEYS[1])

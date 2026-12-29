@@ -11,7 +11,9 @@ process.env.CONSUME_EVENTS = 'false';
 process.env.LOG_LEVEL = 'silent';
 
 /** Fake identity (JWKS) and fake catalog (prices, stock, FX) on random ports. */
-const { publicKey, privateKey } = await generateKeyPair('RS256');
+const keyPair = await generateKeyPair('RS256');
+export const privateKey = keyPair.privateKey;
+const { publicKey } = keyPair;
 const jwk = { ...(await exportJWK(publicKey)), kid: 'test', alg: 'RS256', use: 'sig' };
 
 export const catalogStock = new Map<string, number>([

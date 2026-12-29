@@ -48,3 +48,40 @@ export function priceFromUsd(amountUsd: number, currency: Currency, usdToBdt: nu
   const value = convert(amountUsd, 'USD', currency, usdToBdt);
   return currency === 'BDT' ? Math.round(value / 100) * 100 : value;
 }
+
+/**
+ * Commercial minimum paid listing price floor (BIZ-12): prevents micro-transactions from going
+ * negative-margin after Stripe ($0.30 + 2.9%) or SSLCommerz/bKash (2.5%) processing fees.
+ */
+export const MIN_PAID_PRICE_USD = 300; // $3.00
+export const MIN_PAID_PRICE_BDT = 35_000; // ৳350.00
+export const PLATFORM_FEE_RATE = 0.08;
+
+export function minPaidPrice(currency: Currency): number {
+  return currency === 'BDT' ? MIN_PAID_PRICE_BDT : MIN_PAID_PRICE_USD;
+}
+
+export function isValidPaidPrice(amount: number, currency: Currency): boolean {
+  return Number.isInteger(amount) && amount >= minPaidPrice(currency);
+}
+
+/**
+ * Computes platform commission, estimated processor fee, and creator net payout in minor units.
+ * Guarantees `net >= 0` for any paid item meeting the minimum price floor.
+ */
+export function calculateFeeBreakdown(
+  gross: number,
+  currency: Currency,
+  platformRate = PLATFORM_FEE_RATE,
+): { gross: number; platformFee: number; processingFee: number; net: number } {
+  if (!Number.isInteger(gross) || gross < 0)
+    throw new RangeError('gross must be a non-negative int');
+  if (gross === 0) return { gross: 0, platformFee: 0, processingFee: 0, net: 0 };
+  const platformFee = Math.round(gross * platformRate);
+  const processingFee =
+    currency === 'BDT'
+      ? Math.round(gross * 0.025) // SSLCommerz / bKash standard BDT gateway fee (~2.5%)
+      : Math.round(gross * 0.029) + 30; // Stripe standard card fee (2.9% + $0.30)
+  const net = Math.max(0, gross - platformFee - processingFee);
+  return { gross, platformFee, processingFee, net };
+}

@@ -21,6 +21,7 @@ vi.mock('@/i18n/navigation', () => ({
       {children}
     </a>
   ),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 
 vi.mock('@/lib/api', () => ({
@@ -33,6 +34,7 @@ vi.mock('@/lib/api', () => ({
     }
   },
   currency: async () => 'USD',
+  session: async () => null,
   api: async (path: string) => {
     if (path.startsWith('/stores/')) {
       return {
@@ -43,11 +45,16 @@ vi.mock('@/lib/api', () => ({
         city: 'Dhaka',
         logoUrl: null,
         accentColor: '#8246c1',
+        verifiedTier: 'verified',
+        completedTradesCount: 12,
         ownerName: 'Nora Lin',
       };
     }
     if (path.startsWith('/products')) {
       return { total: 0, items: [] };
+    }
+    if (path.startsWith('/follows/')) {
+      return { count: 4, following: false };
     }
     return { avg: 4.9, count: 12, replyRate: 0.92 };
   },

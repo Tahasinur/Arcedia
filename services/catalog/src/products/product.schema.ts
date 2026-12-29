@@ -5,11 +5,13 @@ import {
   AI_USES,
   LICENSES,
   LISTING_TYPES,
+  PRICING_MODES,
   type AiUse,
   type Engine,
   type License,
   type ListingDetails,
   type ListingType,
+  type PricingMode,
 } from '@arcedia/contracts';
 
 export const PRODUCT_STATUSES = ['draft', 'active', 'archived', 'blocked'] as const;
@@ -157,7 +159,13 @@ export class Product {
   @Prop({ type: Boolean, default: false })
   requireAcceptance?: boolean;
 
-  @Prop({ required: true, min: 1 })
+  @Prop({ type: String, enum: PRICING_MODES, default: 'fixed' })
+  pricingMode: PricingMode;
+
+  @Prop({ type: [String], default: [] })
+  bundleProductIds: string[];
+
+  @Prop({ required: true, min: 0 })
   priceUsd: number;
 
   @Prop({ type: Number, default: null })

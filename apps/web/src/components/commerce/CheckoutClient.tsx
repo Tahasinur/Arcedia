@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { Spinner } from '@/components/ui/Spinner';
 import { useRouter } from '@/i18n/navigation';
+import { trackFunnelEvent } from '@/lib/analytics';
 import { call } from '@/lib/client';
 import { money } from '@/lib/format';
 import type { CartView } from '@/lib/types';
@@ -15,24 +16,39 @@ export function CheckoutClient({ currency, email }: { currency: Currency; email:
   const locale = useLocale();
   const router = useRouter();
   const [quote, setQuote] = useState<CartView | null>(null);
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
+  const [couponError, setCouponError] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
     setError('');
-    call<CartView>('/api/bff/checkout/quote', { body: { currency } }).then(
+    call<CartView>('/api/bff/checkout/quote', {
+      body: { currency, ...(appliedCoupon && { couponCode: appliedCoupon }) },
+    }).then(
       (q) => {
-        if (!cancelled) setQuote(q);
+        if (!cancelled) {
+          setQuote(q);
+          setCouponError('');
+        }
       },
       (e) => {
-        if (!cancelled) setError((e as Error).message);
+        if (!cancelled) {
+          if (appliedCoupon) {
+            setCouponError((e as Error).message);
+            setAppliedCoupon(null);
+          } else {
+            setError((e as Error).message);
+          }
+        }
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [currency]);
+  }, [currency, appliedCoupon]);
 
   const commissionLines = (quote?.stores ?? []).flatMap((s) =>
     s.lines
@@ -62,10 +78,12 @@ export function CheckoutClient({ currency, email }: { currency: Currency; email:
         typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
           ? crypto.randomUUID()
           : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      trackFunnelEvent('begin_checkout', { currency });
       const order = await call<{ id: string }>('/api/bff/checkout', {
         headers: { 'Idempotency-Key': idempotencyKey },
         body: {
           currency,
+          ...(appliedCoupon && { couponCode: appliedCoupon }),
           delivery: { email: form.get('email'), ...(fallbackBrief && { brief: fallbackBrief }) },
         },
       });
@@ -145,6 +163,56 @@ export function CheckoutClient({ currency, email }: { currency: Currency; email:
                 ))}
               </div>
             ))}
+            <div className="space-y-2 border-b border-stone-100 pb-3">
+              <div className="flex gap-2">
+                <label htmlFor="coupon-code" className="sr-only">
+                  {t('couponPlaceholder')}
+                </label>
+                <input
+                  id="coupon-code"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  maxLength={32}
+                  placeholder={t('couponPlaceholder')}
+                  className="field min-w-0 flex-1 font-mono text-base uppercase sm:text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const clean = couponInput.trim().toUpperCase();
+                    if (clean) setAppliedCoupon(clean);
+                  }}
+                  className="btn-outline min-h-[44px] shrink-0 px-3 text-xs"
+                >
+                  {t('applyCoupon')}
+                </button>
+              </div>
+              {couponError && (
+                <p className="text-xs text-rose-700" role="alert">
+                  {couponError}
+                </p>
+              )}
+              {quote.discount && quote.discount > 0 ? (
+                <div className="flex items-center justify-between gap-2 text-sm font-medium text-emerald-700">
+                  <span className="flex items-center gap-2">
+                    {t('couponApplied', { code: quote.couponCode ?? appliedCoupon ?? '' })}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedCoupon(null);
+                        setCouponInput('');
+                        setCouponError('');
+                      }}
+                      aria-label={t('removeCoupon')}
+                      className="rounded px-1.5 py-0.5 text-xs text-stone-500 underline hover:text-rose-700"
+                    >
+                      {t('removeCoupon')}
+                    </button>
+                  </span>
+                  <span>-{fmt(quote.discount)}</span>
+                </div>
+              ) : null}
+            </div>
             <p className="flex justify-between text-xl font-bold">
               <span>{t('total')}</span>
               <span>{fmt(quote.total ?? quote.subtotal)}</span>

@@ -553,5 +553,65 @@ describe('Orders service (e2e)', () => {
       expect(pdfText).toContain(`Tax Invoice #${placed.number}`);
       expect(pdfText).toContain('%%EOF');
     });
+
+    it('blocks unverified buyers at checkout (BIZ-09) and applies seller promo coupons atomically (BIZ-14)', async () => {
+      const { SignJWT } = await import('jose');
+      const { privateKey } = await import('./setup-env.js');
+      const unverifiedToken = await new SignJWT({
+        sub: OTHER,
+        email: 'unverified@example.com',
+        name: 'Unverified Buyer',
+        roles: ['buyer'],
+        emailVerified: false,
+      })
+        .setProtectedHeader({ alg: 'RS256', kid: 'test' })
+        .setIssuer('arcedia-identity')
+        .setAudience('arcedia')
+        .setExpirationTime('10m')
+        .sign(privateKey);
+
+      await http()
+        .post('/checkout')
+        .set('Authorization', `Bearer ${unverifiedToken}`)
+        .send({ currency: 'USD', delivery: DELIVERY })
+        .expect(403);
+
+      const sellerA = await token(OTHER, ['buyer', 'seller'], STORE_A);
+      await http()
+        .post('/seller/coupons')
+        .set('Authorization', `Bearer ${sellerA}`)
+        .send({ code: 'INDIE20', discountType: 'percent', discountValue: 20, maxUses: 1 })
+        .expect(201);
+
+      const auth = { Authorization: `Bearer ${buyer}` };
+      await addItem('TILES', 1, auth).expect(204);
+      const quote = await http()
+        .post('/checkout/quote')
+        .set(auth)
+        .send({ currency: 'USD', couponCode: 'INDIE20', country: 'DE' })
+        .expect(200);
+      expect(quote.body).toMatchObject({
+        subtotal: 2500,
+        couponCode: 'INDIE20',
+        discount: 500,
+        total: 2000,
+      });
+      expect(quote.body.tax).toBeGreaterThan(0);
+
+      const placed = await http()
+        .post('/checkout')
+        .set(auth)
+        .send({ currency: 'USD', delivery: DELIVERY, couponCode: 'INDIE20' })
+        .expect(201);
+      expect(placed.body).toMatchObject({ subtotal: 2500, total: 2000 });
+
+      // Second use exceeds maxUses=1 and is rejected
+      await addItem('TILES', 1, auth).expect(204);
+      await http()
+        .post('/checkout')
+        .set(auth)
+        .send({ currency: 'USD', delivery: DELIVERY, couponCode: 'INDIE20' })
+        .expect(400);
+    });
   });
 });

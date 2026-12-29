@@ -71,6 +71,24 @@ export class StripeWebhookController {
     } else if (event.type === 'account.updated') {
       const account = event.data.object;
       await this.payments.accountUpdated(account.id, account.payouts_enabled ?? false);
+    } else if (event.type === 'charge.dispute.created') {
+      const dispute = event.data.object;
+      const intentId =
+        typeof dispute.payment_intent === 'string'
+          ? dispute.payment_intent
+          : dispute.payment_intent?.id;
+      if (intentId) {
+        await this.payments.handleChargeback(
+          intentId,
+          dispute.id,
+          dispute.amount,
+          dispute.currency.toUpperCase() as 'USD' | 'BDT',
+          dispute.reason || 'general',
+        );
+      }
+    } else if (event.type === 'charge.dispute.closed') {
+      const dispute = event.data.object;
+      await this.payments.closeChargeback(dispute.id, dispute.status === 'won');
     }
     // Recorded last: if anything above fails, Stripe sends the event again and it still counts.
     // Handling one twice changes nothing.

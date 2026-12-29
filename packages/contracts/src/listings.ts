@@ -2,6 +2,10 @@
 export const LISTING_TYPES = ['asset', 'commission'] as const;
 export type ListingType = (typeof LISTING_TYPES)[number];
 
+/** Fixed paid price, free indie release, or pay-what-you-want (BIZ-14). */
+export const PRICING_MODES = ['fixed', 'free', 'pwyw'] as const;
+export type PricingMode = (typeof PRICING_MODES)[number];
+
 /** What the buyer may do with the work. */
 export const LICENSES = ['personal', 'commercial'] as const;
 export type License = (typeof LICENSES)[number];

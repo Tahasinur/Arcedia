@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { asc, desc, eq, inArray, or, and } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
@@ -126,6 +127,24 @@ export class TradeFilesService {
 
     const scan = await this.scanner.scan(buffer, filename);
     const sha256 = createHash('sha256').update(buffer).digest('hex');
+    if (this.config.catalogUrl) {
+      try {
+        const res = await fetch(
+          `${this.config.catalogUrl.replace(/\/+$/, '')}/dmca/blocked-hashes/${sha256}`,
+          { signal: AbortSignal.timeout(3000) },
+        );
+        if (res.ok) {
+          const check = (await res.json()) as { blocked?: boolean };
+          if (check.blocked) {
+            throw new UnprocessableEntityException(
+              'File blocked due to a validated DMCA copyright takedown',
+            );
+          }
+        }
+      } catch (err) {
+        if (err instanceof UnprocessableEntityException) throw err;
+      }
+    }
     const storageKey = `${trade.id}/${input.kind}/${randomUUID()}-${filename.replace(/\s+/g, '_')}`;
     const contentType = safeMime(input.contentType);
     const watermarked = input.kind === 'preview' && contentType.startsWith('image/');

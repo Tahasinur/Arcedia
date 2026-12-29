@@ -31,6 +31,13 @@ describe('Engagement Sprint 3 regressions (FUN-03, FUN-04, FUN-05, FUN-13)', () 
       comment: 'Great pack!',
     })) as { authorName: string };
     expect(created.authorName).toBe('Maya');
+
+    await expect(
+      svc.create(
+        { sub: 'u2', name: 'Unverified', roles: ['buyer'], emailVerified: false } as never,
+        { productId: 'p1', rating: 5, comment: 'Should be blocked' },
+      ),
+    ).rejects.toThrow(/Verify your email/);
   });
 
   it('ChatService.history fetches latest 100 descending, reverses chronologically, and zeroes unread', async () => {

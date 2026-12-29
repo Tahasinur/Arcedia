@@ -13,11 +13,13 @@ export function AdminAction({
   body,
   label,
   danger,
+  method = 'PATCH',
 }: {
   path: string;
   body: unknown;
   label: string;
   danger?: boolean;
+  method?: 'PATCH' | 'POST';
 }) {
   const t = useTranslations('admin');
   const router = useRouter();
@@ -26,7 +28,7 @@ export function AdminAction({
   const run = async () => {
     setBusy(true);
     try {
-      await call(`/api/bff${path}`, { method: 'PATCH', body });
+      await call(`/api/bff${path}`, { method, body });
       router.refresh();
     } catch (err) {
       toast.error((err as Error).message);
