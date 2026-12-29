@@ -74,7 +74,7 @@ export function CurrencySwitch({ current }: { current: Currency }) {
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.08] px-3 py-1.5 text-xs font-semibold text-white transition-all hover:border-white/25 hover:bg-white/[0.14] disabled:opacity-50"
+        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg bg-white/[0.08] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.16] disabled:opacity-50"
       >
         <span>
           {active.label} {active.symbol}
@@ -128,7 +128,7 @@ export function LanguageSwitch() {
     <button
       type="button"
       onClick={() => router.replace(pathname + window.location.search, { locale: next })}
-      className="min-h-[38px] min-w-[38px] cursor-pointer rounded-lg border border-white/12 bg-white/[0.08] px-3 py-1.5 text-xs font-semibold text-white transition-all hover:border-white/25 hover:bg-white/[0.14]"
+      className="min-h-[38px] min-w-[38px] cursor-pointer rounded-lg bg-white/[0.08] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.16]"
       title={t('language')}
     >
       {next.toUpperCase()}

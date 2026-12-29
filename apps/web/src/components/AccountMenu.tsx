@@ -79,7 +79,7 @@ export function AccountMenu({
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.06] px-2.5 py-1 text-sm font-medium text-white transition-all hover:border-white/25 hover:bg-white/[0.12]"
+        className="flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-white transition-colors hover:bg-white/10"
         aria-label={t('accountMenu', { name })}
         aria-expanded={open}
         aria-haspopup="menu"
