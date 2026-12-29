@@ -64,37 +64,37 @@ export default async function HomePage({ params }: PageProps<'/[locale]'>) {
 
   return (
     <>
-      {/* Full-bleed WebGL 3D Glass Hero: mobile shows 3D looping deck FIRST then text; desktop overlays left copy + right 3D deck */}
-      <section className="relative flex flex-col overflow-hidden bg-night text-white lg:block">
-        {/* Seamless subtle ambient violet glow (no hard box edges) */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 right-[-8%] h-[520px] w-[620px] rounded-full bg-accent-600/18 blur-[120px]"
-        />
-
-        {/* Soft left readability veil on desktop so foreground display typography stays AAA crisp */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 z-[5] hidden w-[52%] bg-gradient-to-r from-night via-night/88 to-transparent lg:block"
-        />
-
-        {/* Single responsive Three.js WebGL 3D Looping Card Deck (FIRST on mobile, full-bleed on desktop) */}
-        <div className="relative order-1 z-[2] h-[290px] w-full sm:h-[360px] lg:absolute lg:inset-0 lg:order-none lg:h-full">
+      {/* Awwwards-grade Full-Bleed WebGL 3D Glass Hero: mobile shows 3D orbital deck FIRST, desktop frames 12-col editorial lockup */}
+      <section className="relative flex flex-col overflow-hidden bg-[#080912] text-white lg:block">
+        {/* Single responsive Three.js WebGL 3D Scene (fluid GLSL backdrop + floor grid + orbital crystal glass cards) */}
+        <div className="relative order-1 z-[1] h-[310px] w-full sm:h-[380px] lg:absolute lg:inset-0 lg:order-none lg:h-full">
           <WebGLHero cards={heroCards} label={t('heroTitle')} />
         </div>
 
-        <div className="container-12 grid-12 pointer-events-none relative order-2 z-10 items-center pt-2 pb-12 lg:order-none lg:min-h-[580px] lg:py-20">
+        {/* Soft studio readability gradient on desktop so foreground display typography stays ultra-crisp */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 z-[5] hidden w-[48%] bg-gradient-to-r from-[#080912] via-[#080912]/80 to-transparent lg:block"
+        />
+
+        <div className="container-12 grid-12 pointer-events-none relative order-2 z-10 items-center pt-3 pb-12 lg:order-none lg:min-h-[600px] lg:py-20">
           <HeroParallax className="pointer-events-auto col-span-4 sm:col-span-8 lg:col-span-5">
+            {/* Subtle glass studio eyebrow pill */}
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-3.5 py-1.5 text-xs font-medium tracking-wide text-stone-300 backdrop-blur-md">
+              <span className="h-1.5 w-1.5 rounded-full bg-accent-500 shadow-[0_0_8px_#7c3aed]" />
+              <span>SafeTrade Escrow · 3D Asset Marketplace</span>
+            </div>
+
             <StaggerText
               text={t('heroTitle')}
               as="h1"
-              className="type-display max-w-lg text-white"
+              className="font-sans text-[clamp(2rem,3.6vw,3.25rem)] leading-[1.06] font-bold tracking-[-0.03em] text-balance text-white"
             />
-            <p className="type-body mt-4 max-w-md text-stone-300 lg:mt-5">{t('heroSubtitle')}</p>
-            <div className="mt-7 flex flex-wrap items-center gap-6 lg:mt-8">
+            <p className="type-body mt-5 max-w-md text-stone-300">{t('heroSubtitle')}</p>
+            <div className="mt-8 flex flex-wrap items-center gap-6">
               <Link
                 href="/search?type=asset"
-                className="btn-primary group rounded-full px-7 py-3.5 text-base"
+                className="btn-primary group relative overflow-hidden rounded-full px-7 py-3.5 text-base shadow-[0_0_32px_-8px_rgba(124,58,237,0.85)]"
               >
                 <span>{t('heroCta')}</span>
                 <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />

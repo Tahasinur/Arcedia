@@ -227,3 +227,12 @@ A chronological, professional record of all prompts given during development on 
 **Summary of Actions:**
 - Upgraded `WebGLHero.tsx` into a continuous unidirectional looping 3D glass card-deck flow (gliding smoothly from back-left to front-right with seamless cubic edge fade-in/out, strict monotonic Z ordering, gentle slow-down + lift micro-reaction on hover, and clean default/pointer cursors with zero grab-hand cursor).
 - Reordered the responsive hero in `apps/web/src/app/[locale]/page.tsx` so mobile/tablet viewports display the looping 3D WebGL glass card deck FIRST at the top followed by the headline and primary CTA below (`0px` overflow).
+
+### Prompt 18 — Research-Backed Awwwards-Grade GLSL Optical Glass Hero & Orbital 3D Studio
+
+**Prompt:**
+> noot looking good research what we can do to make this secttion epic and do that
+
+**Summary of Actions:**
+- Researched 2025/2026 Awwwards WebGL glass hero best practices (domain-warped fBm GLSL fluid backgrounds, optical Fresnel + chromatic aberration glass shaders, smoked crystal rims, architectural perspective studio floors, closed 3D elliptical orbits, soft circular GLSL bokeh, and IntersectionObserver GPU pause).
+- Rebuilt `WebGLHero.tsx` and the homepage hero in `apps/web/src/app/[locale]/page.tsx` with 4 custom GLSL shaders (silk-nebula fluid backdrop, perspective studio floor grid, optical Fresnel + RGB chromatic aberration + light-sweep glass card shader, and circular bokeh motes), razor-thin smoked crystal 3D bezels orbiting continuously in a closed 3D ellipse (zero mid-air fade/clipping, no grab hand cursor), crisp geometric editorial hero typography with glass eyebrow pill, glowing violet pill CTA, and mobile cards-first ordering.
