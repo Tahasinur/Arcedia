@@ -8,7 +8,7 @@
     "sell": "Sell your work",
     "account": "My account",
     "orders": "My orders",
-    "sellerCenter": "Seller center",
+    "sellerCenter": "Creator center",
     "admin": "Admin",
     "login": "Sign in",
     "register": "Create account",
@@ -19,7 +19,18 @@
     "messages": "Messages",
     "wishlist": "Wishlist",
     "paymentMethods": "Payment methods",
-    "commissions": "Commissions"
+    "commissions": "Commissions",
+    "accountNav": "Account and cart",
+    "categoriesNav": "Categories",
+    "home": "Home",
+    "browse": "Browse",
+    "trades": "Orders",
+    "mobileNav": "Mobile navigation",
+    "sellerNav": "Creator navigation",
+    "adminNav": "Admin sections",
+    "pagination": "Pagination",
+    "accountMenu": "Account menu for {name}",
+    "library": "My library"
   },
   "home": {
     "heroTitle": "Buy game art, mods and music straight from the people who make them",
@@ -45,7 +56,8 @@
     "commissions": "Open for commissions",
     "commissionsText": "Describe what you need. The creator makes it for you.",
     "games": "Mods for approved games",
-    "gamesText": "We only list mods for games whose publisher allows paid mods. The games here are invented for this demo."
+    "gamesText": "We only list mods for games whose publisher allows paid mods. The games here are invented for this demo.",
+    "loadError": "We could not load the storefront right now. Please try again in a moment."
   },
   "product": {
     "addToCart": "Add to cart",
@@ -105,7 +117,26 @@
     "deliveryDays": "{count, plural, one {# day} other {# days}}",
     "revisions": "Changes included",
     "revisionCount": "{count, plural, =0 {None} one {# round} other {# rounds}}",
-    "storeRating": "{avg} from {count, plural, one {# review} other {# reviews}}"
+    "storeRating": "{avg} from {count, plural, one {# review} other {# reviews}}",
+    "queueSlots": "{open} of {max} slots open",
+    "freeBadge": "Free",
+    "pwywBadge": "Pay what you want",
+    "bundleBadge": "Bundle ({count} items)",
+    "reportListing": "Report / DMCA",
+    "previews": {
+      "label": "Listing previews",
+      "images": "Images",
+      "audio": "Audio preview",
+      "model3d": "3D viewer",
+      "video": "Video preview",
+      "audioPlayer": "Audio preview player",
+      "play": "Play",
+      "pause": "Pause",
+      "model3dViewer": "Interactive 3D preview",
+      "wireframe": "Wireframe",
+      "resetView": "Reset view",
+      "orbit": "Orbit"
+    }
   },
   "search": {
     "title": "All listings",
@@ -147,7 +178,18 @@
     "products": "Work by {name}",
     "by": "Run by {name}",
     "replyRate": "Replies to {percent}% of reviews",
-    "byFrom": "Run by {name} from {city}"
+    "byFrom": "Run by {name} from {city}",
+    "empty": "This creator has no active listings yet.",
+    "vacationBadge": "On vacation",
+    "commissionsPaused": "Commissions paused",
+    "links": "Creator links",
+    "tier": {
+      "verified": "Verified creator",
+      "partner": "Partner studio"
+    },
+    "completedTrades": "{count} SafeTrades",
+    "follow": "Follow creator",
+    "following": "Following"
   },
   "auth": {
     "loginTitle": "Sign in to your account",
@@ -174,7 +216,8 @@
     "errors": {
       "google_unavailable": "Google sign-in is not configured in this demo.",
       "google_state": "The Google session expired. Please try again.",
-      "google_failed": "We could not sign you in with Google."
+      "google_failed": "We could not sign you in with Google.",
+      "unknown": "Something went wrong while signing in. Please try again."
     }
   },
   "account": {
@@ -221,8 +264,20 @@
       "recovery_code_used": "Recovery code used",
       "store_opened": "Store opened",
       "admin_user_updated": "Account changed by an admin",
-      "admin_store_updated": "Store changed by an admin"
+      "admin_store_updated": "Store changed by an admin",
+      "email_verification_sent": "Email verification code sent",
+      "email_verified": "Email verified"
     },
+    "emailVerifiedBadge": "Email verified",
+    "verifyEmailHeading": "Verify your email address",
+    "verifyEmailHelp": "Email verification is required before checkout, opening a store, or posting reviews.",
+    "sendVerifyCode": "Send 6-digit code",
+    "resendVerifyCode": "Resend code",
+    "verifyCodeSent": "Verification code sent.",
+    "devVerifyHint": "Sandbox / demo OTP code: {code}",
+    "verifyCodeLabel": "6-digit email verification code",
+    "confirmVerifyCode": "Verify email",
+    "emailVerifiedDone": "Email verified!",
     "photo": "Profile photo",
     "photoHint": "JPG, PNG or WebP up to 10 MB. We crop it to a square.",
     "uploadPhoto": "Upload photo",
@@ -232,7 +287,10 @@
     "photoRemoved": "Profile photo removed",
     "photoType": "Choose an image file.",
     "photoSize": "The image is larger than 10 MB.",
-    "name": "Name"
+    "name": "Name",
+    "unknownDevice": "Unknown device",
+    "totpCodeLabel": "Verification code",
+    "confirmRevoke": "Sign out this session?"
   },
   "sell": {
     "title": "Sell your game work",
@@ -255,7 +313,10 @@
       "draft": "Draft",
       "active": "Published",
       "archived": "Archived",
-      "blocked": "Blocked"
+      "blocked": "Blocked",
+      "open": "Open",
+      "takedown_enforced": "Takedown enforced",
+      "dismissed": "Dismissed"
     },
     "stock": "Left",
     "sales": "Sales",
@@ -304,7 +365,21 @@
       "imageSize": "The image is larger than 10 MB.",
       "needImage": "Add at least one picture, or pick a plain cover.",
       "plainCovers": "No picture yet? Pick a plain cover and change it later.",
-      "useCover": "Use plain cover {n}"
+      "useCover": "Use plain cover {n}",
+      "invalidImageUrl": "Enter a valid https:// image URL.",
+      "uploadingImage": "Uploading image…",
+      "requireAcceptance": "Review and accept buyer brief before starting delivery clock (48h window)",
+      "previews": "Rich media previews (optional)",
+      "previewsHelp": "Optional HTTPS links to playable audio, 3D models (.glb/.gltf), or demo videos.",
+      "audioPreview": "Audio preview URL",
+      "model3dPreview": "3D model preview URL",
+      "videoPreview": "Video demo URL",
+      "pricingMode": "Pricing model",
+      "pricingModes": {
+        "fixed": "Fixed price ($3+ / ৳350+)",
+        "free": "Free release ($0)",
+        "pwyw": "Pay what you want"
+      }
     },
     "stats": {
       "products": "Listings",
@@ -357,6 +432,50 @@
       "refunding": "Being refunded",
       "released": "Paid",
       "reversed": "Refunded"
+    },
+    "noTransfers": "No transfers yet.",
+    "table": {
+      "date": "Date",
+      "order": "Order",
+      "refunded": "Refunded",
+      "gross": "Gross",
+      "fee": "Fee",
+      "net": "Net",
+      "status": "Status"
+    },
+    "settings": "Store settings",
+    "settingsSubtitle": "Manage your studio profile, vacation mode, commission queue capacity, and portfolio links.",
+    "settingsForm": {
+      "name": "Store name",
+      "city": "City / location",
+      "description": "Studio bio",
+      "logoUrl": "Logo URL (https://)",
+      "accentColor": "Brand accent color",
+      "availability": "Availability & commission queue",
+      "vacationMode": "Vacation mode (temporarily pause new orders)",
+      "pauseCommissions": "Pause new custom commission requests",
+      "maxSlots": "Max active commission slots",
+      "socialLinks": "Portfolio & social links",
+      "save": "Save settings",
+      "saved": "Store settings saved."
+    },
+    "payoutProfile": {
+      "heading": "Cross-border payouts & tax KYC",
+      "subtitle": "Configure Payoneer, Wise, bKash (Bangladesh), or Stripe Express plus W-8BEN / W-9 / BD e-TIN compliance details.",
+      "method": "Payout rail",
+      "country": "Country (ISO-2)",
+      "destination": "Payout email or wallet number",
+      "destinationPlaceholder": "creator@payoneer.com or 017XXXXXXXX",
+      "taxForm": "Tax declaration form",
+      "taxIdLast4": "Tax ID / TIN (last 4 digits)",
+      "save": "Save payout & KYC profile",
+      "saved": "Payout & KYC profile saved.",
+      "kyc": {
+        "unverified": "KYC not submitted",
+        "pending": "KYC under review",
+        "verified": "KYC verified",
+        "rejected": "KYC needs update"
+      }
     }
   },
   "admin": {
@@ -364,7 +483,10 @@
     "users": "Users",
     "stores": "Stores",
     "products": "Moderation",
+    "dmca": "DMCA",
     "audit": "Audit log",
+    "enforceTakedown": "Enforce takedown",
+    "dismissClaim": "Dismiss",
     "suspend": "Suspend",
     "activate": "Activate",
     "block": "Block",
@@ -378,14 +500,47 @@
     "disputes": "Disputes",
     "orders": "Orders",
     "gmv": "Gross sales (GMV)",
-    "commission": "Fees"
+    "commission": "Fees",
+    "empty": "Nothing to show here yet.",
+    "confirmAction": "Confirm?",
+    "roles": {
+      "buyer": "Buyer",
+      "seller": "Creator",
+      "admin": "Admin"
+    },
+    "status": {
+      "active": "Active",
+      "suspended": "Suspended",
+      "draft": "Draft",
+      "archived": "Archived",
+      "blocked": "Blocked",
+      "open": "Open",
+      "takedown_enforced": "Takedown enforced",
+      "dismissed": "Dismissed"
+    },
+    "table": {
+      "user": "User",
+      "roles": "Roles",
+      "status": "Status",
+      "action": "Action",
+      "store": "Store",
+      "owner": "Owner",
+      "listing": "Listing",
+      "price": "Price",
+      "case": "Case",
+      "reason": "Reason",
+      "amount": "Amount",
+      "when": "When",
+      "event": "Event",
+      "ip": "IP"
+    }
   },
   "privacy": {
     "title": "Privacy",
     "intro": "Arcedia is a student project for the course GED 1005. This page says what it keeps about you, and why. It shows no ads and sells no data. Payments are simulated, so never enter a real card.",
     "stored": {
       "title": "What Arcedia keeps",
-      "text": "Your name, email address and picture, your language and currency, and your password in a form nobody can read back. Also what you do here: orders, commission briefs, messages, reviews, wishlist and listings. To protect your account, it records sign-ins with the internet address and browser used. Chats with the shopping assistant are not saved."
+      "text": "Your name, email address and picture, your language and currency, and your password in a form nobody can read back. Also what you do here: orders, commission briefs, messages, reviews, wishlist and listings. To protect your account, it records sign-ins with the internet address and browser used. Chats with the AI assistant are not saved."
     },
     "google": {
       "title": "If you sign in with Google",
@@ -412,6 +567,7 @@
     "tagline": "Game assets, mods and commissions from the people who make them.",
     "source": "Source code",
     "privacy": "Privacy",
+    "dmca": "DMCA / Copyright",
     "docs": "API",
     "by": "A GED 1005 student project",
     "demoNote": "Demo on free hosting: the first load can take up to a minute."
@@ -424,7 +580,12 @@
     "back": "Back",
     "yes": "Yes",
     "no": "No",
-    "notFound": "We could not find this page."
+    "notFound": "We could not find this page.",
+    "close": "Close",
+    "confirm": "Confirm",
+    "errorTitle": "Something went wrong",
+    "errorText": "An unexpected error happened while loading this page. Try again or go back home.",
+    "goHome": "Go home"
   },
   "cart": {
     "title": "Your cart",
@@ -437,7 +598,9 @@
     "unavailable": "Something in your cart is no longer available. Remove it to continue.",
     "left": "{count, plural, =0 {Sold out} one {Only # left} other {Only # left}}",
     "commission": "Commission, one per order",
-    "protected": "Your payment is held until you approve the work."
+    "protected": "Your payment is held until you approve the work.",
+    "decreaseQuantity": "Decrease quantity",
+    "increaseQuantity": "Increase quantity"
   },
   "checkout": {
     "title": "Checkout",
@@ -451,7 +614,11 @@
     "emailHelp": "Your files and updates are linked to this address.",
     "brief": "What should the creator make?",
     "briefHelp": "Say what it is, the style, the size and what it is for. Every creator of a commission in this order reads it before starting.",
-    "briefPlaceholder": "A lighthouse keeper with a lantern and a yellow coat, 64 px tall, facing four directions."
+    "briefPlaceholder": "A lighthouse keeper with a lantern and a yellow coat, 64 px tall, facing four directions.",
+    "couponPlaceholder": "Promo code",
+    "applyCoupon": "Apply",
+    "couponApplied": "Promo ({code})",
+    "removeCoupon": "Remove"
   },
   "pay": {
     "title": "Payment for order #{number}",
@@ -498,7 +665,15 @@
     "default": "Default",
     "holder": "Cardholder name",
     "holderPlaceholder": "Cardholder name",
-    "saveCard": "Save this card for my next purchases"
+    "saveCard": "Save this card for my next purchases",
+    "expiryPlaceholder": "MM/YY",
+    "invalidExpiry": "Enter a valid expiry month (01–12).",
+    "pendingTitle": "Still confirming your payment",
+    "pendingText": "Your bank accepted the authorization, and we are waiting for confirmation. Check your order before trying again so you are not charged twice.",
+    "stripeUnavailable": "Stripe could not be loaded for bank verification. Refresh the page and try again.",
+    "bdtWalletTitle": "bKash, Nagad, Rocket & BD Cards",
+    "bdtWalletSubtitle": "Local BDT checkout powered by SSLCommerz",
+    "bdtPhoneLabel": "Mobile wallet number (bKash / Nagad / Rocket)"
   },
   "orders": {
     "title": "My orders",
@@ -515,10 +690,12 @@
       "awaiting_payment": "Awaiting payment",
       "in_progress": "In progress",
       "reviewing": "Ready to check",
-      "disputed": "Problem reported"
+      "disputed": "Problem reported",
+      "pending_acceptance": "Awaiting creator acceptance"
     },
     "payNow": "Pay now",
     "cancel": "Cancel order",
+    "confirmCancel": "Cancel this order?",
     "openDispute": "Report a problem",
     "dispute": "Problem with this trade",
     "reason": "Reason",
@@ -538,7 +715,8 @@
     "deliveredTo": "Contact email",
     "brief": "What you asked for",
     "openTrade": "Open trade",
-    "checkWork": "Check the work"
+    "checkWork": "Check the work",
+    "invoicePdf": "Tax invoice (PDF)"
   },
   "disputes": {
     "title": "Cases and disputes",
@@ -569,7 +747,10 @@
       "admin": "Arcedia",
       "system": "System"
     },
-    "backToTrade": "Back to the trade"
+    "backToTrade": "Back to the trade",
+    "amountLabel": "Partial refund amount",
+    "invalidAmount": "Enter a positive refund amount.",
+    "confirmAction": "Confirm?"
   },
   "reviews": {
     "title": "Customer reviews",
@@ -577,7 +758,9 @@
     "count": "{count, plural, =0 {No reviews} one {# review} other {# reviews}}",
     "yourRating": "Your rating",
     "titlePlaceholder": "Title (optional)",
+    "titleLabel": "Review title",
     "commentPlaceholder": "What was it like to use? At least 10 characters",
+    "commentLabel": "Review comment",
     "publish": "Post review",
     "onlyBuyers": "You can only review work that you bought and received.",
     "already": "You already reviewed this listing.",
@@ -618,7 +801,10 @@
       "work_ready": "“{title}” is ready. Check it before the review ends.",
       "changes_requested": "The buyer asked for changes to “{title}”.",
       "trade_completed": "“{title}” is completed. Your payment is on its way.",
-      "trade_refunded": "The payment for “{title}” goes back to the buyer."
+      "trade_refunded": "The payment for “{title}” goes back to the buyer.",
+      "email_verification": "Your Arcedia email verification code is {code}.",
+      "asset_updated": "“{title}” was updated to v{version}. Download the latest release in your library.",
+      "new_release": "A creator you follow just published “{title}”."
     }
   },
   "messages": {
@@ -630,7 +816,11 @@
     "back": "Back",
     "about": "About: {product}",
     "placeholder": "Write a message…",
-    "send": "Send"
+    "send": "Send",
+    "loadError": "Could not load conversations.",
+    "retry": "Retry",
+    "viewTrade": "Open trade",
+    "scamWarning": "SafeTrade protection alert: never send money outside Arcedia (PayPal, crypto, or personal bKash/Nagad). Off-platform payments are not covered by escrow."
   },
   "wishlist": {
     "title": "Wishlist",
@@ -698,6 +888,7 @@
       "asset": "Ready-made asset",
       "commission": "Commission"
     },
+    "acceptBy": "Creator acceptance due in",
     "deliverBy": "Work is due in",
     "reviewUntil": "Review ends in",
     "left": {
@@ -713,7 +904,8 @@
       "disputed": "A problem is being settled",
       "completed": "Trade completed",
       "refunded": "Trade refunded",
-      "cancelled": "Order cancelled"
+      "cancelled": "Order cancelled",
+      "pending_acceptance": "{role, select, seller {Review and accept this brief} other {Waiting for {store} to accept}}"
     },
     "money": {
       "awaiting_payment": "Nothing paid yet",
@@ -725,7 +917,8 @@
       "refunded": "Buyer refunded",
       "refunded_moving": "Refunding the buyer",
       "cancelled": "Nothing was charged",
-      "split": "{amount} back to the buyer, the rest to the creator"
+      "split": "{amount} back to the buyer, the rest to the creator",
+      "pending_acceptance": "Payment held by Arcedia"
     },
     "next": "What happens now",
     "explain": {
@@ -735,7 +928,8 @@
       "disputed": "Nobody is paid until the problem is settled. {role, select, buyer {{store} can refund you, or Arcedia decides.} seller {Answer in the case. You can refund the buyer, or Arcedia decides.} other {The creator can refund the buyer, or Arcedia decides.}}",
       "completed": "{role, select, seller {The money for this trade is yours, minus the Arcedia fee. This is final.} other {The creator receives the money for this trade. This is final.}}",
       "refunded": "{role, select, buyer {The full price goes back to the card you paid with. This is final.} other {The full price goes back to the buyer. This is final.}}",
-      "cancelled": "The order was cancelled before it was paid."
+      "cancelled": "The order was cancelled before it was paid.",
+      "pending_acceptance": "{role, select, seller {Review the buyer brief within 48 hours. Accepting starts the delivery clock; declining refunds the buyer in full.} other {Your payment is safely held while {store} reviews your brief. If not accepted in time, you are refunded automatically.}}"
     },
     "partial": "The problem was settled halfway: {amount} goes back to the buyer and the creator receives the rest, minus the Arcedia fee. This is final.",
     "noFiles": "Sending files through Arcedia is not built yet. For now, the two of you agree on the handover in the messages.",
@@ -756,7 +950,12 @@
       "deadline_missed": "Deadline missed, buyer refunded",
       "dispute": "Problem reported",
       "decide_creator": "Problem settled, creator paid",
-      "decide_buyer": "Problem settled, buyer refunded"
+      "decide_buyer": "Problem settled, buyer refunded",
+      "fund_commission_pending": "Payment held; waiting for creator acceptance",
+      "accept_commission": "Creator accepted the commission brief",
+      "decline_commission": "Creator declined the commission; full refund started",
+      "accept_expired": "Creator did not respond in time; full refund started",
+      "mutual_cancel": "Mutual cancellation agreed; full refund started"
     },
     "actors": {
       "buyer": "Buyer",
@@ -773,7 +972,74 @@
       "changes": "Ask for changes ({count} left)",
       "changesMessage": "What should change?",
       "changesSend": "Send request",
-      "back": "Go back"
+      "back": "Go back",
+      "acceptCommission": "Accept brief & start work",
+      "declineCommission": "Decline & refund buyer",
+      "declineReason": "Reason for declining"
+    },
+    "files": {
+      "heading": "SafeTrade files & deliverables",
+      "downloadLicense": "License certificate (PDF)",
+      "fileKind": "File category",
+      "kindPreview": "Preview (unlocked)",
+      "kindFinal": "Final deliverable (escrow locked)",
+      "kindReference": "Reference file",
+      "upload": "Upload file",
+      "fileTooLarge": "File exceeds the 50 MB limit.",
+      "uploaded": "File scanned and uploaded safely.",
+      "scanHint": "Malware scanned automatically · SHA-256 verified",
+      "scanClean": "Malware scan clean",
+      "watermarked": "Watermarked preview",
+      "empty": "No files uploaded yet.",
+      "locked": "Locked until approval",
+      "download": "Download",
+      "milestonesHeading": "Commission milestones",
+      "approveMilestone": "Approve stage",
+      "milestonePlaceholder": "Add milestone (e.g. Rough sketch, Final export)",
+      "addMilestone": "Add stage",
+      "extensionHeading": "Deadline extension",
+      "extensionPending": "Creator requested +{days} day(s)",
+      "acceptExtension": "Accept extension",
+      "declineExtension": "Decline",
+      "extensionDays": "Extra days",
+      "extensionReason": "Reason",
+      "requestExtension": "Request extension",
+      "extensionSent": "Extension request sent to buyer.",
+      "cancelHeading": "Mutual cancellation",
+      "cancelPending": "Cancellation requested by {by}",
+      "acceptCancel": "Confirm cancellation",
+      "confirmCancel": "Confirm full refund?",
+      "cancelPlaceholder": "Reason for proposing mutual cancellation",
+      "proposeCancel": "Propose cancellation",
+      "tipHeading": "Leave a tip for the creator",
+      "tipSent": "Tip recorded: {amount}",
+      "tipThanks": "Thank you for supporting the creator!",
+      "tipLabel": "Tip amount",
+      "sendTip": "Send tip ({currency})"
     }
+  },
+  "library": {
+    "title": "My library",
+    "subtitle": "All your unlocked assets, completed commissions, signed license PDFs, and tax invoices.",
+    "empty": "No unlocked downloads yet. Purchased assets and approved commissions appear here.",
+    "browse": "Browse listings",
+    "openDownloads": "Files ({count})",
+    "licensePdf": "License PDF",
+    "invoicePdf": "Invoice PDF"
+  },
+  "dmca": {
+    "title": "DMCA Copyright Takedown",
+    "subtitle": "Submit a formal intellectual-property takedown notice. Validated claims remove the listing, block re-upload of infringing file hashes, and enforce our 3-strike policy.",
+    "notice": "Submitting a materially false copyright claim may carry legal liability under DMCA §512(f).",
+    "productId": "Listing slug or ID",
+    "originalWorkUrl": "Original work URL (https://)",
+    "claimantName": "Rights holder full name",
+    "claimantEmail": "Contact email",
+    "statement": "Good-faith infringement statement",
+    "fileSha256": "Infringing file SHA-256 (optional)",
+    "signature": "Electronic signature",
+    "submit": "Submit DMCA notice",
+    "submittedTitle": "DMCA notice received",
+    "submittedBody": "Reference ID: {id}. Our Trust & Safety team will review this claim promptly."
   }
 }

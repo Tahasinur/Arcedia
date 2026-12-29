@@ -1,4 +1,15 @@
-import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import {
+  Controller,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Internal, Roles, type AuthUser } from '@arcedia/service-kit';
 import {
@@ -25,6 +36,20 @@ export class OrdersController {
     return this.orders.detail(id, user);
   }
 
+  @Get('orders/:id/invoice.pdf')
+  async invoicePdf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Res() res: Response,
+  ) {
+    const { filename, pdf } = await this.orders.invoicePdf(id, user);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(pdf);
+  }
+
   @Post('orders/:id/cancel')
   @HttpCode(200)
   cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
@@ -37,13 +62,15 @@ export class OrdersController {
   @Get('seller/orders')
   @ApiQuery({ name: 'status', enum: SELLER_ORDER_STATUSES, required: false })
   sellerOrders(@CurrentUser() user: AuthUser, @Query('status') status?: SellerOrderStatus) {
-    return this.orders.sellerList(user.storeId!, status);
+    if (!user.storeId) throw new ForbiddenException('Open a store first');
+    return this.orders.sellerList(user.storeId, status);
   }
 
   @Roles('seller')
   @Get('seller/sales')
   sales(@CurrentUser() user: AuthUser) {
-    return this.orders.sellerSales(user.storeId!);
+    if (!user.storeId) throw new ForbiddenException('Open a store first');
+    return this.orders.sellerSales(user.storeId);
   }
 
   // ----- admin -----

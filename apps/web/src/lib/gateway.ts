@@ -24,18 +24,44 @@ export async function readError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, message, body);
 }
 
-export async function refreshTokens(refreshToken: string, headers: Record<string, string> = {}) {
-  const response = await fetch(`${GATEWAY_URL}/api/auth/refresh`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify({ refreshToken }),
-    cache: 'no-store',
-    signal: AbortSignal.timeout(5000), // corre en el middleware: no puede colgar cada página
-  });
-  if (!response.ok) return null;
-  return (await response.json()) as {
-    accessToken: string;
-    refreshToken: string;
-    expiresIn: number;
-  };
+export type RefreshedTokens = {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+};
+
+export type RefreshResult =
+  { status: 'ok'; tokens: RefreshedTokens } | { status: 'invalid' } | { status: 'unavailable' };
+
+/**
+ * Renews a session with the gateway without ever throwing on transient timeouts/outages.
+ * Distinguishes definitive token rejection (`invalid`, 401/403) from upstream downtime (`unavailable`).
+ */
+export async function refreshTokensDetailed(
+  refreshToken: string,
+  headers: Record<string, string> = {},
+): Promise<RefreshResult> {
+  try {
+    const response = await fetch(`${GATEWAY_URL}/api/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ refreshToken }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
+    if (response.status === 401 || response.status === 403) return { status: 'invalid' };
+    if (!response.ok) return { status: 'unavailable' };
+    const tokens = (await response.json()) as RefreshedTokens;
+    return { status: 'ok', tokens };
+  } catch {
+    return { status: 'unavailable' };
+  }
+}
+
+export async function refreshTokens(
+  refreshToken: string,
+  headers: Record<string, string> = {},
+): Promise<RefreshedTokens | null> {
+  const result = await refreshTokensDetailed(refreshToken, headers);
+  return result.status === 'ok' ? result.tokens : null;
 }

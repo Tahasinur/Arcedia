@@ -12,8 +12,18 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiHeader, ApiProperty, ApiTags } from '@nestjs/swagger';
-import { IsInt, IsString, Max, Min } from 'class-validator';
-import type { Currency } from '@arcedia/contracts';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUrl,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import { MAX_BRIEF_LENGTH, type Currency } from '@arcedia/contracts';
 import { CurrentUser, Public, type AuthUser } from '@arcedia/service-kit';
 import { CartService } from './cart.service.js';
 
@@ -21,6 +31,23 @@ class AddItemDto {
   @ApiProperty() @IsString() productId: string;
   @ApiProperty() @IsString() sku: string;
   @ApiProperty({ minimum: 1, maximum: 20 }) @IsInt() @Min(1) @Max(20) quantity: number;
+  @IsOptional() @IsString() @MaxLength(MAX_BRIEF_LENGTH) brief?: string;
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @IsUrl({ protocols: ['https'], require_protocol: true }, { each: true })
+  @MaxLength(500, { each: true })
+  referenceUrls?: string[];
+}
+
+class LineBriefDto {
+  @IsOptional() @IsString() @MaxLength(MAX_BRIEF_LENGTH) brief?: string;
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @IsUrl({ protocols: ['https'], require_protocol: true }, { each: true })
+  @MaxLength(500, { each: true })
+  referenceUrls?: string[];
 }
 
 class QuantityDto {
@@ -73,6 +100,24 @@ export class CartController {
       dto.sku,
       dto.quantity,
       user?.storeId,
+      dto.brief,
+      dto.referenceUrls,
+    );
+  }
+
+  @Patch('items/:sku/brief')
+  @HttpCode(204)
+  async updateBrief(
+    @CurrentUser() user: AuthUser | undefined,
+    @Headers('x-cart-id') cartId: string,
+    @Param('sku') sku: string,
+    @Body() dto: LineBriefDto,
+  ) {
+    await this.carts.setLineBrief(
+      await this.owner(user, cartId),
+      sku,
+      dto.brief,
+      dto.referenceUrls,
     );
   }
 

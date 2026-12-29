@@ -17,6 +17,9 @@ export interface PricedLine {
   listingType: ListingType;
   deliveryDays: number | null;
   revisions: number | null;
+  license: 'personal' | 'commercial';
+  assetVersion: string;
+  requireAcceptance: boolean;
   quantity: number;
   unitPrice: number;
   unitPriceUsd: number;
@@ -47,7 +50,7 @@ export function priceLines(quote: QuoteLine[], currency: Currency, usdToBdt: num
       continue;
     }
     const unitPrice =
-      currency === 'BDT' && q.unitPriceBdt
+      currency === 'BDT' && q.unitPriceBdt != null
         ? q.unitPriceBdt
         : priceFromUsd(q.unitPriceUsd, currency, usdToBdt);
     const total = unitPrice * q.quantity;
@@ -61,6 +64,9 @@ export function priceLines(quote: QuoteLine[], currency: Currency, usdToBdt: num
       listingType: q.listingType ?? 'asset',
       deliveryDays: q.deliveryDays ?? null,
       revisions: q.revisions ?? null,
+      license: q.license ?? 'personal',
+      assetVersion: q.assetVersion ?? '1.0.0',
+      requireAcceptance: Boolean(q.requireAcceptance),
       quantity: q.quantity,
       unitPrice,
       unitPriceUsd: q.unitPriceUsd,

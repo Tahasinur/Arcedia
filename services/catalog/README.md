@@ -7,7 +7,7 @@ NestJS + MongoDB (Mongoose). Owns products, variants and stock.
 | Port | 4002 |
 | Database | MongoDB `catalog` (Atlas M0 in the demo, Atlas Local in development) |
 | Publishes | `product.published`, `product.updated`, `product.unpublished`, `product.price_changed`, `stock.reserved`, `stock.rejected`, `stock.released` |
-| Consumes | `order.placed`, `order.cancelled`, `order.paid`, `store.opened`, `store.updated`, `review.created` |
+| Consumes | `order.placed`, `order.cancelled`, `order.paid`, `store.opened`, `store.updated`, `store.status_changed`, `review.created` |
 
 ## Highlights
 

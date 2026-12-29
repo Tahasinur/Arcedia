@@ -1,0 +1,203 @@
+# Prompt Log
+
+A chronological, professional record of all prompts given during development on the `feat/arcedia-dev` branch.
+
+---
+
+## 2026-12-28
+
+### Prompt 1 — Repository Setup, Branch Creation & Prompt Log Initialization
+
+**Prompt:**
+
+> create a new project folder name it according to project
+> https://github.com/Tahasinur/Arcedia.git
+> firstly create a branch on the repo and name it with something relatevent
+>
+> we will work on that brach
+>
+> i need to maintain the text file that will contain all my prompts that i am giving you to make sure you list them professionally in the a prmpt.md life in a doc file
+
+**Summary of Actions:**
+
+- Cloned `https://github.com/Tahasinur/Arcedia.git` into `c:\d\Projects\Arcedia`.
+- Created and checked out a new working branch `feat/arcedia-dev` from `main`.
+- Initialized this prompt log at `docs/prompt.md` to professionally document all prompts going forward.
+
+### Prompt 2 — Full-System SQA, Architecture, Security & UX Audit
+
+**Prompt:**
+
+> Role: Principal SQA engineer, software architect, security reviewer and UX auditor. Audit the project in this workspace and deliver a complete, evidence-based `report.md` in the project root (with supporting evidence in `audit/`), covering Phases 1–7: system understanding, coverage ledger, baseline health, frontend-backend connectivity, UI/UX browser audit at 360/768/1280/1920 px, deep engineering/security/data/performance/reliability checks, and an adversarial second pass. Audit only—do not modify project source files.
+
+**Summary of Actions:**
+
+- Initiated full 7-phase audit of the Arcedia repository on branch `feat/arcedia-dev`.
+- Deliverables written exclusively to `report.md` and `audit/`.
+
+### Prompt 3 — Mobile UI/UX Audit, Industry Launch Readiness, Business Logic Gaps & Market Research
+
+**Prompt:**
+
+> check the mobile view ui/ux
+> include it in the report
+> check how how much the project is ready for industry level launch
+> if not then what are the lackings
+> findout logical and business friendly issues of the applications that we might need to work while update
+> include all things in the report
+>
+> research online and suggest what things the application really lacks that we should add in while update
+
+**Summary of Actions:**
+
+- Fixed the temporary audit fixture gateway schemas and ran a dedicated mobile UI/UX browser audit across 360px, 390px, and 412px viewports with screenshot evidence.
+- Researched leading game-asset, mod, and commission marketplaces online (Fab, Unity Asset Store, itch.io, VGen, Fiverr, Modrinth, Gumroad) plus digital-goods compliance and mobile commerce UX benchmarks.
+- Appended four new sections to `report.md` (Sections 15–18): Dedicated Mobile View UI/UX Audit, Industry-Level Launch Readiness Assessment, Business Logic & Marketplace-Friendliness Issues, and Online Market Research & Feature Gap Recommendations.
+
+### Prompt 4 — Industry-Grade Remediation Plan (`docs/Update.md`), Doc Organization & Sprint Execution Kickoff
+
+**Prompt:**
+
+> check the full report how should we solve these issues industry grade
+> create a Update.md file properly plan how will be deal with the issues
+> how will you solve them with what ways and how it is Industy grade way to solve the bug or issue
+> plan a how will we slove the specific bug or issues that after our update this will be 100% industry grade outcome
+> plan the whole process like divide them in sprints and
+> make sure every sprint is running evaluated and 100% outcome oriendted
+> make the udate.md as source of truth and start update process
+>
+> before staring
+> make sure my prompt.md where my prompts are saved that renamed promts_ninja-bean.md
+> and make aure all the docs of the project are in the doc folder
+
+**Summary of Actions:**
+
+- Renamed `docs/prompt.md` to `docs/promts_ninja-bean.md`.
+- Consolidated all project documentation into `docs/` (`ARCHITECTURE.md`, `Arcedia team report.pdf`, `logo.svg`, `PLAN.md`, `PROMPTS.md`, `promts_ninja-bean.md`, `report.md`, and `Update.md`) and updated links in `README.md` and `docs/PLAN.md`.
+- Created `docs/Update.md` as the single source of truth mapping all 94 findings/gaps across 7 outcome-oriented sprints with industry-grade solution architectures and evaluation gates.
+- Initiated Sprint 1 execution and automated verification.
+
+### Prompt 5 — Sprint 1 Verification, Professional Git Branch Update & Sprint 2 Transition
+
+**Prompt:**
+
+> make sure to update git barch professioally
+> if sprint 1 is Succesfull 100% and its outcomes are reached then jump to sprint 2
+> before jumping RECHECK if outcomes are valid, working, industry grade or not , and like we never need to came back to fix the same issues also the bugs that are fixed the issues that are fixed those are 100% resolved
+
+**Summary of Actions:**
+
+- Ran an independent adversarial verification pass over every Sprint 1 diff against `docs/Update.md` outcomes, closing any remaining edge-case gaps and re-verifying all tests and true `360×800` mobile layout.
+- Committed Sprint 1 cleanly to `feat/arcedia-dev` with a structured commit message (excluding temporary `audit/` scratch data).
+- Proceeded to Sprint 2 execution and evaluation.
+
+### Prompt 6 — Sprint 2 Verification Gate Confirmation & Sprint 3 Transition
+
+**Prompt:**
+
+> if recheak is completed succesfully and issues are fixed then only jump to sprint 3
+> industrial outcome is must
+
+**Summary of Actions:**
+
+- Confirmed Sprint 2 adversarial re-check completed, all 8 edge-case findings resolved, 250/250 live TS + Python + PG16 tests passing, and Sprint 2 committed cleanly (`a57a71e`).
+- Transitioned to **Sprint 3** (Backend Functional Integrity, Atomicity, Scaling & Cross-Platform Ops — 17 tracked items) with full automated regression tests, live verification gate, and independent adversarial re-check.
+
+### Prompt 7 — Sprint 3 100% Outcome Verification & Sprint 4 Transition
+
+**Prompt:**
+
+> did we reached 100% outcome for sprint 3
+> if your recheck confroms outcome then jump to 4
+
+**Summary of Actions:**
+
+- Ran an independent final spot-verification over Sprint 3 commit `cfcff10` (specifically confirming all 6 adversarial re-check tightenings and 100% outcome attainment).
+- Upon 100% confirmation, transitioned directly into **Sprint 4** (Frontend Resilience, Mobile-First UX & WCAG 2.2 AA Compliance — 23 tracked items: `UIX-02`–`UIX-15`, `API-02`–`API-04`, `API-06`, `API-07`, `MOB-03`–`MOB-06`).
+
+### Prompt 8 — Cross-Sprint Sprints 1–4 Regression Re-Check & Sprint 5 Transition
+
+**Prompt:**
+
+> if sprints before are Succesfull 100% and there outcomes are reached then jump to sprint 5
+> before jumping RECHECK if outcomes are valid, working, industry grade or not , and like we never need to came back to fix the same issues also the bugs that are fixed the issues that are fixed those are 100% resolved
+
+**Summary of Actions:**
+
+- Ran a full cross-sprint verification sweep on commit `26f2888` across all 11 workspaces (build, lint, format, ruff, Python pytest, TS unit/relay, Gateway E2E, and PostgreSQL 16 E2E across `identity`, `orders`, `payments`, and `trades`) to prove Sprints 1–4 remain 100% green with zero regressions.
+- Transitioned directly into **Sprint 5** (QA Automation, Code Hygiene & SRE Production Readiness — 8 tracked items: `TEST-01`–`TEST-03`, `CODE-01`–`CODE-05`).
+
+---
+
+## 2026-12-29
+
+### Prompt 9 — Full Point-to-Point Recheck (Sprints 1–5), Cross-Sprint Impact & Regression Audit, and Sprint 6 Gate
+
+**Prompt:**
+
+> recheck the full update process till now
+> properly point to point check if the outcomes are reached or not and the issues and bugs are completely fixed or not
+> check if new bugs or issues have arised as an impact of sprint 1 to sprint 5
+> industry grade check
+> including ui/ux, security, functionallity etc
+> if your recheck says we have reached 100% outcome that we wanted to build or fixed and no other issues are there
+> we are fully confident to jump to sprint 6 then only start sprint 6
+
+**Summary of Actions:**
+
+- Initiated an end-to-end point-to-point industry-grade audit of all 80 tracked items across Sprints 1–5 (`cdede68..783e919`), inspecting for incomplete fixes, cross-sprint regressions, newly introduced security/UX/functional defects, live test/coverage/audit gates, and live browser UI/UX verification prior to gating entry into Sprint 6.
+- Resolved all 20 cross-sprint regressions/gaps (`6d8403c`), then executed, 2-pass adversarially hardened, and verified **Sprint 6** (`33ca660` — SafeTrade Phase 3 file vault & malware scanner, rich audio/3D/video previews, production commission lifecycle, PDF licenses/invoices, buyer library, and store settings; 280/280 automated tests passing).
+
+### Prompt 10 — Sprint 7 Commercial Launch Execution
+
+**Prompt:**
+
+> ok start with sprint 7
+
+**Summary of Actions:**
+
+- Initiated **Sprint 7** (Commercial Launch, Global + Bangladesh Payments, Trust & Safety & Growth — `BIZ-07`, `BIZ-08`, `BIZ-09`, `BIZ-12`, `BIZ-14` plus Phase 5 Trust & Safety and Growth/SEO) as defined in `docs/Update.md`.
+
+### Prompt 11 — Sprint 7 Final 100% Outcome Verification & Completion
+
+**Prompt:**
+
+> Complete sprint 07
+> insure 100% outcome
+
+**Summary of Actions:**
+
+- Completed independent final adversarial spot-verification over all 19 Sprint 7 hardening fixes, confirmed 100% attainment of every Sprint 7 outcome and Evaluation Gate in `docs/Update.md`, finalized `docs/Update.md` (94/94 items complete), and committed Sprint 7 cleanly on `feat/arcedia-dev`.
+
+### Prompt 12 — Final Stage: Commercial Launch Readiness Sign-Off & Full Verification
+
+**Prompt:**
+
+> if sprint 07 is done then jump to final stage
+
+**Summary of Actions:**
+
+- Executed the Final Stage commercial launch readiness gate: full dependency vulnerability audit (`npm audit`), cross-workspace build/lint/format/coverage/PG16 E2E sign-off, live browser verification of commercial routes (`360×800` mobile & `1280×800` desktop) including `/robots.txt`, `/sitemap.xml`, and `/en/dmca`, and finalized the Commercial Launch Sign-Off & Production Deployment Checklist in `docs/Update.md`.
+
+### Prompt 13 — Site-Wide UI Design System Overhaul (WebGL 3D Hero, 12-Col Grid, 3-Step Type Scale, Single Accent, Motion & Micro-Interactions)
+
+**Prompt:**
+
+> for all the pages ui update
+> use
+>
+> 1. visual hierarchy(one big line one button)
+> 2. 12 -column grid(lines eveything up)
+> 3. Type scale (cuts nine fornt to 3)
+> 4. One accent color(Eveything else goes quite)
+> 5. WebGL Hero 3d
+> 6. Staggerd receal(brings the words in letter by letter)
+> 7. Scrolling -linked motion
+> 8. Micro- Interactions
+
+**Summary of Actions:**
+
+- Overhauled `apps/web/src/app/globals.css` with a strict 3-step modular type scale (`.type-display`, `.type-title`, `.type-body`), responsive 12-column grid utilities (`.container-12`, `.grid-12`), a single quiet Arcedia Violet accent (`#6d28d9`/`#7c3aed`) harmonizing all competing colors into calm architectural neutrals, and tactile micro-interaction utilities (`.btn`, `.card-interactive`, `.nav-link`).
+- Built pure zero-bloat WebGL 3D & motion primitives under `apps/web/src/components/motion/` (`WebGLHero.tsx` interactive faceted 3D crystal & voxel sculpture with pointer + scroll-linked camera tilt, `StaggerText.tsx` accessible letter-by-letter staggered reveal, `ScrollProgress.tsx` GPU-composited scroll progress bar, and `ScrollReveal.tsx` scroll-linked reveals/parallax — all respecting `prefers-reduced-motion`).
+- Applied the unified design system across the root layout, Header, Footer, Homepage, Search, Product Detail, Storefront, Cart, Checkout, Sell, Seller Center, Account, Library, Orders, Wishlist, DMCA, Login, and Register pages, preserving 100% WCAG 2.2 AA accessibility, 0px mobile overflow, and all automated tests.
+

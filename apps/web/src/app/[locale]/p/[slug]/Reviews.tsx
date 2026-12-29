@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Rating } from '@/components/Rating';
 import { call } from '@/lib/client';
+import { toast } from '@/lib/toast';
 import { Avatar } from '@/components/ui/Avatar';
 import { Spinner } from '@/components/ui/Spinner';
 
@@ -82,18 +83,39 @@ function ReviewForm({ productId, onCreated }: { productId: string; onCreated: ()
           ))}
         </div>
       </fieldset>
-      <input name="title" maxLength={120} placeholder={t('titlePlaceholder')} className="field" />
-      <textarea
-        name="comment"
-        required
-        minLength={10}
-        maxLength={3000}
-        rows={3}
-        placeholder={t('commentPlaceholder')}
-        className="field"
-      />
-      {error && <p className="text-sm text-rose-600">{error}</p>}
-      <button disabled={busy} className="btn-primary px-4 py-2 text-sm">
+      <div>
+        <label htmlFor="review-title" className="sr-only">
+          {t('titleLabel')}
+        </label>
+        <input
+          id="review-title"
+          name="title"
+          maxLength={120}
+          placeholder={t('titlePlaceholder')}
+          className="field"
+        />
+      </div>
+      <div>
+        <label htmlFor="review-comment" className="sr-only">
+          {t('commentLabel')}
+        </label>
+        <textarea
+          id="review-comment"
+          name="comment"
+          required
+          minLength={10}
+          maxLength={3000}
+          rows={3}
+          placeholder={t('commentPlaceholder')}
+          className="field"
+        />
+      </div>
+      {error && (
+        <p className="text-sm text-rose-600" role="alert">
+          {error}
+        </p>
+      )}
+      <button disabled={busy} className="btn-primary min-h-[44px] px-4 py-2 text-sm">
         {busy && <Spinner />}
         {t('publish')}
       </button>
@@ -116,21 +138,37 @@ export function Reviews({
   const [sort, setSort] = useState<Sort>('recent');
   const [writing, setWriting] = useState(false);
   const [voted, setVoted] = useState<Record<string, number>>({});
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [votingId, setVotingId] = useState<string | null>(null);
   const { summary } = data;
 
   const load = async (nextSort: Sort, page = 1) => {
-    const res = await call<ReviewPage>(
-      `/api/bff/reviews/products/${productId}?sort=${nextSort}&page=${page}`,
-    );
-    setData((d) => (page === 1 ? res : { ...res, items: [...d.items, ...res.items] }));
+    setLoadingMore(true);
+    try {
+      const res = await call<ReviewPage>(
+        `/api/bff/reviews/products/${productId}?sort=${nextSort}&page=${page}`,
+      );
+      setData((d) => (page === 1 ? res : { ...res, items: [...d.items, ...res.items] }));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setLoadingMore(false);
+    }
   };
 
   const vote = async (id: string) => {
-    if (!signedIn || voted[id] !== undefined) return;
-    const { helpful } = await call<{ helpful: number }>(`/api/bff/reviews/${id}/helpful`, {
-      method: 'POST',
-    });
-    setVoted((v) => ({ ...v, [id]: helpful }));
+    if (!signedIn || voted[id] !== undefined || votingId === id) return;
+    setVotingId(id);
+    try {
+      const { helpful } = await call<{ helpful: number }>(`/api/bff/reviews/${id}/helpful`, {
+        method: 'POST',
+      });
+      setVoted((v) => ({ ...v, [id]: helpful }));
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setVotingId(null);
+    }
   };
 
   return (
@@ -186,12 +224,13 @@ export function Reviews({
               {t('sortBy')}
               <select
                 value={sort}
+                disabled={loadingMore}
                 onChange={(e) => {
                   const next = e.target.value as Sort;
                   setSort(next);
                   void load(next);
                 }}
-                className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-sm text-ink"
+                className="min-h-[36px] rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-base text-ink sm:text-sm"
               >
                 {(['recent', 'helpful', 'rating'] as const).map((s) => (
                   <option key={s} value={s}>
@@ -233,8 +272,8 @@ export function Reviews({
               <button
                 type="button"
                 onClick={() => vote(r._id)}
-                disabled={!signedIn || voted[r._id] !== undefined}
-                className="mt-2 inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-ink disabled:hover:text-stone-500"
+                disabled={!signedIn || voted[r._id] !== undefined || votingId === r._id}
+                className="mt-2 inline-flex min-h-[32px] items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-stone-500 hover:text-ink disabled:hover:text-stone-500"
               >
                 <ThumbsUp className="h-3.5 w-3.5" />
                 {t('helpful', { count: voted[r._id] ?? r.helpfulCount ?? 0 })}
@@ -244,9 +283,11 @@ export function Reviews({
           {data.items.length < summary.count && (
             <button
               type="button"
+              disabled={loadingMore}
               onClick={() => load(sort, data.page + 1)}
-              className="btn border border-stone-300 bg-white px-4 py-2 text-sm hover:border-ink"
+              className="btn min-h-[44px] border border-stone-300 bg-white px-4 py-2 text-sm hover:border-ink"
             >
+              {loadingMore && <Spinner />}
               {t('more')}
             </button>
           )}

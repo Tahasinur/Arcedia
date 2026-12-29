@@ -5,7 +5,7 @@ import type { TradeEvent } from '@arcedia/contracts';
 import { EventBus } from '@arcedia/service-kit';
 import { ServiceClients } from '../clients/clients.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
-import { StoreOwner, WishlistItem } from '../schemas.js';
+import { Conversation, CreatorFollow, StoreOwner, WishlistItem } from '../schemas.js';
 import { NotificationsService } from './notifications.service.js';
 
 /** Turns platform events into notifications for buyers and sellers. */
@@ -18,6 +18,8 @@ export class EventNotifications implements OnModuleInit {
     private readonly realtime: RealtimeGateway,
     @InjectModel(StoreOwner.name) private readonly stores: Model<StoreOwner>,
     @InjectModel(WishlistItem.name) private readonly wishlist: Model<WishlistItem>,
+    @InjectModel(Conversation.name) private readonly conversations: Model<Conversation>,
+    @InjectModel(CreatorFollow.name) private readonly follows: Model<CreatorFollow>,
   ) {}
 
   private async ownerOf(storeId: string) {
@@ -31,6 +33,16 @@ export class EventNotifications implements OnModuleInit {
       this.notifications.notify(data.userId, 'welcome', { name: data.name }, '/', true),
     );
 
+    // BIZ-09: Email verification OTP delivery — strictly out-of-band email only (never in-app/WS!)
+    this.bus.on('user.verification_requested', ({ data }) =>
+      this.notifications.sendEmailOnly(
+        { email: data.email, locale: data.locale },
+        'email_verification',
+        { code: data.code },
+        '/account',
+      ),
+    );
+
     this.bus.on('store.opened', async ({ data }) => {
       await this.stores.updateOne(
         { _id: data.storeId },
@@ -39,7 +51,13 @@ export class EventNotifications implements OnModuleInit {
       );
     });
     this.bus.on('store.updated', async ({ data }) => {
-      await this.stores.updateOne({ _id: data.storeId }, { name: data.name, slug: data.slug });
+      await Promise.all([
+        this.stores.updateOne({ _id: data.storeId }, { name: data.name, slug: data.slug }),
+        this.conversations.updateMany(
+          { storeId: data.storeId },
+          { $set: { storeName: data.name } },
+        ),
+      ]);
     });
 
     this.bus.on('order.paid', async ({ data }) => {
@@ -146,16 +164,50 @@ export class EventNotifications implements OnModuleInit {
       if (data.newPriceUsd >= data.oldPriceUsd) return;
       const watchers = await this.wishlist
         .find({ productId: data.productId, priceUsdAtAdd: { $gt: data.newPriceUsd } })
+        .select({ userId: 1 })
+        .limit(2000)
         .lean();
-      for (const w of watchers) {
-        await this.notifications.notify(
-          w.userId,
-          'price_drop',
-          { title: data.title, productId: data.productId },
-          '/wishlist',
-          true,
-        );
-      }
+      await this.notifications.notifyMany(
+        watchers.map((w) => w.userId),
+        'price_drop',
+        { title: data.title, productId: data.productId },
+        '/wishlist',
+        true,
+      );
+    });
+
+    // BIZ-10: Patch / new asset version alerts for users tracking the listing.
+    this.bus.on('product.version_released', async ({ data }) => {
+      const watchers = await this.wishlist
+        .find({ productId: data.productId })
+        .select({ userId: 1 })
+        .limit(2000)
+        .lean();
+      if (watchers.length === 0) return;
+      await this.notifications.notifyMany(
+        watchers.map((w) => w.userId),
+        'asset_updated',
+        { title: data.title, version: data.version, changelog: data.changelog },
+        '/account/library',
+        false,
+      );
+    });
+
+    // BIZ-14: Notify followers when a creator publishes a new asset or commission.
+    this.bus.on('product.published', async ({ data }) => {
+      const followers = await this.follows
+        .find({ storeId: data.storeId })
+        .select({ userId: 1 })
+        .limit(2000)
+        .lean();
+      if (followers.length === 0) return;
+      await this.notifications.notifyMany(
+        followers.map((f) => f.userId),
+        'new_release',
+        { title: data.title },
+        data.slug ? `/p/${data.slug}` : '/search',
+        false,
+      );
     });
   }
 }

@@ -132,8 +132,9 @@ app = FastAPI(
     "Vector Search, recommendations and the seller copywriter.",
     version="1.0.0",
     lifespan=lifespan,
-    # Documentation pages are for development only.
+    # Documentation pages and OpenAPI schema are for development only.
     docs_url=None if in_production() else "/docs",
+    openapi_url=None if in_production() else "/openapi.json",
     redoc_url=None,
 )
 
@@ -216,7 +217,7 @@ async def semantic_search(
     currency: Currency = "USD",
     limit: int = Query(12, ge=1, le=48),
     category: str | None = None,
-    maxPrice: float | None = Query(None, gt=0),  # noqa: N803 (public query name)
+    maxPrice: float | None = Query(None, gt=0, le=1e9, allow_inf_nan=False),  # noqa: N803 (public query name)
     user: User | None = Depends(optional_user),
 ):
     await rate_limit(request, user, "search", settings().search_limit)
@@ -231,12 +232,24 @@ async def semantic_search(
 
 
 @app.get("/ai/similar/{product_id}", tags=["search"])
-async def similar(product_id: str, currency: Currency = "USD", limit: int = Query(8, ge=1, le=24)):
+async def similar(
+    product_id: str,
+    request: Request,
+    currency: Currency = "USD",
+    limit: int = Query(8, ge=1, le=24),
+    user: User | None = Depends(optional_user),
+):
+    await rate_limit(request, user, "search", settings().search_limit)
     return {"items": await state.search.similar(product_id, currency, limit)}
 
 
 @app.get("/ai/recommendations", tags=["search"])
-async def recommendations(currency: Currency = "USD", user: User = Depends(current_user)):
+async def recommendations(
+    request: Request,
+    currency: Currency = "USD",
+    user: User = Depends(current_user),
+):
+    await rate_limit(request, user, "search", settings().search_limit)
     return await state.search.for_user(user, currency)
 
 
@@ -255,33 +268,41 @@ class ChatRequest(BaseModel):
     locale: Literal["es", "en"] = "en"
 
 
+MAX_LOCAL_RATE_KEYS = 10_000
 _local_counts: dict[str, tuple[int, float]] = {}
+ATOMIC_INCR_LUA = """
+local c = redis.call('INCR', KEYS[1])
+if c == 1 or redis.call('TTL', KEYS[1]) < 0 then
+  redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
+end
+return c
+"""
 
 
 def _local_increment(key: str, window_seconds: int) -> int:
-    """Chat limit counter kept in this process when Redis is off."""
+    """Bounded LRU chat/search limit counter kept in this process when Redis is off."""
     now = time.monotonic()
-    if len(_local_counts) > 10_000:
+    if len(_local_counts) >= MAX_LOCAL_RATE_KEYS:
         for stale in [k for k, (_, expires) in _local_counts.items() if expires <= now]:
             del _local_counts[stale]
-    count, expires = _local_counts.get(key, (0, now + window_seconds))
-    if expires <= now:
-        count, expires = 0, now + window_seconds
+        while len(_local_counts) >= MAX_LOCAL_RATE_KEYS:
+            _local_counts.pop(next(iter(_local_counts)))
+    existing = _local_counts.pop(key, None)
+    count, expires = existing if existing and existing[1] > now else (0, now + window_seconds)
     _local_counts[key] = (count + 1, expires)
     return count + 1
 
 
 async def rate_limit(request: Request, user: User | None, kind: str, limit: int) -> None:
     cfg = settings()
-    who = user.id if user else request.headers.get("x-client-ip") or request.client.host
+    client_host = request.client.host if request.client else "unknown"
+    who = user.id if user else request.headers.get("x-client-ip") or client_host
     key = f"ai:{kind}:{who}"
     if state.redis is None:
         count = _local_increment(key, cfg.chat_window_seconds)
     else:
         try:
-            count = await state.redis.incr(key)
-            if count == 1:
-                await state.redis.expire(key, cfg.chat_window_seconds)
+            count = int(await state.redis.eval(ATOMIC_INCR_LUA, 1, key, cfg.chat_window_seconds))
         except Exception:
             return  # fail open, like the gateway limiter
     if count > limit:

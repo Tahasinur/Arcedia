@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 
-const PALETTE = ['#f97316', '#0ea5e9', '#8b5cf6', '#10b981', '#ec4899', '#eab308', '#14b8a6'];
+const PALETTE = ['#6d28d9', '#2f3449', '#454b62', '#5b21b6', '#1d2030'];
 
 /** Cloudinary serves a face-centred square of the right size; other URLs pass through. */
 export function avatarSrc(url: string, size: number) {

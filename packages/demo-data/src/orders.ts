@@ -73,10 +73,11 @@ export function demoOrders(count = 80, now = Date.UTC(2026, 11, 20)): DemoOrder[
     const ageDays = i >= count - 4 ? count - 1 - i : Math.floor(random() * 90);
     const createdAt = new Date(now - ageDays * DAY - Math.floor(random() * DAY)).toISOString();
     const forSale = products.filter((p) => p.createdAt < createdAt);
-    const lineCount = 1 + Math.floor(random() * 3);
+    const pool = forSale.length > 0 ? forSale : products;
+    const lineCount = Math.min(pool.length, 1 + Math.floor(random() * 3));
     const chosen = new Map<string, DemoProduct>();
     while (chosen.size < lineCount) {
-      const p = pick(forSale);
+      const p = pick(pool);
       chosen.set(p.id, p);
     }
     const lines = [...chosen.values()].map((p, k): DemoOrderLine => ({

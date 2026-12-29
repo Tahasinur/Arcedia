@@ -16,6 +16,7 @@ export function OpenStoreForm() {
       className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (busy) return;
         setBusy(true);
         setError('');
         try {
@@ -62,8 +63,12 @@ export function OpenStoreForm() {
         </label>
         <textarea id="description" name="description" rows={3} className="field" />
       </div>
-      {error && <p className="text-sm text-rose-600">{error}</p>}
-      <button disabled={busy} className="btn-accent w-full py-3">
+      {error && (
+        <p className="text-sm text-rose-600" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" disabled={busy} className="btn-accent w-full py-3">
         {busy && <Spinner />}
         {t('submit')}
       </button>

@@ -3,11 +3,12 @@
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { loadStripe, type Stripe } from '@stripe/stripe-js';
 import clsx from 'clsx';
-import { CheckCircle2, CreditCard, Lock, Plus, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, CreditCard, Lock, Plus, ShieldCheck, Smartphone } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import type { Currency } from '@arcedia/contracts';
 import { Link, useRouter } from '@/i18n/navigation';
+import { trackFunnelEvent } from '@/lib/analytics';
 import { call } from '@/lib/client';
 import { money } from '@/lib/format';
 import { BrandMark, CardFace, expiryOf, type SavedMethod } from '../payments/CardFace';
@@ -17,7 +18,7 @@ import { Spinner } from '../ui/Spinner';
 
 interface Payment {
   id: string;
-  provider: 'stripe' | 'mock';
+  provider: 'stripe' | 'mock' | 'sslcommerz';
   status: string;
   failureReason: string | null;
   clientSecret: string | null;
@@ -52,17 +53,24 @@ function StripeForm({
         e.preventDefault();
         if (!stripe || !elements) return;
         onStart();
-        const result = await stripe.confirmPayment({
-          elements,
-          redirect: 'if_required',
-          confirmParams: { return_url: window.location.href },
-        });
-        if (result.error) onError(result.error.decline_code ?? result.error.code ?? 'generic');
-        else onConfirmed();
+        try {
+          const result = await stripe.confirmPayment({
+            elements,
+            redirect: 'if_required',
+            confirmParams: { return_url: window.location.href },
+          });
+          if (result.error) onError(result.error.decline_code ?? result.error.code ?? 'generic');
+          else onConfirmed();
+        } catch {
+          onError('generic');
+        }
       }}
     >
       {!ready && <div className="skeleton h-48" />}
-      <PaymentElement onReady={() => setReady(true)} />
+      <PaymentElement
+        onReady={() => setReady(true)}
+        options={{ wallets: { applePay: 'auto', googlePay: 'auto' } }}
+      />
       <button disabled={!stripe || !ready} className="btn-accent w-full py-3">
         <Lock className="h-4 w-4" /> {t('pay', { amount })}
       </button>
@@ -97,7 +105,11 @@ export function PayClient({
   const router = useRouter();
   const [payment, setPayment] = useState<Payment | null>(null);
   const [methods, setMethods] = useState<SavedMethod[] | null>(null);
-  const [selected, setSelected] = useState<string>('new');
+  const [selected, setSelected] = useState<string>(currency === 'BDT' ? 'bdt_wallet' : 'new');
+  const [bdtChannel, setBdtChannel] = useState<'bkash' | 'nagad' | 'rocket' | 'sslcommerz_card'>(
+    'bkash',
+  );
+  const [bdtPhone, setBdtPhone] = useState('01700000000');
   const [phase, setPhase] = useState<PaymentPhase | null>(null);
   const [error, setError] = useState('');
   const amount = money(total, currency, locale);
@@ -152,11 +164,16 @@ export function PayClient({
     if (result) setPayment({ ...result, clientSecret: null });
     if (result?.status === 'succeeded') {
       const card = result.card;
+      trackFunnelEvent('purchase_complete', { currency, amount: total });
       setPhase({
         kind: 'success',
         amount,
         card: card ? `${card.brand.toUpperCase()} •••• ${card.last4}` : undefined,
       });
+      router.refresh();
+    } else if (result?.status === 'requires_payment') {
+      // Webhook confirmation timed out after client authorization: never mislead the buyer with "Declined".
+      setPhase({ kind: 'pending' });
       router.refresh();
     } else {
       setPhase({ kind: 'failed', reason });
@@ -167,14 +184,15 @@ export function PayClient({
     run(async () => {
       const current = await openPayment();
       const p = await call<Payment>(`/api/bff/payments/${current.id}/pay-saved`, {
-        body: { methodId },
+        body: { methodId, locale: locale === 'es' ? 'es' : 'en' },
       });
       if (p.nextActionClientSecret) {
         // 3-D Secure: Stripe shows the bank's challenge, then the webhook settles it.
         const stripe = await stripePromise;
-        const { error } = (await stripe?.handleNextAction({
+        if (!stripe) throw new Error('stripe_unavailable');
+        const { error } = await stripe.handleNextAction({
           clientSecret: p.nextActionClientSecret,
-        })) ?? { error: undefined };
+        });
         if (error) throw new Error(error.code ?? 'authentication_required');
         return waitForResult();
       }
@@ -196,6 +214,22 @@ export function PayClient({
       return call<Payment>(`/api/bff/payments/${current.id}/confirm-test`, { body: card });
     });
 
+  const payBdtWallet = () =>
+    run(async () => {
+      const init = await call<{
+        paymentId: string;
+        gatewayUrl: string | null;
+        sandbox: boolean;
+      }>('/api/bff/payments/bdt/init', { body: { orderId, channel: bdtChannel } });
+      if (!init.sandbox && init.gatewayUrl) {
+        window.location.href = init.gatewayUrl;
+        return waitForResult();
+      }
+      return call<Payment>(`/api/bff/payments/${init.paymentId}/confirm-bdt-sandbox`, {
+        body: { channel: bdtChannel, phone: bdtPhone.replace(/\D/g, '') || '0170' },
+      });
+    });
+
   const done = payment?.status === 'succeeded' && !phase;
 
   return (
@@ -211,7 +245,11 @@ export function PayClient({
           <h1 className="text-2xl font-bold">{t('title', { number })}</h1>
           <CreditCard className="h-6 w-6 text-stone-400" />
         </div>
-        {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+        {error && (
+          <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert">
+            {error}
+          </p>
+        )}
         {done ? (
           <div className="space-y-4 py-6 text-center">
             <CheckCircle2 className="mx-auto h-14 w-14 animate-pop text-emerald-500" />
@@ -225,7 +263,10 @@ export function PayClient({
         ) : (
           <>
             {payment.status === 'failed' && (
-              <p className="animate-fade-in rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+              <p
+                className="animate-fade-in rounded-xl bg-rose-50 p-3 text-sm text-rose-700"
+                role="alert"
+              >
                 {t('failed', {
                   reason: t.has(`reasons.${payment.failureReason}`)
                     ? t(`reasons.${payment.failureReason}` as 'reasons.generic')
@@ -265,6 +306,31 @@ export function PayClient({
                   </span>
                 </label>
               ))}
+              {currency === 'BDT' && (
+                <label
+                  className={clsx(
+                    'flex cursor-pointer items-center gap-4 rounded-2xl border-2 p-3 transition',
+                    selected === 'bdt_wallet'
+                      ? 'border-accent-500 bg-accent-50/60'
+                      : 'border-stone-200 hover:border-stone-300',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="method"
+                    checked={selected === 'bdt_wallet'}
+                    onChange={() => setSelected('bdt_wallet')}
+                    className="h-4 w-4 accent-accent-500"
+                  />
+                  <span className="grid h-[3.15rem] w-20 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-700">
+                    <Smartphone className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{t('bdtWalletTitle')}</span>
+                    <span className="text-xs text-stone-500">{t('bdtWalletSubtitle')}</span>
+                  </span>
+                </label>
+              )}
               <label
                 className={clsx(
                   'flex cursor-pointer items-center gap-4 rounded-2xl border-2 p-3 transition',
@@ -287,7 +353,59 @@ export function PayClient({
               </label>
             </fieldset>
 
-            {selected !== 'new' ? (
+            {selected === 'bdt_wallet' ? (
+              <form
+                className="animate-fade-up space-y-4 rounded-2xl border border-stone-200 bg-stone-50 p-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void payBdtWallet();
+                }}
+              >
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {(
+                    [
+                      ['bkash', 'bKash'],
+                      ['nagad', 'Nagad'],
+                      ['rocket', 'Rocket'],
+                      ['sslcommerz_card', 'BD Card'],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setBdtChannel(id)}
+                      aria-pressed={bdtChannel === id}
+                      className={clsx(
+                        'min-h-[44px] rounded-xl border px-3 text-sm font-semibold transition',
+                        bdtChannel === id
+                          ? 'border-accent-600 bg-accent-600 text-white'
+                          : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400',
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div>
+                  <label className="label" htmlFor="bdt-phone">
+                    {t('bdtPhoneLabel')}
+                  </label>
+                  <input
+                    id="bdt-phone"
+                    value={bdtPhone}
+                    onChange={(e) => setBdtPhone(e.target.value)}
+                    inputMode="tel"
+                    minLength={4}
+                    maxLength={15}
+                    required
+                    className="field bg-white"
+                  />
+                </div>
+                <button disabled={!!phase} className="btn-accent w-full py-3">
+                  {phase ? <Spinner /> : <Lock className="h-4 w-4" />} {t('pay', { amount })}
+                </button>
+              </form>
+            ) : selected !== 'new' ? (
               <button
                 type="button"
                 disabled={!!phase}
@@ -303,7 +421,7 @@ export function PayClient({
                   options={{
                     clientSecret: payment.clientSecret,
                     locale: locale === 'en' ? 'en' : 'es',
-                    appearance: { theme: 'stripe', variables: { colorPrimary: '#f97316' } },
+                    appearance: { theme: 'stripe', variables: { colorPrimary: '#8246c1' } },
                   }}
                 >
                   <StripeForm
@@ -314,11 +432,14 @@ export function PayClient({
                   />
                 </Elements>
               </div>
-            ) : payment.provider === 'stripe' ? (
+            ) : payment.provider === 'stripe' || payment.provider === 'sslcommerz' ? (
               <button
                 type="button"
                 onClick={() =>
-                  call<Payment>('/api/bff/payments/intents', { body: { orderId } }).then(setPayment)
+                  call<Payment>('/api/bff/payments/intents', { body: { orderId } }).then(
+                    setPayment,
+                    (e) => setError((e as Error).message),
+                  )
                 }
                 className="btn-outline w-full"
               >

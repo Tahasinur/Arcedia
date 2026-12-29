@@ -116,7 +116,7 @@ class Indexer:
 
     async def sync_ids(self, ids: list[str]) -> None:
         async with self.lock:
-            products = await self.services.export_products(ids)
+            products = await self.services.export_products(ids, strict=True)
             active = [p for p in products if p.get("status") == "active"]
             known = {i: h for i, h in (await self.store.hashes()).items() if i in ids}
             await self._embed(active, known)

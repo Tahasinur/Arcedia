@@ -23,12 +23,20 @@ export function TradeActions({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const run = async (action: 'deliver' | 'request-changes' | 'approve') => {
+  const run = async (action: 'accept' | 'decline' | 'deliver' | 'request-changes' | 'approve') => {
     setBusy(true);
     setError('');
     try {
+      const payload =
+        action === 'approve' || action === 'accept'
+          ? message.trim()
+            ? { message }
+            : {}
+          : message.trim()
+            ? { message }
+            : {};
       await call(`/api/bff/trades/${tradeId}/${action}`, {
-        body: message.trim() ? { message } : {},
+        body: payload,
       });
       setMessage('');
       setMode(null);
@@ -39,6 +47,12 @@ export function TradeActions({
       // Also after an error: the other side or a deadline may have been first.
       router.refresh();
     }
+  };
+
+  const switchMode = (next: 'approve' | 'changes' | null) => {
+    setMessage('');
+    setError('');
+    setMode(next);
   };
 
   const messageField = (label: string) => (
@@ -61,6 +75,35 @@ export function TradeActions({
 
   return (
     <div className="space-y-4">
+      {can('accept_commission') && (
+        <div className="space-y-3 rounded-lg bg-stone-50 p-4">
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              className="btn-accent"
+              disabled={busy}
+              onClick={() => void run('accept')}
+            >
+              {t('acceptCommission')}
+            </button>
+          </div>
+          {can('decline_commission') && (
+            <form
+              className="space-y-2 border-t border-stone-200 pt-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void run('decline');
+              }}
+            >
+              {messageField(t('declineReason'))}
+              <button className="btn-outline text-rose-700" disabled={busy || !message.trim()}>
+                {t('declineCommission')}
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+
       {can('deliver') && (
         <form
           className="space-y-3"
@@ -78,11 +121,11 @@ export function TradeActions({
 
       {can('approve') && mode === null && (
         <div className="flex flex-wrap gap-3">
-          <button type="button" className="btn-accent" onClick={() => setMode('approve')}>
+          <button type="button" className="btn-accent" onClick={() => switchMode('approve')}>
             {t('approve')}
           </button>
           {can('request_changes') && (
-            <button type="button" className="btn-outline" onClick={() => setMode('changes')}>
+            <button type="button" className="btn-outline" onClick={() => switchMode('changes')}>
               {t('changes', { count: revisionsLeft })}
             </button>
           )}
@@ -100,7 +143,7 @@ export function TradeActions({
             >
               {t('approveNow')}
             </button>
-            <button type="button" className="btn-outline" onClick={() => setMode(null)}>
+            <button type="button" className="btn-outline" onClick={() => switchMode(null)}>
               {t('back')}
             </button>
           </div>
@@ -116,10 +159,10 @@ export function TradeActions({
         >
           {messageField(t('changesMessage'))}
           <div className="flex flex-wrap gap-3">
-            <button className="btn-primary" disabled={busy || !message.trim()}>
+            <button type="submit" className="btn-primary" disabled={busy || !message.trim()}>
               {t('changesSend')}
             </button>
-            <button type="button" className="btn-outline" onClick={() => setMode(null)}>
+            <button type="button" className="btn-outline" onClick={() => switchMode(null)}>
               {t('back')}
             </button>
           </div>

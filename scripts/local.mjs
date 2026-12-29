@@ -10,7 +10,7 @@
  * Tool locations can be overridden with PG_BIN and MONGO_BIN.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -182,11 +182,16 @@ async function startMongo() {
   } catch (error) {
     if (error.codeName !== 'AlreadyInitialized') throw error;
   }
+  let primary = false;
   for (let i = 0; i < 120; i++) {
-    if ((await admin.command({ hello: 1 })).isWritablePrimary) break;
+    if ((await admin.command({ hello: 1 })).isWritablePrimary) {
+      primary = true;
+      break;
+    }
     await new Promise((r) => setTimeout(r, 250));
   }
   await client.close();
+  if (!primary) throw new Error('MongoDB replica set did not elect a writable primary in time');
 }
 
 async function stop() {
@@ -238,24 +243,35 @@ try {
       );
     } else console.log('AI service skipped: services/ai/.venv not found');
     const web = join(root, 'apps', 'web');
-    const built = existsSync(join(web, '.next', 'BUILD_ID'));
+    const standalone = join(web, '.next', 'standalone', 'apps', 'web', 'server.js');
+    const useStandalone = existsSync(standalone);
+    if (useStandalone) {
+      const standaloneWeb = join(web, '.next', 'standalone', 'apps', 'web');
+      const staticSrc = join(web, '.next', 'static');
+      if (existsSync(staticSrc)) {
+        cpSync(staticSrc, join(standaloneWeb, '.next', 'static'), { recursive: true, force: true });
+      }
+      const publicSrc = join(web, 'public');
+      if (existsSync(publicSrc)) {
+        cpSync(publicSrc, join(standaloneWeb, 'public'), { recursive: true, force: true });
+      }
+    }
     start(
       'web',
       process.execPath,
-      [
-        join(root, 'node_modules', 'next', 'dist', 'bin', 'next'),
-        built ? 'start' : 'dev',
-        '--port',
-        '3000',
-      ],
+      useStandalone
+        ? [standalone]
+        : [join(root, 'node_modules', 'next', 'dist', 'bin', 'next'), 'dev', '--port', '3000'],
       {
         cwd: web,
         env: {
           ...process.env,
+          PORT: '3000',
+          HOSTNAME: '127.0.0.1',
           GATEWAY_URL: 'http://127.0.0.1:4000',
           WEB_PROXY_KEY: 'dev-web-key',
           SITE_URL: 'http://localhost:3000',
-          NEXT_PUBLIC_REALTIME_URL: 'http://localhost:4000',
+          PUBLIC_GATEWAY_URL: 'http://localhost:4000',
         },
       },
     );

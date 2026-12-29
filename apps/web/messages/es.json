@@ -8,7 +8,7 @@
     "sell": "Vende tu trabajo",
     "account": "Mi cuenta",
     "orders": "Mis compras",
-    "sellerCenter": "Centro del vendedor",
+    "sellerCenter": "Centro del creador",
     "admin": "Administración",
     "login": "Ingresar",
     "register": "Crear cuenta",
@@ -19,7 +19,18 @@
     "messages": "Mensajes",
     "wishlist": "Favoritos",
     "paymentMethods": "Métodos de pago",
-    "commissions": "Encargos"
+    "commissions": "Encargos",
+    "accountNav": "Cuenta y carrito",
+    "categoriesNav": "Categorías",
+    "home": "Inicio",
+    "browse": "Explorar",
+    "trades": "Pedidos",
+    "mobileNav": "Navegación móvil",
+    "sellerNav": "Navegación del creador",
+    "adminNav": "Secciones de administración",
+    "pagination": "Paginación",
+    "accountMenu": "Menú de cuenta de {name}",
+    "library": "Mi biblioteca"
   },
   "home": {
     "heroTitle": "Compra arte, mods y música para juegos a quienes los crean",
@@ -45,7 +56,8 @@
     "commissions": "Aceptan encargos",
     "commissionsText": "Describe lo que necesitas y el creador lo hace para ti.",
     "games": "Mods para juegos aprobados",
-    "gamesText": "Solo publicamos mods de juegos cuyo editor permite mods de pago. Los juegos de esta demo son inventados."
+    "gamesText": "Solo publicamos mods de juegos cuyo editor permite mods de pago. Los juegos de esta demo son inventados.",
+    "loadError": "No pudimos cargar la tienda en este momento. Intenta de nuevo en un instante."
   },
   "product": {
     "addToCart": "Agregar al carrito",
@@ -64,7 +76,7 @@
     "askSeller": "Preguntar al creador",
     "wishlist": "Guardar en favoritos",
     "option": {
-      "size": "talla",
+      "size": "tamaño",
       "color": "color"
     },
     "saved": "En favoritos",
@@ -105,7 +117,26 @@
     "deliveryDays": "{count, plural, one {# día} other {# días}}",
     "revisions": "Cambios incluidos",
     "revisionCount": "{count, plural, =0 {Ninguno} one {# ronda} other {# rondas}}",
-    "storeRating": "{avg} de {count, plural, one {# reseña} other {# reseñas}}"
+    "storeRating": "{avg} de {count, plural, one {# reseña} other {# reseñas}}",
+    "queueSlots": "{open} de {max} cupos disponibles",
+    "freeBadge": "Gratis",
+    "pwywBadge": "Paga lo que quieras",
+    "bundleBadge": "Paquete ({count} artículos)",
+    "reportListing": "Reportar / DMCA",
+    "previews": {
+      "label": "Vistas previas del anuncio",
+      "images": "Imágenes",
+      "audio": "Vista de audio",
+      "model3d": "Visor 3D",
+      "video": "Vista de video",
+      "audioPlayer": "Reproductor de audio",
+      "play": "Reproducir",
+      "pause": "Pausar",
+      "model3dViewer": "Vista previa 3D interactiva",
+      "wireframe": "Malla",
+      "resetView": "Restablecer vista",
+      "orbit": "Órbita"
+    }
   },
   "search": {
     "title": "Todos los anuncios",
@@ -147,7 +178,18 @@
     "products": "Trabajos de {name}",
     "by": "Dirigida por {name}",
     "replyRate": "Responde el {percent}% de las reseñas",
-    "byFrom": "Dirigida por {name} desde {city}"
+    "byFrom": "Dirigida por {name} desde {city}",
+    "empty": "Este creador aún no tiene anuncios activos.",
+    "vacationBadge": "De vacaciones",
+    "commissionsPaused": "Encargos en pausa",
+    "links": "Enlaces del creador",
+    "tier": {
+      "verified": "Creador verificado",
+      "partner": "Estudio aliado"
+    },
+    "completedTrades": "{count} SafeTrades",
+    "follow": "Seguir creador",
+    "following": "Siguiendo"
   },
   "auth": {
     "loginTitle": "Ingresa a tu cuenta",
@@ -174,7 +216,8 @@
     "errors": {
       "google_unavailable": "El inicio con Google no está configurado en esta demo.",
       "google_state": "La sesión con Google expiró. Intenta de nuevo.",
-      "google_failed": "No pudimos iniciar sesión con Google."
+      "google_failed": "No pudimos iniciar sesión con Google.",
+      "unknown": "Algo salió mal al iniciar sesión. Intenta de nuevo."
     }
   },
   "account": {
@@ -221,8 +264,20 @@
       "recovery_code_used": "Código de recuperación usado",
       "store_opened": "Tienda creada",
       "admin_user_updated": "Cuenta modificada por un admin",
-      "admin_store_updated": "Tienda modificada por un admin"
+      "admin_store_updated": "Tienda modificada por un admin",
+      "email_verification_sent": "Código de verificación enviado",
+      "email_verified": "Correo verificado"
     },
+    "emailVerifiedBadge": "Correo verificado",
+    "verifyEmailHeading": "Verifica tu correo electrónico",
+    "verifyEmailHelp": "Debes verificar tu correo antes de pagar, abrir una tienda o publicar reseñas.",
+    "sendVerifyCode": "Enviar código de 6 dígitos",
+    "resendVerifyCode": "Reenviar código",
+    "verifyCodeSent": "Código de verificación enviado.",
+    "devVerifyHint": "Código OTP de prueba / demo: {code}",
+    "verifyCodeLabel": "Código de verificación de 6 dígitos",
+    "confirmVerifyCode": "Verificar correo",
+    "emailVerifiedDone": "¡Correo verificado!",
     "photo": "Foto de perfil",
     "photoHint": "JPG, PNG o WebP de hasta 10 MB. La recortamos en un cuadrado.",
     "uploadPhoto": "Subir foto",
@@ -232,7 +287,10 @@
     "photoRemoved": "Foto de perfil eliminada",
     "photoType": "Elige un archivo de imagen.",
     "photoSize": "La imagen supera los 10 MB.",
-    "name": "Nombre"
+    "name": "Nombre",
+    "unknownDevice": "Dispositivo desconocido",
+    "totpCodeLabel": "Código de verificación",
+    "confirmRevoke": "¿Cerrar esta sesión?"
   },
   "sell": {
     "title": "Vende tu trabajo para juegos",
@@ -255,7 +313,10 @@
       "draft": "Borrador",
       "active": "Publicado",
       "archived": "Archivado",
-      "blocked": "Bloqueado"
+      "blocked": "Bloqueado",
+      "open": "Abierto",
+      "takedown_enforced": "Retiro aplicado",
+      "dismissed": "Descartado"
     },
     "stock": "Quedan",
     "sales": "Ventas",
@@ -304,7 +365,21 @@
       "imageSize": "La imagen supera los 10 MB.",
       "needImage": "Agrega al menos una imagen o elige una portada simple.",
       "plainCovers": "¿Aún no tienes imagen? Elige una portada simple y cámbiala después.",
-      "useCover": "Usar la portada simple {n}"
+      "useCover": "Usar la portada simple {n}",
+      "invalidImageUrl": "Escribe una dirección https:// válida para la imagen.",
+      "uploadingImage": "Subiendo imagen…",
+      "requireAcceptance": "Revisar y aceptar el encargo antes de iniciar el plazo de entrega (48 h)",
+      "previews": "Vistas previas multimedia (opcional)",
+      "previewsHelp": "Enlaces HTTPS opcionales a audio, modelos 3D (.glb/.gltf) o videos de demostración.",
+      "audioPreview": "URL de audio de muestra",
+      "model3dPreview": "URL de modelo 3D",
+      "videoPreview": "URL de video de demostración",
+      "pricingMode": "Modelo de precio",
+      "pricingModes": {
+        "fixed": "Precio fijo ($3+ / ৳350+)",
+        "free": "Lanzamiento gratis ($0)",
+        "pwyw": "Paga lo que quieras"
+      }
     },
     "stats": {
       "products": "Anuncios",
@@ -357,6 +432,50 @@
       "refunding": "Reembolsando",
       "released": "Pagado",
       "reversed": "Reembolsado"
+    },
+    "noTransfers": "Aún no hay transferencias.",
+    "table": {
+      "date": "Fecha",
+      "order": "Pedido",
+      "refunded": "Reembolsado",
+      "gross": "Bruto",
+      "fee": "Comisión",
+      "net": "Neto",
+      "status": "Estado"
+    },
+    "settings": "Ajustes de la tienda",
+    "settingsSubtitle": "Administra el perfil de tu estudio, modo vacaciones, cupos de encargos y enlaces de portafolio.",
+    "settingsForm": {
+      "name": "Nombre de la tienda",
+      "city": "Ciudad / ubicación",
+      "description": "Descripción del estudio",
+      "logoUrl": "URL del logotipo (https://)",
+      "accentColor": "Color principal de marca",
+      "availability": "Disponibilidad y cola de encargos",
+      "vacationMode": "Modo vacaciones (pausar temporalmente nuevos pedidos)",
+      "pauseCommissions": "Pausar nuevas solicitudes de encargos",
+      "maxSlots": "Cupos máximos de encargos activos",
+      "socialLinks": "Portafolio y redes sociales",
+      "save": "Guardar ajustes",
+      "saved": "Ajustes de la tienda guardados."
+    },
+    "payoutProfile": {
+      "heading": "Pagos internacionales y KYC fiscal",
+      "subtitle": "Configura Payoneer, Wise, bKash (Bangladesh) o Stripe Express junto con tus datos W-8BEN / W-9 / BD e-TIN.",
+      "method": "Método de pago",
+      "country": "País (ISO-2)",
+      "destination": "Correo de pago o número de billetera",
+      "destinationPlaceholder": "creador@payoneer.com o 017XXXXXXXX",
+      "taxForm": "Formulario fiscal",
+      "taxIdLast4": "ID fiscal / TIN (últimos 4 dígitos)",
+      "save": "Guardar perfil de pagos y KYC",
+      "saved": "Perfil de pagos y KYC guardado.",
+      "kyc": {
+        "unverified": "KYC pendiente de envío",
+        "pending": "KYC en revisión",
+        "verified": "KYC verificado",
+        "rejected": "KYC requiere actualización"
+      }
     }
   },
   "admin": {
@@ -364,7 +483,10 @@
     "users": "Usuarios",
     "stores": "Tiendas",
     "products": "Moderación",
+    "dmca": "DMCA",
     "audit": "Auditoría",
+    "enforceTakedown": "Aplicar retiro",
+    "dismissClaim": "Descartar",
     "suspend": "Suspender",
     "activate": "Activar",
     "block": "Bloquear",
@@ -378,14 +500,47 @@
     "disputes": "Disputas",
     "orders": "Pedidos",
     "gmv": "Ventas totales (GMV)",
-    "commission": "Comisiones"
+    "commission": "Comisiones",
+    "empty": "Aún no hay nada que mostrar aquí.",
+    "confirmAction": "¿Confirmar?",
+    "roles": {
+      "buyer": "Comprador",
+      "seller": "Creador",
+      "admin": "Admin"
+    },
+    "status": {
+      "active": "Activo",
+      "suspended": "Suspendido",
+      "draft": "Borrador",
+      "archived": "Archivado",
+      "blocked": "Bloqueado",
+      "open": "Abierto",
+      "takedown_enforced": "Retiro aplicado",
+      "dismissed": "Descartado"
+    },
+    "table": {
+      "user": "Usuario",
+      "roles": "Roles",
+      "status": "Estado",
+      "action": "Acción",
+      "store": "Tienda",
+      "owner": "Propietario",
+      "listing": "Anuncio",
+      "price": "Precio",
+      "case": "Caso",
+      "reason": "Motivo",
+      "amount": "Monto",
+      "when": "Fecha",
+      "event": "Evento",
+      "ip": "IP"
+    }
   },
   "privacy": {
     "title": "Privacidad",
     "intro": "Arcedia es un proyecto estudiantil del curso GED 1005. Esta página explica qué guarda sobre ti y para qué. No muestra anuncios ni vende datos. Los pagos son simulados: no escribas nunca una tarjeta real.",
     "stored": {
       "title": "Qué guarda Arcedia",
-      "text": "Tu nombre, correo y foto, tu idioma y moneda, y tu contraseña de una forma que nadie puede volver a leer. También lo que haces aquí: pedidos, instrucciones de encargos, mensajes, reseñas, favoritos y publicaciones. Para proteger tu cuenta, registra los inicios de sesión con la dirección de internet y el navegador usados. Las conversaciones con el asistente de compras no se guardan."
+      "text": "Tu nombre, correo y foto, tu idioma y moneda, y tu contraseña de una forma que nadie puede volver a leer. También lo que haces aquí: pedidos, instrucciones de encargos, mensajes, reseñas, favoritos y publicaciones. Para proteger tu cuenta, registra los inicios de sesión con la dirección de internet y el navegador usados. Las conversaciones con el asistente de IA no se guardan."
     },
     "google": {
       "title": "Si entras con Google",
@@ -412,6 +567,7 @@
     "tagline": "Recursos, mods y encargos para juegos, de quienes los crean.",
     "source": "Código fuente",
     "privacy": "Privacidad",
+    "dmca": "DMCA / Derechos de autor",
     "docs": "API",
     "by": "Proyecto estudiantil GED 1005",
     "demoNote": "Demo en hosting gratuito: la primera carga puede tardar hasta un minuto."
@@ -424,7 +580,12 @@
     "back": "Volver",
     "yes": "Sí",
     "no": "No",
-    "notFound": "No encontramos esta página."
+    "notFound": "No encontramos esta página.",
+    "close": "Cerrar",
+    "confirm": "Confirmar",
+    "errorTitle": "Algo salió mal",
+    "errorText": "Ocurrió un error inesperado al cargar esta página. Intenta de nuevo o vuelve al inicio.",
+    "goHome": "Ir al inicio"
   },
   "cart": {
     "title": "Tu carrito",
@@ -437,7 +598,9 @@
     "unavailable": "Algo de tu carrito ya no está disponible. Quítalo para continuar.",
     "left": "{count, plural, =0 {Agotado} one {Solo queda #} other {Solo quedan #}}",
     "commission": "Encargo, uno por pedido",
-    "protected": "Tu pago queda retenido hasta que apruebes el trabajo."
+    "protected": "Tu pago queda retenido hasta que apruebes el trabajo.",
+    "decreaseQuantity": "Disminuir cantidad",
+    "increaseQuantity": "Aumentar cantidad"
   },
   "checkout": {
     "title": "Finalizar compra",
@@ -451,7 +614,11 @@
     "emailHelp": "Tus archivos y avisos quedan ligados a este correo.",
     "brief": "¿Qué debe hacer el creador?",
     "briefHelp": "Di qué es, el estilo, el tamaño y para qué lo quieres. Lo leen, antes de empezar, todos los creadores con un encargo en este pedido.",
-    "briefPlaceholder": "Un farero con linterna y abrigo amarillo, de 64 px, en cuatro direcciones."
+    "briefPlaceholder": "Un farero con linterna y abrigo amarillo, de 64 px, en cuatro direcciones.",
+    "couponPlaceholder": "Código promocional",
+    "applyCoupon": "Aplicar",
+    "couponApplied": "Promo ({code})",
+    "removeCoupon": "Quitar"
   },
   "pay": {
     "title": "Pago del pedido #{number}",
@@ -498,7 +665,15 @@
     "default": "Predeterminada",
     "holder": "Nombre del titular",
     "holderPlaceholder": "Nombre del titular",
-    "saveCard": "Guardar esta tarjeta para mis próximas compras"
+    "saveCard": "Guardar esta tarjeta para mis próximas compras",
+    "expiryPlaceholder": "MM/AA",
+    "invalidExpiry": "Escribe un mes de vencimiento válido (01–12).",
+    "pendingTitle": "Seguimos confirmando tu pago",
+    "pendingText": "Tu banco aceptó la autorización y estamos esperando la confirmación. Revisa tu pedido antes de volver a intentar para no pagar dos veces.",
+    "stripeUnavailable": "No se pudo cargar Stripe para verificar con tu banco. Recarga la página e intenta de nuevo.",
+    "bdtWalletTitle": "bKash, Nagad, Rocket y tarjetas BD",
+    "bdtWalletSubtitle": "Pago local en BDT con SSLCommerz",
+    "bdtPhoneLabel": "Número de billetera móvil (bKash / Nagad / Rocket)"
   },
   "orders": {
     "title": "Mis compras",
@@ -515,10 +690,12 @@
       "awaiting_payment": "Pendiente de pago",
       "in_progress": "En proceso",
       "reviewing": "Listo para revisar",
-      "disputed": "Problema reportado"
+      "disputed": "Problema reportado",
+      "pending_acceptance": "Esperando aceptación del creador"
     },
     "payNow": "Pagar ahora",
     "cancel": "Cancelar pedido",
+    "confirmCancel": "¿Cancelar este pedido?",
     "openDispute": "Tengo un problema",
     "dispute": "Problema con este trato",
     "reason": "Motivo",
@@ -538,7 +715,8 @@
     "deliveredTo": "Correo de contacto",
     "brief": "Lo que pediste",
     "openTrade": "Abrir trato",
-    "checkWork": "Revisar el trabajo"
+    "checkWork": "Revisar el trabajo",
+    "invoicePdf": "Factura fiscal (PDF)"
   },
   "disputes": {
     "title": "Casos y disputas",
@@ -569,7 +747,10 @@
       "admin": "Arcedia",
       "system": "Sistema"
     },
-    "backToTrade": "Volver al trato"
+    "backToTrade": "Volver al trato",
+    "amountLabel": "Monto del reembolso parcial",
+    "invalidAmount": "Escribe un monto de reembolso mayor que cero.",
+    "confirmAction": "¿Confirmar?"
   },
   "reviews": {
     "title": "Opiniones de compradores",
@@ -577,7 +758,9 @@
     "count": "{count, plural, =0 {Sin reseñas} one {# reseña} other {# reseñas}}",
     "yourRating": "Tu calificación",
     "titlePlaceholder": "Título (opcional)",
+    "titleLabel": "Título de la reseña",
     "commentPlaceholder": "¿Qué tal fue usarlo? Al menos 10 caracteres",
+    "commentLabel": "Comentario de la reseña",
     "publish": "Publicar reseña",
     "onlyBuyers": "Solo puedes reseñar trabajos que compraste y recibiste.",
     "already": "Ya reseñaste este anuncio.",
@@ -618,7 +801,10 @@
       "work_ready": "«{title}» está listo. Revísalo antes de que termine el plazo.",
       "changes_requested": "El comprador pidió cambios en «{title}».",
       "trade_completed": "«{title}» está completado. Tu pago está en camino.",
-      "trade_refunded": "El pago de «{title}» vuelve al comprador."
+      "trade_refunded": "El pago de «{title}» vuelve al comprador.",
+      "email_verification": "Tu código de verificación de correo en Arcedia es {code}.",
+      "asset_updated": "«{title}» se actualizó a v{version}. Descarga la última versión en tu biblioteca.",
+      "new_release": "Un creador al que sigues publicó «{title}»."
     }
   },
   "messages": {
@@ -630,7 +816,11 @@
     "back": "Volver",
     "about": "Sobre: {product}",
     "placeholder": "Escribe un mensaje…",
-    "send": "Enviar"
+    "send": "Enviar",
+    "loadError": "No pudimos cargar las conversaciones.",
+    "retry": "Reintentar",
+    "viewTrade": "Abrir trato",
+    "scamWarning": "Alerta de protección SafeTrade: nunca envíes dinero fuera de Arcedia (PayPal, cripto o bKash/Nagad personal). Los pagos externos no tienen custodia."
   },
   "wishlist": {
     "title": "Favoritos",
@@ -698,6 +888,7 @@
       "asset": "Recurso listo",
       "commission": "Encargo"
     },
+    "acceptBy": "Aceptación del creador en",
     "deliverBy": "El trabajo se entrega en",
     "reviewUntil": "La revisión termina en",
     "left": {
@@ -713,7 +904,8 @@
       "disputed": "Se está resolviendo un problema",
       "completed": "Trato completado",
       "refunded": "Trato reembolsado",
-      "cancelled": "Pedido cancelado"
+      "cancelled": "Pedido cancelado",
+      "pending_acceptance": "{role, select, seller {Revisa y acepta este encargo} other {Esperando a que {store} acepte}}"
     },
     "money": {
       "awaiting_payment": "Aún no se ha pagado",
@@ -725,7 +917,8 @@
       "refunded": "Comprador reembolsado",
       "refunded_moving": "Reembolsando al comprador",
       "cancelled": "No se cobró nada",
-      "split": "{amount} al comprador, el resto al creador"
+      "split": "{amount} al comprador, el resto al creador",
+      "pending_acceptance": "Pago retenido por Arcedia"
     },
     "next": "Qué pasa ahora",
     "explain": {
@@ -735,7 +928,8 @@
       "disputed": "Nadie cobra hasta que se resuelva el problema. {role, select, buyer {{store} puede reembolsarte, o decide Arcedia.} seller {Responde en el caso. Puedes reembolsar al comprador, o decide Arcedia.} other {El creador puede reembolsar al comprador, o decide Arcedia.}}",
       "completed": "{role, select, seller {El dinero de este trato es tuyo, menos la comisión de Arcedia. Es definitivo.} other {El creador recibe el dinero de este trato. Es definitivo.}}",
       "refunded": "{role, select, buyer {El precio completo vuelve a la tarjeta con la que pagaste. Es definitivo.} other {El precio completo vuelve al comprador. Es definitivo.}}",
-      "cancelled": "El pedido se canceló antes de pagarse."
+      "cancelled": "El pedido se canceló antes de pagarse.",
+      "pending_acceptance": "{role, select, seller {Revisa el encargo en 48 horas. Al aceptar inicia el plazo de entrega; al rechazar se reembolsa al comprador.} other {Tu pago está protegido mientras {store} revisa tu encargo. Si no responde a tiempo, se reembolsa automáticamente.}}"
     },
     "partial": "El problema se resolvió a medias: {amount} vuelve al comprador y el creador recibe el resto, menos la comisión de Arcedia. Es definitivo.",
     "noFiles": "Aún no se pueden enviar archivos por Arcedia. Por ahora, acuerden la entrega en los mensajes.",
@@ -756,7 +950,12 @@
       "deadline_missed": "Plazo vencido, comprador reembolsado",
       "dispute": "Problema reportado",
       "decide_creator": "Problema resuelto, creador pagado",
-      "decide_buyer": "Problema resuelto, comprador reembolsado"
+      "decide_buyer": "Problema resuelto, comprador reembolsado",
+      "fund_commission_pending": "Pago retenido; esperando aceptación del creador",
+      "accept_commission": "El creador aceptó el encargo",
+      "decline_commission": "El creador rechazó el encargo; reembolso completo iniciado",
+      "accept_expired": "El creador no respondió a tiempo; reembolso completo iniciado",
+      "mutual_cancel": "Cancelación mutua acordada; reembolso completo iniciado"
     },
     "actors": {
       "buyer": "Comprador",
@@ -773,7 +972,74 @@
       "changes": "Pedir cambios (quedan {count})",
       "changesMessage": "¿Qué debería cambiar?",
       "changesSend": "Enviar solicitud",
-      "back": "Volver"
+      "back": "Volver",
+      "acceptCommission": "Aceptar encargo y empezar",
+      "declineCommission": "Rechazar y reembolsar",
+      "declineReason": "Motivo del rechazo"
+    },
+    "files": {
+      "heading": "Archivos y entregas SafeTrade",
+      "downloadLicense": "Certificado de licencia (PDF)",
+      "fileKind": "Tipo de archivo",
+      "kindPreview": "Vista previa (desbloqueada)",
+      "kindFinal": "Entrega final (bloqueada en custodia)",
+      "kindReference": "Archivo de referencia",
+      "upload": "Subir archivo",
+      "fileTooLarge": "El archivo supera el límite de 50 MB.",
+      "uploaded": "Archivo escaneado y subido con seguridad.",
+      "scanHint": "Escaneo antimalware automático · SHA-256 verificado",
+      "scanClean": "Sin amenazas detectadas",
+      "watermarked": "Vista previa con marca",
+      "empty": "Aún no se han subido archivos.",
+      "locked": "Bloqueado hasta aprobar",
+      "download": "Descargar",
+      "milestonesHeading": "Hitos del encargo",
+      "approveMilestone": "Aprobar etapa",
+      "milestonePlaceholder": "Añadir hito (ej. Boceto, Entrega final)",
+      "addMilestone": "Añadir etapa",
+      "extensionHeading": "Extensión de plazo",
+      "extensionPending": "El creador solicitó +{days} día(s)",
+      "acceptExtension": "Aceptar extensión",
+      "declineExtension": "Rechazar",
+      "extensionDays": "Días extra",
+      "extensionReason": "Motivo",
+      "requestExtension": "Solicitar extensión",
+      "extensionSent": "Solicitud de extensión enviada al comprador.",
+      "cancelHeading": "Cancelación mutua",
+      "cancelPending": "Cancelación propuesta por {by}",
+      "acceptCancel": "Confirmar cancelación",
+      "confirmCancel": "¿Confirmar reembolso total?",
+      "cancelPlaceholder": "Motivo para proponer cancelación mutua",
+      "proposeCancel": "Proponer cancelación",
+      "tipHeading": "Dejar propina al creador",
+      "tipSent": "Propina registrada: {amount}",
+      "tipThanks": "¡Gracias por apoyar al creador!",
+      "tipLabel": "Monto de propina",
+      "sendTip": "Enviar propina ({currency})"
     }
+  },
+  "library": {
+    "title": "Mi biblioteca",
+    "subtitle": "Todos tus recursos desbloqueados, encargos completados, licencias PDF firmadas y facturas.",
+    "empty": "Aún no tienes descargas desbloqueadas. Tus recursos comprados y encargos aprobados aparecerán aquí.",
+    "browse": "Explorar anuncios",
+    "openDownloads": "Archivos ({count})",
+    "licensePdf": "Licencia PDF",
+    "invoicePdf": "Factura PDF"
+  },
+  "dmca": {
+    "title": "Retiro por derechos de autor (DMCA)",
+    "subtitle": "Envía una notificación formal de propiedad intelectual. Los reclamos validados retiran el anuncio, bloquean hashes infractores y aplican la política de 3 faltas.",
+    "notice": "Enviar un reclamo de derechos de autor falso puede acarrear responsabilidad legal bajo DMCA §512(f).",
+    "productId": "Slug o ID del anuncio",
+    "originalWorkUrl": "URL de la obra original (https://)",
+    "claimantName": "Nombre completo del titular",
+    "claimantEmail": "Correo de contacto",
+    "statement": "Declaración de buena fe sobre la infracción",
+    "fileSha256": "SHA-256 del archivo infractor (opcional)",
+    "signature": "Firma electrónica",
+    "submit": "Enviar notificación DMCA",
+    "submittedTitle": "Notificación DMCA recibida",
+    "submittedBody": "ID de referencia: {id}. Nuestro equipo de Seguridad y Confianza revisará este reclamo pronto."
   }
 }

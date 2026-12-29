@@ -10,7 +10,8 @@
     "dev": "tsx watch src/main.ts",
     "db:generate": "drizzle-kit generate",
     "lint": "oxlint src test",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@arcedia/contracts": "^0.1.0",

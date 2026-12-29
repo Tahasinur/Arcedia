@@ -1,7 +1,14 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { ProductForm } from '@/components/seller/ProductForm';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import type { Category, ProductDetail } from '@/lib/types';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('seller');
+  return { title: t('editProduct') };
+}
 
 export default async function EditProductPage({
   params,
@@ -12,7 +19,10 @@ export default async function EditProductPage({
     api<Category[]>('/categories', { auth: false, revalidate: 300 }),
     api<ProductDetail & { status: 'draft' | 'active' | 'archived' | 'blocked' }>(
       `/seller/products/${id}`,
-    ),
+    ).catch((err) => {
+      if (err instanceof ApiError && [400, 403, 404].includes(err.status)) notFound();
+      throw err;
+    }),
   ]);
   return (
     <div className="space-y-4">

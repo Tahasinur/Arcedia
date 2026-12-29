@@ -41,14 +41,28 @@ function GoogleButton() {
 
 export type DemoRole = 'buyer' | 'seller' | 'admin';
 
-function DemoAccess({ roles, onDone }: { roles: DemoRole[]; onDone: () => void }) {
+function DemoAccess({
+  roles,
+  onDone,
+  onMfa,
+  onError,
+}: {
+  roles: DemoRole[];
+  onDone: () => void;
+  onMfa: () => void;
+  onError: (msg: string) => void;
+}) {
   const t = useTranslations('auth');
   const [busy, setBusy] = useState('');
   const login = async (role: DemoRole) => {
     setBusy(role);
+    onError('');
     try {
-      await call('/api/auth/demo', { body: { role } });
+      const result = await call<{ mfaRequired?: boolean }>('/api/auth/demo', { body: { role } });
+      if (result.mfaRequired) return onMfa();
       onDone();
+    } catch (err) {
+      onError((err as Error).message);
     } finally {
       setBusy('');
     }
@@ -86,10 +100,13 @@ export function AuthForm({ mode, demo }: { mode: 'login' | 'register'; demo: Dem
   const params = useSearchParams();
   const [error, setError] = useState(() => {
     const code = params.get('error');
-    return code ? t(`errors.${code}` as 'errors.google_failed') : '';
+    if (!code) return '';
+    return t.has(`errors.${code}`)
+      ? t(`errors.${code}` as 'errors.google_failed')
+      : t('errors.unknown');
   });
   const [busy, setBusy] = useState(false);
-  const [mfaToken, setMfaToken] = useState(params.get('mfa') ?? '');
+  const [mfaPending, setMfaPending] = useState(params.get('mfa') === '1');
 
   const done = () => {
     const safe = safeNext(params.get('next'));
@@ -99,18 +116,19 @@ export function AuthForm({ mode, demo }: { mode: 'login' | 'register'; demo: Dem
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (busy) return;
     const form = Object.fromEntries(new FormData(e.currentTarget));
     setBusy(true);
     setError('');
     try {
-      if (mfaToken) {
-        await call('/api/auth/login-2fa', { body: { mfaToken, code: String(form.code).trim() } });
+      if (mfaPending) {
+        await call('/api/auth/login-2fa', { body: { code: String(form.code).trim() } });
         return done();
       }
-      const result = await call<{ mfaRequired?: boolean; mfaToken?: string }>(`/api/auth/${mode}`, {
+      const result = await call<{ mfaRequired?: boolean }>(`/api/auth/${mode}`, {
         body: form,
       });
-      if (result.mfaRequired) return setMfaToken(result.mfaToken!);
+      if (result.mfaRequired) return setMfaPending(true);
       done();
     } catch (err) {
       setError((err as Error).message);
@@ -119,22 +137,32 @@ export function AuthForm({ mode, demo }: { mode: 'login' | 'register'; demo: Dem
     }
   };
 
-  if (mfaToken) {
+  if (mfaPending) {
     return (
       <form onSubmit={submit} className="space-y-4">
         <h1 className="font-display text-3xl">{t('mfaTitle')}</h1>
         <p className="text-sm text-stone-600">{t('mfaText')}</p>
-        <input
-          name="code"
-          autoFocus
-          autoComplete="one-time-code"
-          inputMode="numeric"
-          maxLength={9}
-          placeholder="123456"
-          className="field text-center text-2xl tracking-[0.4em]"
-        />
-        {error && <p className="text-sm text-rose-600">{error}</p>}
-        <button disabled={busy} className="btn-primary w-full py-3">
+        <div>
+          <label htmlFor="mfa-code" className="sr-only">
+            {t('mfaCode')}
+          </label>
+          <input
+            id="mfa-code"
+            name="code"
+            autoFocus
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            maxLength={9}
+            placeholder="123456"
+            className="field text-center text-2xl tracking-[0.4em]"
+          />
+        </div>
+        {error && (
+          <p className="text-sm text-rose-600" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" disabled={busy} className="btn-primary w-full py-3">
           {busy && <Spinner />}
           {t('verify')}
         </button>
@@ -147,7 +175,14 @@ export function AuthForm({ mode, demo }: { mode: 'login' | 'register'; demo: Dem
       <h1 className="font-display text-3xl">
         {mode === 'login' ? t('loginTitle') : t('registerTitle')}
       </h1>
-      {demo.length > 0 && <DemoAccess roles={demo} onDone={done} />}
+      {demo.length > 0 && (
+        <DemoAccess
+          roles={demo}
+          onDone={done}
+          onMfa={() => setMfaPending(true)}
+          onError={setError}
+        />
+      )}
       <GoogleButton />
       <p className="text-center text-xs text-stone-500">{t('or')}</p>
       <form onSubmit={submit} className="space-y-4">
@@ -200,7 +235,7 @@ export function AuthForm({ mode, demo }: { mode: 'login' | 'register'; demo: Dem
             {error}
           </p>
         )}
-        <button disabled={busy} className="btn-primary w-full py-3">
+        <button type="submit" disabled={busy} className="btn-primary w-full py-3">
           {busy && <Spinner />}
           {mode === 'login' ? t('submitLogin') : t('submitRegister')}
         </button>

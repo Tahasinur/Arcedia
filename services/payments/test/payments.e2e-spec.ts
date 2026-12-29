@@ -174,7 +174,7 @@ describe('Payments service (e2e)', () => {
     expect(payment.body).toMatchObject({ status: 'partially_refunded', refunded: 10_000_000 });
   });
 
-  it('enables payouts for sellers in simulated mode', async () => {
+  it('enables payouts for sellers in simulated mode via outbox and reuses the account on repeat onboarding', async () => {
     const seller = await token(
       '0f3a5c1e-4444-4a1b-8c1d-000000000004',
       ['buyer', 'seller'],
@@ -185,10 +185,108 @@ describe('Payments service (e2e)', () => {
       .set('Authorization', `Bearer ${seller}`)
       .expect(200);
     expect(res.body).toEqual({ url: null, payoutsEnabled: true });
-    expect(await events('store.payouts_enabled')).toHaveLength(0); // published directly, not via outbox
+    expect(await events('store.payouts_enabled')).toHaveLength(1);
+
+    const before = await db.query(
+      'SELECT provider_account_id, payouts_enabled FROM connected_accounts WHERE store_id = $1',
+      [STORE_A],
+    );
+    const repeat = await http()
+      .post('/seller/payouts/onboarding')
+      .set('Authorization', `Bearer ${seller}`)
+      .expect(200);
+    expect(repeat.body).toEqual({ url: null, payoutsEnabled: true });
+    const after = await db.query(
+      'SELECT provider_account_id, payouts_enabled FROM connected_accounts WHERE store_id = $1',
+      [STORE_A],
+    );
+    expect(after.rows).toEqual(before.rows);
+    // Repeat onboarding on an already-enabled store must not emit a duplicate outbox event.
+    expect(await events('store.payouts_enabled')).toHaveLength(1);
   });
 
   it('rejects Stripe webhooks when Stripe is not configured', async () => {
     await http().post('/webhooks/stripe').set('stripe-signature', 'x').send({}).expect(400);
+  });
+
+  it('completes a Bangladesh BDT bKash/SSLCommerz sandbox payment, freezes held payouts on chargeback, and saves cross-border KYC payout profile (BIZ-07/08)', async () => {
+    orderState.status = 'pending_payment';
+    await db.query('TRUNCATE payments, transfers, refunds, chargebacks, outbox CASCADE');
+    const seller = await token(
+      '0f3a5c1e-4444-4a1b-8c1d-000000000004',
+      ['buyer', 'seller'],
+      STORE_A,
+    );
+
+    const init = await http()
+      .post('/payments/bdt/init')
+      .set('Authorization', `Bearer ${buyer}`)
+      .send({ orderId: ORDER_ID, channel: 'bkash' })
+      .expect(200);
+    expect(init.body).toMatchObject({ provider: 'sslcommerz', channel: 'bkash', sandbox: true });
+
+    const done = await http()
+      .post(`/payments/${init.body.paymentId}/confirm-bdt-sandbox`)
+      .set('Authorization', `Bearer ${buyer}`)
+      .send({ channel: 'bkash', phone: '01711223344' })
+      .expect(200);
+    expect(done.body).toMatchObject({
+      status: 'succeeded',
+      card: { brand: 'bkash', last4: '3344' },
+    });
+
+    // Chargeback freezes held transfers until won
+    const [pRow] = (
+      await db.query<{ provider_ref: string }>('SELECT provider_ref FROM payments WHERE id = $1', [
+        init.body.paymentId,
+      ])
+    ).rows;
+    await service.handleChargeback(pRow.provider_ref, 'dp_test_cb_1', 35_000, 'BDT', 'fraudulent');
+    const frozen = await db.query<{ frozen: boolean }>(
+      'SELECT frozen FROM transfers WHERE order_id = $1',
+      [ORDER_ID],
+    );
+    expect(frozen.rows.every((r) => r.frozen)).toBe(true);
+    expect(await events('payment.chargeback_opened')).toHaveLength(1);
+
+    // Winning the chargeback unfreezes the held transfers cleanly
+    await service.closeChargeback('dp_test_cb_1', true);
+    const unfrozen = await db.query<{ frozen: boolean }>(
+      'SELECT frozen FROM transfers WHERE order_id = $1',
+      [ORDER_ID],
+    );
+    expect(unfrozen.rows.every((r) => !r.frozen)).toBe(true);
+
+    // Cross-border Payoneer + W-8BEN KYC profile for Bangladesh creator + admin KYC review
+    const profile = await http()
+      .put('/seller/payouts/profile')
+      .set('Authorization', `Bearer ${seller}`)
+      .send({
+        payoutMethod: 'payoneer',
+        payoutDestination: 'studio@bangladesh-dev.com',
+        country: 'BD',
+        taxFormType: 'W-8BEN',
+        taxIdLast4: '9876',
+      })
+      .expect(200);
+    expect(profile.body).toMatchObject({
+      payoutMethod: 'payoneer',
+      country: 'BD',
+      taxFormType: 'W-8BEN',
+      kycStatus: 'verified',
+      payoutsEnabled: true,
+    });
+
+    const admin = await token('0f3a5c1e-4444-4a1b-8c1d-000000000099', ['buyer', 'admin']);
+    const reviewed = await http()
+      .put(`/admin/payouts/${STORE_A}/kyc`)
+      .set('Authorization', `Bearer ${admin}`)
+      .send({ status: 'verified' })
+      .expect(200);
+    expect(reviewed.body).toEqual({
+      storeId: STORE_A,
+      kycStatus: 'verified',
+      payoutsEnabled: true,
+    });
   });
 });

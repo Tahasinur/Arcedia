@@ -43,13 +43,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run format:check
-      - run: npm run build:packages
-      - name: Build services
-        run: npm run build --workspaces --if-present
-      - name: Lint
-        run: npm run lint --workspaces --if-present
-      - name: Test
-        run: npm test
+      - name: Build packages, services, and web (single pass)
+        run: npm run build
+      - name: Lint all workspaces
+        run: npm run lint
+      - name: Test with coverage
+        run: npm run test:relay && npm run test:coverage
+      - name: Dependency audit (high/critical gate)
+        run: npm audit --audit-level=high
 
   ai:
     name: AI service (Python)
@@ -74,7 +75,11 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: services/ai/requirements*.txt
-      - run: pip install -r requirements.txt -r requirements-dev.txt
+          cache-dependency-path: |
+            services/ai/requirements.lock
+            services/ai/requirements-dev.txt
+      - run: pip install --no-deps -r requirements.lock && pip install -r requirements-dev.txt
       - run: ruff check . && ruff format --check .
       - run: pytest -q
+      - name: Python vulnerability audit
+        run: pip install pip-audit && pip-audit -r requirements.lock

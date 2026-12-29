@@ -29,6 +29,48 @@
       "when": 1798105442551,
       "tag": "0003_drop_tracking_number",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798400000000,
+      "tag": "0004_checkout_idempotency",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798500000000,
+      "tag": "0005_sprint2_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798600000000,
+      "tag": "0006_bigint_money",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798700000000,
+      "tag": "0007_orders_sweeper_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798800000000,
+      "tag": "0008_sprint6_line_briefs",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798900000000,
+      "tag": "0009_sprint7_coupons_and_tax",
+      "breakpoints": true
     }
   ]
 }

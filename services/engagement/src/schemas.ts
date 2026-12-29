@@ -54,6 +54,7 @@ export class Conversation {
   @Prop({ type: String, default: null }) productId: string | null;
   @Prop({ type: String, default: null }) productTitle: string | null;
   @Prop({ type: String, default: null }) productImage: string | null;
+  @Prop({ type: String, default: null, index: true }) tradeId: string | null;
   @Prop({ default: '' }) lastMessage: string;
   @Prop({ default: () => new Date() }) lastAt: Date;
   @Prop({ default: 0 }) unreadBuyer: number;
@@ -69,9 +70,21 @@ export class Message {
   @Prop({ required: true }) senderId: string;
   @Prop({ type: String, enum: ['buyer', 'seller'], required: true }) senderRole: 'buyer' | 'seller';
   @Prop({ required: true, maxlength: 2000 }) text: string;
+  @Prop({ default: false }) scamWarning: boolean;
+  @Prop({ type: [String], default: [] }) scamSignals: string[];
   createdAt: Date;
 }
 export const MessageSchema = SchemaFactory.createForClass(Message);
+
+@Schema({ collection: 'creator_follows', timestamps: true })
+export class CreatorFollow {
+  @Prop(id) _id: string;
+  @Prop({ required: true, index: true }) userId: string;
+  @Prop({ required: true, index: true }) storeId: string;
+  createdAt: Date;
+}
+export const CreatorFollowSchema = SchemaFactory.createForClass(CreatorFollow);
+CreatorFollowSchema.index({ userId: 1, storeId: 1 }, { unique: true });
 
 /**
  * In-app notification. Text is not stored: `type` + `params` are rendered by the web app in the

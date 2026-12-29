@@ -10,7 +10,9 @@ import {
   MAX_DELIVERY_DAYS,
   MAX_REVISIONS,
   MODS_CATEGORY,
+  PRICING_MODES,
   type ListingType,
+  type PricingMode,
 } from '@arcedia/contracts';
 import { ImagePlus, Trash2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -57,31 +59,39 @@ export function ProductForm({
     ],
   );
   const [type, setType] = useState<ListingType>(product?.listingType ?? 'asset');
+  const [pricingMode, setPricingMode] = useState<PricingMode>(product?.pricingMode ?? 'fixed');
+  const [currency, setCurrency] = useState<'USD' | 'BDT'>(product?.currency ?? 'USD');
   const [category, setCategory] = useState(product?.category ?? categories[0]?.slug ?? '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const field = (name: string) =>
     formRef.current?.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null;
 
-  const applyOption = () => {
-    const values = list(optionValues);
-    if (!optionName.trim() || values.length === 0)
-      return setRows([{ options: {}, stock: rows[0]?.stock ?? 10 }]);
-    setRows(
-      values.map(
-        (value) =>
-          rows.find((r) => r.options[optionName] === value) ?? {
-            options: { [optionName.trim()]: value },
-            stock: 5,
-          },
-      ),
+  const syncedRows = (name: string, rawValues: string, currentRows: Row[]): Row[] => {
+    const cleanName = name.trim();
+    const values = Array.from(new Set(list(rawValues)));
+    if (!cleanName || values.length === 0) {
+      return [{ options: {}, stock: currentRows[0]?.stock ?? 10 }];
+    }
+    return values.map(
+      (value) =>
+        currentRows.find((r) => r.options[cleanName] === value) ?? {
+          options: { [cleanName]: value },
+          stock: 5,
+        },
     );
+  };
+
+  const applyOption = () => {
+    setRows((current) => syncedRows(optionName, optionValues, current));
   };
 
   const upload = async (file: File) => {
     setError('');
     if (file.size > 10 * 1024 * 1024) return setError(t('fields.imageSize'));
+    setUploading(true);
     try {
       const sig = await call<{
         url: string;
@@ -101,23 +111,41 @@ export function ProductForm({
       form.append('transformation', sig.transformation);
       form.append('signature', sig.signature);
       const res = await fetch(sig.url, { method: 'POST', body: form });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error?.message ?? 'Upload failed');
-      setImages((list) => [...list, body.secure_url]);
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || typeof body.secure_url !== 'string') {
+        throw new Error(body.error?.message ?? 'Upload failed');
+      }
+      setImages((current) => [...current, body.secure_url]);
     } catch (err) {
       setError((err as Error).message);
+    } finally {
+      setUploading(false);
     }
   };
 
   const submit = async (e: { preventDefault: () => void }, status: 'draft' | 'active') => {
     e.preventDefault();
+    if (uploading || busy) return;
     if (!formRef.current?.reportValidity()) return;
     if (images.length === 0) return setError(t('fields.needImage'));
     const form = new FormData(formRef.current);
     const number = (name: string) => (form.get(name) ? Number(form.get(name)) : null);
     const currency = String(form.get('currency'));
     const toMinor = (v: FormDataEntryValue | null) => Math.round(Number(v) * 100);
-    const values = list(optionValues);
+    const cleanOptionName = optionName.trim();
+    const values = Array.from(new Set(list(optionValues)));
+    const finalRows = syncedRows(cleanOptionName, optionValues, rows);
+    setRows(finalRows);
+    const previewUrl = (name: string) => {
+      const raw = String(form.get(name) ?? '').trim();
+      return raw || null;
+    };
+    const previews = {
+      audioUrl: previewUrl('audioUrl'),
+      model3dUrl: previewUrl('model3dUrl'),
+      videoUrl: previewUrl('videoUrl'),
+    };
+    const hasPreview = Boolean(previews.audioUrl || previews.model3dUrl || previews.videoUrl);
     const body = {
       title: form.get('title'),
       description: form.get('description'),
@@ -133,12 +161,17 @@ export function ProductForm({
         revisions: type === 'commission' ? number('revisions') : null,
       },
       images,
-      price: { amount: toMinor(form.get('price')), currency },
+      ...(product || hasPreview ? { previews } : {}),
+      ...(type === 'commission'
+        ? { requireAcceptance: form.get('requireAcceptance') === 'on' }
+        : {}),
+      pricingMode,
+      price: { amount: pricingMode === 'free' ? 0 : toMinor(form.get('price')), currency },
       ...(form.get('compareAt')
         ? { compareAt: { amount: toMinor(form.get('compareAt')), currency } }
         : {}),
-      options: optionName.trim() && values.length ? [{ name: optionName.trim(), values }] : [],
-      variants: rows,
+      options: cleanOptionName && values.length ? [{ name: cleanOptionName, values }] : [],
+      variants: finalRows,
       status,
     };
     setBusy(true);
@@ -322,15 +355,15 @@ export function ProductForm({
         </div>
         <fieldset className="sm:col-span-2">
           <legend className="label">{t('fields.engines')}</legend>
-          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {ENGINES.map((e) => (
-              <label key={e} className="flex items-center gap-2">
+              <label key={e} className="inline-flex min-h-[44px] cursor-pointer items-center gap-2">
                 <input
                   type="checkbox"
                   name="engines"
                   value={e}
                   defaultChecked={product?.details.engines.includes(e) ?? e === 'any'}
-                  className="h-4 w-4 accent-accent-600"
+                  className="h-5 w-5 accent-accent-600"
                 />
                 {ENGINE_NAMES[e]}
               </label>
@@ -369,6 +402,15 @@ export function ProductForm({
                 className="field"
               />
             </div>
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-3 sm:col-span-2">
+              <input
+                type="checkbox"
+                name="requireAcceptance"
+                defaultChecked={product?.requireAcceptance ?? true}
+                className="h-5 w-5 shrink-0 accent-accent-600"
+              />
+              <span className="text-sm font-medium">{t('fields.requireAcceptance')}</span>
+            </label>
           </>
         )}
       </section>
@@ -376,17 +418,17 @@ export function ProductForm({
       <section className="card space-y-3 p-6">
         <p className="label">{t('fields.images')}</p>
         <div className="flex flex-wrap gap-3">
-          {images.map((src) => (
+          {images.map((src, i) => (
             <div
-              key={src}
+              key={`${src}-${i}`}
               className="relative h-24 w-32 overflow-hidden rounded bg-stone-100 ring-1 ring-stone-200"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={src} alt="" className="h-full w-full object-cover" />
               <button
                 type="button"
-                onClick={() => setImages((l) => l.filter((x) => x !== src))}
-                className="absolute top-1 right-1 rounded-full bg-white/90 p-1"
+                onClick={() => setImages((l) => l.filter((_, idx) => idx !== i))}
+                className="absolute top-1 right-1 grid min-h-[28px] min-w-[28px] place-items-center rounded-full bg-white/95 shadow-sm"
                 aria-label={t('fields.removeImage')}
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -394,30 +436,48 @@ export function ProductForm({
             </div>
           ))}
           <label className="grid h-24 w-32 cursor-pointer place-items-center rounded border-2 border-dashed border-stone-300 text-stone-400 hover:border-ink hover:text-ink">
-            <ImagePlus className="h-6 w-6" />
+            {uploading ? (
+              <span className="flex flex-col items-center gap-1 text-xs text-stone-600">
+                <Spinner className="h-5 w-5" />
+                <span>{t('fields.uploadingImage')}</span>
+              </span>
+            ) : (
+              <ImagePlus className="h-6 w-6" />
+            )}
             <input
               type="file"
+              disabled={uploading}
               aria-label={t('fields.upload')}
               accept="image/*"
               className="sr-only"
-              onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.currentTarget.value = '';
+                if (file) void upload(file);
+              }}
             />
           </label>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <input
             value={imageUrl}
             onChange={(e) => setImageUrl(e.target.value)}
             placeholder="https://…"
             aria-label={t('fields.imageAddress')}
-            className="field"
+            className="field min-w-0 flex-1"
           />
           <button
             type="button"
-            className="btn-outline"
+            className="btn-outline min-h-[44px] shrink-0"
             onClick={() => {
-              if (/^https:\/\/[^\s"'<>]+$/.test(imageUrl)) setImages((l) => [...l, imageUrl]);
-              setImageUrl('');
+              const trimmed = imageUrl.trim();
+              if (/^https:\/\/[^\s"'<>]+$/.test(trimmed)) {
+                setError('');
+                setImages((l) => [...l, trimmed]);
+                setImageUrl('');
+              } else {
+                setError(t('fields.invalidImageUrl'));
+              }
             }}
           >
             {t('fields.addImage')}
@@ -444,15 +504,80 @@ export function ProductForm({
         )}
       </section>
 
-      <section className="card grid gap-4 p-6 sm:grid-cols-3">
-        <div>
+      <section className="card space-y-3 p-6">
+        <p className="font-semibold">{t('fields.previews')}</p>
+        <p className="text-sm text-stone-500">{t('fields.previewsHelp')}</p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className="label" htmlFor="audioUrl">
+              {t('fields.audioPreview')}
+            </label>
+            <input
+              id="audioUrl"
+              name="audioUrl"
+              type="url"
+              placeholder="https://…/preview.mp3"
+              defaultValue={product?.previews?.audioUrl ?? ''}
+              className="field"
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="model3dUrl">
+              {t('fields.model3dPreview')}
+            </label>
+            <input
+              id="model3dUrl"
+              name="model3dUrl"
+              type="url"
+              placeholder="https://…/model.glb"
+              defaultValue={product?.previews?.model3dUrl ?? ''}
+              className="field"
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="videoUrl">
+              {t('fields.videoPreview')}
+            </label>
+            <input
+              id="videoUrl"
+              name="videoUrl"
+              type="url"
+              placeholder="https://…/demo.mp4"
+              defaultValue={product?.previews?.videoUrl ?? ''}
+              className="field"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="card grid gap-4 p-4 sm:grid-cols-4 sm:p-6">
+        <div className="min-w-0">
+          <label className="label" htmlFor="pricingMode">
+            {t('fields.pricingMode')}
+          </label>
+          <select
+            id="pricingMode"
+            name="pricingMode"
+            value={pricingMode}
+            onChange={(e) => setPricingMode(e.target.value as PricingMode)}
+            className="field"
+          >
+            {PRICING_MODES.map((m) => (
+              <option key={m} value={m}>
+                {t(`fields.pricingModes.${m}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="min-w-0">
           <label className="label" htmlFor="currency">
             {t('fields.currency')}
           </label>
           <select
             id="currency"
             name="currency"
-            defaultValue={product?.currency ?? 'USD'}
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value as 'USD' | 'BDT')}
             className="field"
           >
             <option value="USD">USD ($)</option>
@@ -468,9 +593,10 @@ export function ProductForm({
             name="price"
             type="number"
             step="0.01"
-            min="1"
-            required
-            defaultValue={product ? product.price / 100 : undefined}
+            min={pricingMode === 'fixed' ? (currency === 'BDT' ? '350' : '3') : '0'}
+            required={pricingMode !== 'free'}
+            disabled={pricingMode === 'free'}
+            defaultValue={product ? product.price / 100 : pricingMode === 'free' ? 0 : undefined}
             className="field"
           />
         </div>
@@ -490,10 +616,10 @@ export function ProductForm({
         </div>
       </section>
 
-      <section className="card space-y-4 p-6">
+      <section className="card space-y-4 p-4 sm:p-6">
         <p className="font-semibold">{t('fields.variants')}</p>
         <div className="grid gap-3 sm:grid-cols-[1fr_2fr_auto] sm:items-end">
-          <div>
+          <div className="min-w-0">
             <label className="label" htmlFor="optionName">
               {t('fields.optionName')}
             </label>
@@ -504,7 +630,7 @@ export function ProductForm({
               className="field"
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="label" htmlFor="optionValues">
               {t('fields.optionValues')}
             </label>
@@ -515,17 +641,17 @@ export function ProductForm({
               className="field"
             />
           </div>
-          <button type="button" onClick={applyOption} className="btn-outline">
+          <button type="button" onClick={applyOption} className="btn-outline shrink-0">
             {t('fields.addOption')}
           </button>
         </div>
         <ul className="divide-y divide-stone-100">
           {rows.map((row, i) => (
-            <li key={i} className="flex items-center justify-between gap-3 py-2 text-sm">
-              <span className="font-medium">
+            <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <span className="min-w-0 font-medium break-words">
                 {Object.values(row.options).join(' / ') || t('fields.noVariants')}
               </span>
-              <label className="flex items-center gap-2">
+              <label className="flex shrink-0 items-center gap-2">
                 {t('stock')}
                 <input
                   type="number"
@@ -536,7 +662,7 @@ export function ProductForm({
                       list.map((r, j) => (j === i ? { ...r, stock: Number(e.target.value) } : r)),
                     )
                   }
-                  className="field w-28 py-1.5"
+                  className="field w-24 py-1.5 sm:w-28"
                 />
               </label>
             </li>
@@ -545,12 +671,12 @@ export function ProductForm({
       </section>
 
       {!product && (
-        <label className="flex items-start gap-3 font-medium">
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-3 font-medium">
           <input
             type="checkbox"
             name="ownWork"
             required
-            className="mt-1 h-4 w-4 accent-accent-600"
+            className="h-5 w-5 shrink-0 accent-accent-600"
           />
           {t('fields.ownWork')}
         </label>
@@ -561,15 +687,15 @@ export function ProductForm({
         </p>
       )}
       <div className="flex flex-wrap gap-3">
-        <button disabled={busy} className="btn-accent">
-          {busy && <Spinner />}
+        <button disabled={busy || uploading} className="btn-accent min-h-[44px]">
+          {(busy || uploading) && <Spinner />}
           {product ? t('fields.save') : t('fields.publish')}
         </button>
         {(!product || product.status === 'draft') && (
           <button
             type="button"
-            disabled={busy}
-            className="btn-outline"
+            disabled={busy || uploading}
+            className="btn-outline min-h-[44px]"
             onClick={(e) => submit(e, 'draft')}
           >
             {t('fields.saveDraft')}

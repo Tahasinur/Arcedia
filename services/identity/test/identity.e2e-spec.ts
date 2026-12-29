@@ -143,23 +143,36 @@ describe('Identity service (e2e)', () => {
         .post('/auth/login/2fa')
         .send({ mfaToken: step1.body.mfaToken, code: '123456' })
         .expect(401);
+      // enableTotp consumed the current time-step; use +30s (within ±30s tolerance).
+      const nextStepCode = await generate({
+        secret: setup.body.secret,
+        epoch: Math.floor(Date.now() / 1000) + 30,
+      });
       const ok = await http()
         .post('/auth/login/2fa')
         .send({
           mfaToken: step1.body.mfaToken,
-          code: await generate({ secret: setup.body.secret }),
+          code: nextStepCode,
         })
         .expect(200);
       expect(ok.body.user.totpEnabled).toBe(true);
 
       const recovery = enabled.body.recoveryCodes[0];
+      // Replaying an already-consumed mfaToken must fail (single-use jti).
       await http()
         .post('/auth/login/2fa')
         .send({ mfaToken: step1.body.mfaToken, code: recovery })
+        .expect(401);
+
+      const step2 = await login('mfa@example.com', 'Secreta123').expect(200);
+      await http()
+        .post('/auth/login/2fa')
+        .send({ mfaToken: step2.body.mfaToken, code: recovery })
         .expect(200);
+      const step3 = await login('mfa@example.com', 'Secreta123').expect(200);
       await http()
         .post('/auth/login/2fa')
-        .send({ mfaToken: step1.body.mfaToken, code: recovery })
+        .send({ mfaToken: step3.body.mfaToken, code: recovery })
         .expect(401);
     });
 
@@ -205,11 +218,35 @@ describe('Identity service (e2e)', () => {
   });
 
   describe('stores and roles', () => {
-    it('lets a buyer open a store and returns tokens with the seller role', async () => {
+    it('blocks unverified accounts from opening a store until OTP verified, then returns seller tokens (BIZ-09)', async () => {
       const { body } = await register('seller@example.com').expect(201);
-      const res = await http()
+      expect(body.user.emailVerified).toBe(false);
+
+      // Unverified account is blocked from opening a store (BIZ-09)
+      await http()
         .post('/stores')
         .set('Authorization', `Bearer ${body.accessToken}`)
+        .send({ name: 'Café de la Sierra', city: 'Santa Marta' })
+        .expect(403);
+
+      // Request and confirm 6-digit email OTP
+      const reqOtp = await http()
+        .post('/auth/verify-email/request')
+        .set('Authorization', `Bearer ${body.accessToken}`)
+        .expect(200);
+      expect(reqOtp.body.sent).toBe(true);
+      expect(reqOtp.body.devCode).toMatch(/^\d{6}$/);
+
+      const verified = await http()
+        .post('/auth/verify-email/confirm')
+        .set('Authorization', `Bearer ${body.accessToken}`)
+        .send({ code: reqOtp.body.devCode })
+        .expect(200);
+      expect(verified.body.user.emailVerified).toBe(true);
+
+      const res = await http()
+        .post('/stores')
+        .set('Authorization', `Bearer ${verified.body.accessToken}`)
         .send({ name: 'Café de la Sierra', city: 'Santa Marta' })
         .expect(201);
       expect(res.body.user.roles).toEqual(['buyer', 'seller']);
@@ -220,6 +257,26 @@ describe('Identity service (e2e)', () => {
         .set('Authorization', `Bearer ${res.body.accessToken}`)
         .expect(200);
       expect(mine.body.name).toBe('Café de la Sierra');
+
+      // Automated DMCA 3-strike repeat-infringer suspension & tier promotion check
+      const { StoresService } = await import('../src/stores/stores.service.js');
+      const storesSvc = app.get(StoresService);
+      for (let i = 0; i < 5; i++) await storesSvc.recordCompletedTrade(mine.body.id);
+      const promoted = await http().get(`/stores/${res.body.user.store.slug}`).expect(200);
+      expect(promoted.body).toMatchObject({ verifiedTier: 'verified', completedTradesCount: 5 });
+
+      await storesSvc.recordDmcaStrike(mine.body.id, 'claim-1', 'copied sprite');
+      await storesSvc.recordDmcaStrike(mine.body.id, 'claim-2', 'copied tileset');
+      const third = await storesSvc.recordDmcaStrike(mine.body.id, 'claim-3', 'copied audio');
+      expect(third).toEqual({ dmca_strikes: 3, status: 'suspended' });
+      // Restore active and clean up test outbox event so subsequent tests see a clean state
+      const { POOL } = await import('../src/db/database.module.js');
+      await app
+        .get(POOL)
+        .query(`UPDATE stores SET status = 'active' WHERE id = $1`, [mine.body.id]);
+      await app
+        .get(POOL)
+        .query(`DELETE FROM outbox WHERE payload->'data'->>'storeId' = $1`, [mine.body.id]);
       await http()
         .post('/stores')
         .set('Authorization', `Bearer ${res.body.accessToken}`)
@@ -334,6 +391,168 @@ describe('Identity service (e2e)', () => {
     });
   });
 
+  describe('Sprint 2 security, outbox & index regressions', () => {
+    it('blocks TOTP code replay (including enable code) and allows recovery code to disable 2FA (SEC-14)', async () => {
+      const { body } = await register('totpreplay@example.com').expect(201);
+      const auth = { Authorization: `Bearer ${body.accessToken}` };
+      const { secret } = (await http().post('/auth/2fa/setup').set(auth).expect(201)).body;
+      const enableCode = await generate({ secret });
+      const enabled = await http()
+        .post('/auth/2fa/enable')
+        .set(auth)
+        .send({ code: enableCode })
+        .expect(200);
+
+      // Replaying the code used during 2FA enable must fail immediately.
+      const replayEnable = await login('totpreplay@example.com', 'Secreta123').expect(200);
+      await http()
+        .post('/auth/login/2fa')
+        .send({ mfaToken: replayEnable.body.mfaToken, code: enableCode })
+        .expect(401);
+
+      // A fresh time-step code works once and then cannot be replayed on a new mfaToken.
+      const freshCode = await generate({ secret, epoch: Math.floor(Date.now() / 1000) + 30 });
+      const first = await login('totpreplay@example.com', 'Secreta123').expect(200);
+      await http()
+        .post('/auth/login/2fa')
+        .send({ mfaToken: first.body.mfaToken, code: freshCode })
+        .expect(200);
+
+      const second = await login('totpreplay@example.com', 'Secreta123').expect(200);
+      await http()
+        .post('/auth/login/2fa')
+        .send({ mfaToken: second.body.mfaToken, code: freshCode })
+        .expect(401);
+
+      // Disabling 2FA for a password-authenticated account requires the current password (SEC-14).
+      await http()
+        .post('/auth/2fa/disable')
+        .set(auth)
+        .send({ code: enabled.body.recoveryCodes[0] })
+        .expect(400);
+      await http()
+        .post('/auth/2fa/disable')
+        .set(auth)
+        .send({ code: enabled.body.recoveryCodes[0], password: 'WrongPassword1' })
+        .expect(401);
+
+      // Recovery code + valid password disables 2FA cleanly when authenticator is lost.
+      await http()
+        .post('/auth/2fa/disable')
+        .set(auth)
+        .send({ code: enabled.body.recoveryCodes[0], password: 'Secreta123' })
+        .expect(204);
+    });
+
+    it('rejects >200-char currentPassword, blocks Google-only password attach, blocks admin self-suspension, allows clearing logoUrl to null, and stages store.updated outbox', async () => {
+      const { body } = await register('pwcheck@example.com').expect(201);
+      await http()
+        .post('/users/me/password')
+        .set('Authorization', `Bearer ${body.accessToken}`)
+        .send({ currentPassword: 'a'.repeat(201), newPassword: 'NewPassword1' })
+        .expect(400);
+
+      // Google-only account cannot attach a password directly via a stolen JWT (SEC-11).
+      const { GoogleService } = await import('../src/auth/google.service.js');
+      const { AuthService } = await import('../src/auth/auth.service.js');
+      vi.spyOn(app.get(GoogleService), 'exchange').mockResolvedValueOnce({
+        sub: 'google-pw-block',
+        email: 'googleonly@example.com',
+        name: 'Google Only',
+      });
+      const gTokens = (await app
+        .get(AuthService)
+        .loginWithGoogle('code', 'http://localhost:3000/api/auth/google/callback', {})) as {
+        accessToken: string;
+      };
+      await http()
+        .post('/users/me/password')
+        .set('Authorization', `Bearer ${gTokens.accessToken}`)
+        .send({ newPassword: 'NewPassword1' })
+        .expect(403);
+
+      const admin = await http().post('/auth/demo').send({ role: 'admin' }).expect(200);
+      await http()
+        .patch(`/admin/users/${admin.body.user.id}`)
+        .set('Authorization', `Bearer ${admin.body.accessToken}`)
+        .send({ status: 'suspended' })
+        .expect(400);
+      await http()
+        .patch(`/admin/users/${admin.body.user.id}`)
+        .set('Authorization', `Bearer ${admin.body.accessToken}`)
+        .send({ roles: ['buyer'] })
+        .expect(400);
+
+      const seller = await http().post('/auth/demo').send({ role: 'seller' }).expect(200);
+      await http()
+        .patch('/stores/mine')
+        .set('Authorization', `Bearer ${seller.body.accessToken}`)
+        .send({ logoUrl: 'http://evil.example/track.gif' })
+        .expect(400);
+      const setLogo = await http()
+        .patch('/stores/mine')
+        .set('Authorization', `Bearer ${seller.body.accessToken}`)
+        .send({ city: 'Dhaka', logoUrl: 'https://res.cloudinary.com/demo/image/upload/logo.png' })
+        .expect(200);
+      expect(setLogo.body.logoUrl).toBe('https://res.cloudinary.com/demo/image/upload/logo.png');
+      const clearedLogo = await http()
+        .patch('/stores/mine')
+        .set('Authorization', `Bearer ${seller.body.accessToken}`)
+        .send({ logoUrl: null })
+        .expect(200);
+      expect(clearedLogo.body.logoUrl).toBeNull();
+
+      const { POOL } = await import('../src/db/database.module.js');
+      const outboxEvents = await app
+        .get(POOL)
+        .query(`SELECT 1 FROM outbox WHERE payload->>'type' = 'store.updated'`);
+      expect(outboxEvents.rowCount).toBeGreaterThan(0);
+
+      const indexes = await app
+        .get(POOL)
+        .query<{ indexname: string }>(
+          `SELECT indexname FROM pg_indexes WHERE schemaname = 'public'`,
+        );
+      const names = new Set(indexes.rows.map((r) => r.indexname));
+      expect(names.has('outbox_unpublished_idx')).toBe(true);
+      expect(names.has('refresh_tokens_user_idx')).toBe(true);
+      expect(names.has('recovery_codes_user_idx')).toBe(true);
+    });
+
+    it('trims blank names (FUN-13), validates lookup UUIDs (API-08), and preserves lastLoginAt on refresh (DATA-05)', async () => {
+      await http()
+        .post('/auth/register')
+        .send({ email: 'blankname@example.com', password: 'Secreta123', name: '     ' })
+        .expect(400);
+
+      await http()
+        .post('/users/internal/lookup')
+        .set('x-internal-key', 'dev-internal-key')
+        .send({ ids: ['not-a-valid-uuid'] })
+        .expect(400);
+
+      const { body } = await register('refreshlogin@example.com').expect(201);
+      const { POOL } = await import('../src/db/database.module.js');
+      const before = await app
+        .get(POOL)
+        .query<{ last_login_at: Date }>(`SELECT last_login_at FROM users WHERE id = $1`, [
+          body.user.id,
+        ]);
+      await new Promise((r) => setTimeout(r, 25));
+      await http().post('/auth/refresh').send({ refreshToken: body.refreshToken }).expect(200);
+      const after = await app
+        .get(POOL)
+        .query<{ last_login_at: Date }>(`SELECT last_login_at FROM users WHERE id = $1`, [
+          body.user.id,
+        ]);
+      expect(after.rows[0].last_login_at.getTime()).toBe(before.rows[0].last_login_at.getTime());
+
+      // Fractional limit must floor to an integer rather than throwing a PG 22P02 500 error.
+      const storesRes = await http().get('/stores?limit=1.5').expect(200);
+      expect(storesRes.body).toHaveLength(1);
+    });
+  });
+
   describe('service to service', () => {
     it('exposes the JWKS publicly', async () => {
       const res = await http().get('/.well-known/jwks.json').expect(200);
@@ -348,6 +567,39 @@ describe('Identity service (e2e)', () => {
         .send({ ids: ['4f5a5a4e-0000-5000-8000-000000000000'] })
         .expect(200);
       expect(res.body).toEqual([]);
+    });
+
+    it('updates Sprint 6 store settings (vacationMode, pauseCommissions, maxCommissionSlots, socialLinks) cleanly (BIZ-13)', async () => {
+      const { body: sellerAuth } = await login('nora@arcedia.dev', 'Arcedia2026!').expect(200);
+      const auth = { Authorization: `Bearer ${sellerAuth.accessToken}` };
+      await http()
+        .patch('/stores/mine')
+        .set(auth)
+        .send({ socialLinks: { website: 'javascript:alert(1)' } })
+        .expect(400);
+
+      const updated = await http()
+        .patch('/stores/mine')
+        .set(auth)
+        .send({
+          vacationMode: true,
+          pauseCommissions: true,
+          maxCommissionSlots: 6,
+          socialLinks: {
+            website: 'https://pixelfoundry.example',
+            itch: 'https://pixelfoundry.itch.io',
+          },
+        })
+        .expect(200);
+      expect(updated.body).toMatchObject({
+        vacationMode: true,
+        pauseCommissions: true,
+        maxCommissionSlots: 6,
+        socialLinks: {
+          website: 'https://pixelfoundry.example',
+          itch: 'https://pixelfoundry.itch.io',
+        },
+      });
     });
   });
 

@@ -1,6 +1,14 @@
+import { timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import client from 'prom-client';
 import { isProduction, optionalServiceEnv } from './config.js';
+
+function safeEqual(a: string, b: string) {
+  if (!a || !b) return false;
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
 
 const registry = new client.Registry();
 let initialised = false;
@@ -30,10 +38,16 @@ export function metricsMiddleware(service: string) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (req.path === '/metrics') {
       const key = optionalServiceEnv(service, 'INTERNAL_API_KEY');
-      if (isProduction() && (!key || req.headers['x-internal-key'] !== key))
+      const provided = req.headers['x-internal-key'];
+      if (isProduction() && (!key || typeof provided !== 'string' || !safeEqual(provided, key)))
         return void res.status(404).end();
       res.setHeader('Content-Type', registry.contentType);
-      void registry.metrics().then((body) => res.end(body));
+      void registry
+        .metrics()
+        .then((body) => res.end(body))
+        .catch(() => {
+          if (!res.headersSent) res.status(500).end('Metrics unavailable');
+        });
       return;
     }
     const end = httpDuration.startTimer();

@@ -8,6 +8,7 @@ import { Countdown } from './Countdown';
 /** The seal is gold while the money is held, and changes when it is frozen, paid or returned. */
 const SEAL = {
   awaiting_payment: ['bg-stone-300 text-ink', Lock],
+  pending_acceptance: ['bg-gold text-ink', Lock],
   in_progress: ['bg-gold text-ink', Lock],
   reviewing: ['bg-gold text-ink', Lock],
   disputed: ['bg-sky-200 text-ink', Snowflake],
@@ -21,7 +22,7 @@ export async function TradeHeader({ trade, now }: { trade: TradeDetail; now: num
   const t = await getTranslations('trade');
   const locale = await getLocale();
   const [color, Icon] = SEAL[trade.state];
-  const deadline = trade.deliverBy ?? trade.reviewUntil;
+  const deadline = trade.acceptBy ?? trade.deliverBy ?? trade.reviewUntil;
   const slot = 'flex flex-col gap-2 bg-night p-3 sm:p-5';
   const split = trade.state === 'completed' && trade.refundAmount > 0;
   const refund = money(trade.refundAmount, trade.currency, locale);
@@ -69,7 +70,7 @@ export async function TradeHeader({ trade, now }: { trade: TradeDetail; now: num
         </div>
         {deadline && (
           <p className="mt-3 text-center text-sm text-stone-100">
-            {t(trade.deliverBy ? 'deliverBy' : 'reviewUntil')}{' '}
+            {t(trade.acceptBy ? 'acceptBy' : trade.deliverBy ? 'deliverBy' : 'reviewUntil')}{' '}
             <strong className="font-semibold text-white">
               <Countdown until={deadline} now={now} />
             </strong>{' '}

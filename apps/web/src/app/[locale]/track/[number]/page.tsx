@@ -1,9 +1,18 @@
+import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { StatusPill } from '@/components/commerce/StatusPill';
 import { Timeline } from '@/components/trade/Timeline';
 import { api } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import type { TrackingView } from '@/lib/types';
+
+export async function generateMetadata({
+  params,
+}: PageProps<'/[locale]/track/[number]'>): Promise<Metadata> {
+  const { number } = await params;
+  const t = await getTranslations('tracking');
+  return { title: `${t('title')} · ${number}` };
+}
 
 /** Open to anyone with the number, so it shows no names, messages or prices. */
 export default async function TrackPage({ params }: PageProps<'/[locale]/track/[number]'>) {

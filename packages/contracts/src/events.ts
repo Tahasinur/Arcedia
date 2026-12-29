@@ -23,6 +23,8 @@ export interface OrderLineEvent {
   quantity: number;
   /** Unit price in the order currency, tax included, minor units. */
   unitPrice: number;
+  brief?: string | null;
+  referenceUrls?: string[];
 }
 
 export interface TradeEvent {
@@ -43,6 +45,13 @@ export interface TradeEvent {
 export interface EventPayloads {
   // identity
   'user.registered': { userId: string; email: string; name: string; locale: string };
+  'user.verification_requested': {
+    userId: string;
+    email: string;
+    name: string;
+    locale: string;
+    code: string;
+  };
   'store.opened': { storeId: string; ownerId: string; name: string; slug: string };
   'store.status_changed': { storeId: string; status: 'active' | 'suspended' };
   'store.updated': { storeId: string; name: string; slug: string; logoUrl?: string | null };
@@ -51,10 +60,17 @@ export interface EventPayloads {
   'product.published': {
     productId: string;
     storeId: string;
+    slug?: string;
     title: string;
     category: string;
     priceUsd: number;
     imageUrl?: string;
+  };
+  'dmca.strike_issued': {
+    claimId: string;
+    productId: string;
+    storeId: string;
+    reason: string;
   };
   'product.updated': { productId: string; storeId: string; title: string; category: string };
   'product.unpublished': { productId: string; storeId: string };
@@ -63,6 +79,13 @@ export interface EventPayloads {
     title: string;
     oldPriceUsd: number;
     newPriceUsd: number;
+  };
+  'product.version_released': {
+    productId: string;
+    storeId: string;
+    title: string;
+    version: string;
+    changelog: string;
   };
   'stock.reserved': { orderId: string };
   'stock.rejected': { orderId: string; reason: string; sku?: string };
@@ -84,12 +107,30 @@ export interface EventPayloads {
     sellerOrderId: string;
     storeId: string;
     buyerId: string;
-    status: string;
+    status:
+      | 'pending_payment'
+      | 'pending_acceptance'
+      | 'paid'
+      | 'in_progress'
+      | 'reviewing'
+      | 'completed'
+      | 'disputed'
+      | 'partially_refunded'
+      | 'refunded'
+      | 'cancelled';
   };
 
   // payments
   'payment.succeeded': { orderId: string; paymentId: string; amount: number; currency: Currency };
   'payment.failed': { orderId: string; paymentId: string; reason: string };
+  'payment.chargeback_opened': {
+    orderId: string;
+    paymentId: string;
+    disputeId: string;
+    amount: number;
+    currency: Currency;
+    reason: string;
+  };
   'refund.succeeded': {
     orderId: string;
     sellerOrderId: string;

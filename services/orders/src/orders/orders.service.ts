@@ -7,8 +7,15 @@ import {
 } from '@nestjs/common';
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import type pg from 'pg';
-import type { TradeEvent } from '@arcedia/contracts';
+import {
+  buildPdf,
+  formatMoney,
+  signCertificate,
+  type Currency,
+  type TradeEvent,
+} from '@arcedia/contracts';
 import { EventBus, type AuthUser } from '@arcedia/service-kit';
+import { CONFIG, type OrdersConfig } from '../config.js';
 import { DB, POOL, type Database } from '../db/database.module.js';
 import {
   orderLines,
@@ -23,13 +30,21 @@ import { stage } from './order-events.js';
 type Tx = pg.PoolClient;
 
 /** Paid and not refunded: what counts as a sale. */
-const SOLD: SellerOrderStatus[] = ['paid', 'in_progress', 'reviewing', 'disputed', 'completed'];
+const SOLD: SellerOrderStatus[] = [
+  'paid',
+  'pending_acceptance',
+  'in_progress',
+  'reviewing',
+  'disputed',
+  'completed',
+];
 
 @Injectable()
 export class OrdersService {
   constructor(
     @Inject(DB) private readonly db: Database,
     @Inject(POOL) private readonly pool: pg.Pool,
+    @Inject(CONFIG) private readonly config: OrdersConfig,
     private readonly bus: EventBus,
   ) {}
 
@@ -170,13 +185,14 @@ export class OrdersService {
     }));
   }
 
-  /** Revenue per day and totals for the seller dashboard (last 30 days). */
+  /** Revenue per day and totals for the seller dashboard (last 30 days, net of refunds). */
   async sellerSales(storeId: string) {
     const since = new Date(Date.now() - 30 * 86_400_000);
+    const netSub = sql`CASE WHEN ${sellerOrders.total} > 0 THEN GREATEST(0, ${sellerOrders.subtotal} - round(${sellerOrders.subtotal}::numeric * ${sellerOrders.refunded} / ${sellerOrders.total})) ELSE 0 END`;
     const byDay = await this.db
       .select({
         day: sql<string>`to_char(date_trunc('day', ${orders.createdAt}), 'YYYY-MM-DD')`,
-        revenue: sql<number>`sum(CASE WHEN ${orders.currency} = 'USD' THEN ${sellerOrders.subtotal} ELSE round(${sellerOrders.subtotal} / ${orders.fxRate}) END)::bigint`,
+        revenue: sql<number>`sum(CASE WHEN ${orders.currency} = 'USD' THEN (${netSub}) ELSE round((${netSub}) / ${orders.fxRate}) END)::bigint`,
         orders: sql<number>`count(*)::int`,
       })
       .from(sellerOrders)
@@ -193,7 +209,12 @@ export class OrdersService {
     const [pending] = await this.db
       .select({ n: sql<number>`count(*)::int` })
       .from(sellerOrders)
-      .where(and(eq(sellerOrders.storeId, storeId), eq(sellerOrders.status, 'in_progress')));
+      .where(
+        and(
+          eq(sellerOrders.storeId, storeId),
+          inArray(sellerOrders.status, ['pending_acceptance', 'in_progress']),
+        ),
+      );
     return {
       currency: 'USD',
       days: byDay.map((d) => ({ ...d, revenue: Number(d.revenue) })),
@@ -217,10 +238,22 @@ export class OrdersService {
       .select({
         orders: sql<number>`count(*)::int`,
         paid: sql<number>`count(*) FILTER (WHERE ${orders.status} IN ('paid','completed','partially_refunded'))::int`,
-        gmv: sql<number>`coalesce(sum(CASE WHEN ${orders.status} IN ('paid','completed','partially_refunded') THEN (CASE WHEN ${orders.currency} = 'USD' THEN ${orders.total} ELSE round(${orders.total} / ${orders.fxRate}) END) END), 0)::bigint`,
         cancelled: sql<number>`count(*) FILTER (WHERE ${orders.status} = 'cancelled')::int`,
       })
       .from(orders);
+    const netTotal = sql`GREATEST(0, ${sellerOrders.total} - ${sellerOrders.refunded})`;
+    const [gmvRow] = await this.db
+      .select({
+        gmv: sql<number>`coalesce(sum(CASE WHEN ${orders.currency} = 'USD' THEN (${netTotal}) ELSE round((${netTotal}) / ${orders.fxRate}) END), 0)::bigint`,
+      })
+      .from(sellerOrders)
+      .innerJoin(orders, eq(orders.id, sellerOrders.orderId))
+      .where(
+        and(
+          inArray(orders.status, ['paid', 'completed', 'partially_refunded']),
+          inArray(sellerOrders.status, SOLD),
+        ),
+      );
     const [fees] = await this.db
       .select({
         commission: sql<number>`coalesce(sum(CASE WHEN ${orders.currency} = 'USD' THEN ${sellerOrders.commission} ELSE round(${sellerOrders.commission} / ${orders.fxRate}) END), 0)::bigint`,
@@ -228,7 +261,12 @@ export class OrdersService {
       .from(sellerOrders)
       .innerJoin(orders, eq(orders.id, sellerOrders.orderId))
       .where(inArray(sellerOrders.status, SOLD));
-    return { ...row, currency: 'USD', gmv: Number(row.gmv), commission: Number(fees.commission) };
+    return {
+      ...row,
+      currency: 'USD',
+      gmv: Number(gmvRow.gmv),
+      commission: Number(fees.commission),
+    };
   }
 
   /** What payments and trades need to know about an order. */
@@ -262,9 +300,59 @@ export class OrdersService {
           listingType: s.lines[0].listingType,
           deliveryDays: s.lines[0].deliveryDays,
           revisions: s.lines[0].revisions,
+          brief: s.lines[0].brief ?? null,
+          referenceUrls: s.lines[0].referenceUrls ?? [],
+          license: s.lines[0].license ?? 'personal',
+          assetVersion: s.lines[0].assetVersion ?? '1.0.0',
+          requireAcceptance: Boolean(s.lines[0].requireAcceptance),
         },
       })),
     };
+  }
+
+  /** BIZ-11: Generates a downloadable PDF Tax Invoice for buyer, seller, or admin. */
+  async invoicePdf(orderId: string, user: AuthUser) {
+    const order = await this.detail(orderId, user);
+    const currency = order.currency as Currency;
+    const fmt = (minor: number) => formatMoney({ amount: minor, currency });
+    const invoiceNumber = `INV-${order.number}`;
+    const seal = signCertificate(
+      `${invoiceNumber}|${order.id}|${order.total}|${order.currency}`,
+      this.config.internalKey,
+    );
+    const lines = order.sellerOrders.flatMap((so) =>
+      so.lines.map(
+        (l) =>
+          `${l.quantity}x ${l.title} (${so.storeName}) - ${fmt(l.total)} [incl. tax ${fmt(so.tax)}]`,
+      ),
+    );
+    const pdf = buildPdf({
+      title: `Tax Invoice #${order.number}`,
+      subtitle: `Invoice ${invoiceNumber} | Status: ${order.status.toUpperCase()}`,
+      metadata: {
+        'Invoice Number': invoiceNumber,
+        'Order ID': order.id,
+        'Issued Date': new Date(order.createdAt).toISOString().slice(0, 10),
+        'Bill To': `${order.buyerName} (${'email' in order.delivery && order.delivery.email ? order.delivery.email : 'on file'})`,
+        Currency: `${order.currency} (FX ${order.fxRate} BDT/USD)`,
+        'Tax Included': fmt(order.taxTotal),
+        'Total Paid': fmt(order.total),
+        'Verification Seal': seal,
+      },
+      sections: [
+        { heading: 'Line Items', lines },
+        {
+          heading: 'Tax & Escrow Summary',
+          lines: [
+            `Subtotal (tax inclusive): ${fmt(order.subtotal)}`,
+            `VAT / Digital Goods Tax Included: ${fmt(order.taxTotal)}`,
+            'Funds are held in Arcedia SafeTrade escrow until delivery review completes.',
+          ],
+        },
+      ],
+      footer: `Arcedia Marketplace Tax Invoice | ${invoiceNumber} | Seal ${seal}`,
+    });
+    return { filename: `arcedia-invoice-${order.number}.pdf`, pdf };
   }
 
   /** Verified-purchase check used by reviews: the buyer has received the work. */
@@ -443,25 +531,60 @@ export class OrdersService {
   /** `refundedTotal` is everything refunded so far, so the same event twice changes nothing. */
   async applyRefund(sellerOrderId: string, refundedTotal: number) {
     await this.inTx(async (tx) => {
-      await tx.query(
-        'SELECT 1 FROM orders WHERE id = (SELECT order_id FROM seller_orders WHERE id = $1) FOR UPDATE',
+      const { rows: orderRows } = await tx.query<{ id: string; buyer_id: string }>(
+        'SELECT id, buyer_id FROM orders WHERE id = (SELECT order_id FROM seller_orders WHERE id = $1) FOR UPDATE',
         [sellerOrderId],
       );
-      const { rows } = await tx.query<{ order_id: string; total: number; refunded: number }>(
-        'UPDATE seller_orders SET refunded = LEAST(total, $2), updated_at = now() WHERE id = $1 AND refunded < LEAST(total, $2) RETURNING order_id, total, refunded',
+      if (!orderRows[0]) return;
+      const { rows } = await tx.query<{
+        order_id: string;
+        store_id: string;
+        total: string;
+        refunded: string;
+      }>(
+        `UPDATE seller_orders
+         SET refunded = LEAST(total, $2::bigint),
+             commission = CASE
+               WHEN total - refunded > 0
+                 THEN GREATEST(0, round(commission::numeric * (total - LEAST(total, $2::bigint)) / (total - refunded))::bigint)
+               ELSE 0
+             END,
+             updated_at = now()
+         WHERE id = $1 AND refunded < LEAST(total, $2::bigint)
+         RETURNING order_id, store_id, total, refunded`,
         [sellerOrderId, refundedTotal],
       );
       if (!rows[0]) return;
-      const { order_id: orderId, total, refunded } = rows[0];
-      if (refunded >= total)
-        await tx.query(`UPDATE seller_orders SET status = 'refunded' WHERE id = $1`, [
-          sellerOrderId,
-        ]);
-      const { rows: sums } = await tx.query<{ total: number; refunded: number }>(
-        'SELECT sum(total)::int AS total, sum(refunded)::int AS refunded FROM seller_orders WHERE order_id = $1',
+      const orderId = rows[0].order_id;
+      const total = Number(rows[0].total);
+      const refunded = Number(rows[0].refunded);
+      if (refunded >= total) {
+        const flipped = await tx.query(
+          `UPDATE seller_orders SET status = 'refunded' WHERE id = $1 AND status <> 'refunded'`,
+          [sellerOrderId],
+        );
+        if (flipped.rowCount) {
+          await stage(
+            this.bus,
+            tx,
+            'seller_order.status_changed',
+            {
+              orderId,
+              sellerOrderId,
+              storeId: rows[0].store_id,
+              buyerId: orderRows[0].buyer_id,
+              status: 'refunded',
+            },
+            orderId,
+          );
+        }
+      }
+      const { rows: sums } = await tx.query<{ total: string; refunded: string }>(
+        'SELECT sum(total)::bigint AS total, sum(refunded)::bigint AS refunded FROM seller_orders WHERE order_id = $1',
         [orderId],
       );
-      const status = sums[0].refunded >= sums[0].total ? 'refunded' : 'partially_refunded';
+      const status =
+        Number(sums[0].refunded) >= Number(sums[0].total) ? 'refunded' : 'partially_refunded';
       await tx.query('UPDATE orders SET status = $2, updated_at = now() WHERE id = $1', [
         orderId,
         status,

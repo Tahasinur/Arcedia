@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useRouter } from '@/i18n/navigation';
 import { call } from '@/lib/client';
+import { Spinner } from '../ui/Spinner';
 
 export function TwoFactorPanel({ enabled }: { enabled: boolean }) {
   const t = useTranslations('account');
@@ -12,14 +13,20 @@ export function TwoFactorPanel({ enabled }: { enabled: boolean }) {
   const [setup, setSetup] = useState<{ secret: string; qrCode: string } | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
   const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const run = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
     setError('');
     try {
       await fn();
     } catch (err) {
       setError((err as Error).message);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -52,11 +59,13 @@ export function TwoFactorPanel({ enabled }: { enabled: boolean }) {
       {!enabled && !setup && !codes && (
         <button
           type="button"
-          className="btn-primary"
+          disabled={busy}
+          className="btn-primary min-h-[44px]"
           onClick={() =>
             run(async () => setSetup(await call('/api/bff/auth/2fa/setup', { method: 'POST' })))
           }
         >
+          {busy && <Spinner />}
           {t('enable2fa')}
         </button>
       )}
@@ -75,61 +84,95 @@ export function TwoFactorPanel({ enabled }: { enabled: boolean }) {
               {t('manualKey')}{' '}
               <code className="rounded bg-stone-100 px-1.5 py-0.5 break-all">{setup.secret}</code>
             </p>
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              inputMode="numeric"
-              maxLength={6}
-              placeholder="123456"
-              className="field w-40 text-center tracking-widest"
-            />
-            <button
-              type="button"
-              className="btn-primary ml-2"
-              onClick={() =>
-                run(async () => {
-                  const res = await call<{ recoveryCodes: string[] }>('/api/bff/auth/2fa/enable', {
-                    body: { code },
-                  });
-                  setCodes(res.recoveryCodes);
-                  setSetup(null);
-                  setCode('');
-                  router.refresh();
-                })
-              }
-            >
-              {t('confirm')}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="totp-enable-code" className="sr-only">
+                {t('totpCodeLabel')}
+              </label>
+              <input
+                id="totp-enable-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="123456"
+                className="field w-40 text-center tracking-widest"
+              />
+              <button
+                type="button"
+                disabled={busy}
+                className="btn-primary min-h-[44px]"
+                onClick={() =>
+                  run(async () => {
+                    const res = await call<{ recoveryCodes: string[] }>(
+                      '/api/bff/auth/2fa/enable',
+                      { body: { code } },
+                    );
+                    setCodes(res.recoveryCodes);
+                    setSetup(null);
+                    setCode('');
+                    router.refresh();
+                  })
+                }
+              >
+                {busy && <Spinner />}
+                {t('confirm')}
+              </button>
+            </div>
           </div>
         </div>
       )}
 
       {enabled && !codes && (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="totp-disable-code" className="sr-only">
+            {t('totpCodeLabel')}
+          </label>
           <input
+            id="totp-disable-code"
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            inputMode="numeric"
-            maxLength={6}
+            maxLength={9}
             placeholder="123456"
             className="field w-40 text-center tracking-widest"
           />
+          <label htmlFor="totp-disable-password" className="sr-only">
+            {t('currentPassword')}
+          </label>
+          <input
+            id="totp-disable-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            maxLength={200}
+            placeholder={t('currentPassword')}
+            className="field w-52"
+          />
           <button
             type="button"
-            className="btn-outline"
+            disabled={busy}
+            className="btn-outline min-h-[44px]"
             onClick={() =>
               run(async () => {
-                await call('/api/bff/auth/2fa/disable', { body: { code } });
+                await call('/api/bff/auth/2fa/disable', {
+                  body: { code, ...(password ? { password } : {}) },
+                });
                 setCode('');
+                setPassword('');
                 router.refresh();
               })
             }
           >
+            {busy && <Spinner />}
             {t('disable2fa')}
           </button>
         </div>
       )}
-      {error && <p className="text-sm text-rose-600">{error}</p>}
+      {error && (
+        <p className="text-sm text-rose-600" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

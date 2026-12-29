@@ -119,6 +119,11 @@ class VectorStore:
     async def get(self, product_id: str) -> dict | None:
         return await self.col.find_one({"_id": product_id})
 
+    async def get_many(self, product_ids: list[str]) -> dict[str, dict]:
+        if not product_ids:
+            return {}
+        return {d["_id"]: d async for d in self.col.find({"_id": {"$in": product_ids}})}
+
     async def search(
         self, vector: list[float], limit: int = 10, where: SearchFilter | None = None
     ) -> list[tuple[str, float]]:
@@ -129,6 +134,13 @@ class VectorStore:
             except Exception as error:  # index still building, or not supported
                 log.warning("$vectorSearch failed, falling back to memory: %s", error)
         return await self._memory(vector, limit, where)
+
+    async def _is_index_queryable(self) -> bool:
+        try:
+            indexes = [i async for i in await self.col.list_search_indexes(INDEX)]
+            return bool(indexes) and bool(indexes[0].get("queryable", False))
+        except Exception:
+            return False
 
     async def _atlas(self, vector, limit, where: SearchFilter) -> list[tuple[str, float]]:
         stage: dict = {
@@ -149,8 +161,13 @@ class VectorStore:
         )
         rows = [(d["_id"], float(d["score"])) async for d in cursor]
         log.debug("$vectorSearch %.1f ms", (time.perf_counter() - started) * 1000)
-        if not rows and await self.col.estimated_document_count() > 0:
-            # A fresh index can answer empty while it syncs: don't show "no results".
+        if (
+            not rows
+            and await self.col.estimated_document_count() > 0
+            and not await self._is_index_queryable()
+        ):
+            # Only fall back when the index itself is not yet queryable; legitimate 0-row filtered
+            # queries must not trigger a full collection scan.
             raise RuntimeError("index not synced yet")
         return [r for r in rows if r[0] not in where.exclude][:limit]
 

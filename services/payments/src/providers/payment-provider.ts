@@ -53,6 +53,7 @@ export abstract class PaymentProvider {
     storeId: string,
     email: string,
     returnUrl: string,
+    existingAccountId?: string,
   ): Promise<{ accountId: string; url: string | null }>;
 
   // ----- saved cards -----

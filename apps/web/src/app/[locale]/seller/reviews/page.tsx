@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Rating } from '@/components/Rating';
 import { ReviewReply } from '@/components/ReviewReply';
@@ -6,6 +7,11 @@ import { api } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { requireUser } from '@/lib/guard';
 import type { ProductSummary } from '@/lib/types';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('reviews');
+  return { title: t('sellerTitle') };
+}
 
 interface StoreReview {
   _id: string;

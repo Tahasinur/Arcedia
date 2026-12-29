@@ -6,6 +6,7 @@ import { Meta } from '../request-meta.js';
 import { AuthService } from './auth.service.js';
 import {
   DemoLoginDto,
+  DisableTotpDto,
   GoogleCallbackDto,
   GoogleUrlDto,
   LoginDto,
@@ -66,7 +67,7 @@ export class AuthController {
   @Get('google/url')
   googleUrl(@Query() dto: GoogleUrlDto) {
     return {
-      url: this.google.authorizationUrl(dto.redirectUri, dto.state),
+      url: this.google.authorizationUrl(dto.redirectUri, dto.state, dto.codeChallenge),
       enabled: this.google.enabled,
     };
   }
@@ -81,7 +82,7 @@ export class AuthController {
   @Post('google')
   @HttpCode(200)
   googleLogin(@Body() dto: GoogleCallbackDto, @Meta() meta: RequestMeta) {
-    return this.auth.loginWithGoogle(dto.code, dto.redirectUri, meta);
+    return this.auth.loginWithGoogle(dto.code, dto.redirectUri, meta, dto.codeVerifier);
   }
 
   @Public()
@@ -90,6 +91,26 @@ export class AuthController {
   @ApiOperation({ summary: 'Signs in as a seeded demo buyer, seller or admin' })
   demo(@Body() dto: DemoLoginDto, @Meta() meta: RequestMeta) {
     return this.auth.demoLogin(dto.role, meta);
+  }
+
+  @ApiBearerAuth()
+  @Post('verify-email/request')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Sends a 6-digit email verification OTP (BIZ-09)' })
+  requestEmailVerification(@CurrentUser() user: AuthUser, @Meta() meta: RequestMeta) {
+    return this.auth.requestEmailVerification(user.sub, meta);
+  }
+
+  @ApiBearerAuth()
+  @Post('verify-email/confirm')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Verifies the 6-digit email OTP and returns fresh tokens' })
+  confirmEmailVerification(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: TotpCodeDto,
+    @Meta() meta: RequestMeta,
+  ) {
+    return this.auth.confirmEmailVerification(user.sub, dto.code, meta);
   }
 
   @ApiBearerAuth()
@@ -112,9 +133,9 @@ export class AuthController {
   @HttpCode(204)
   async disable(
     @CurrentUser() user: AuthUser,
-    @Body() dto: TotpCodeDto,
+    @Body() dto: DisableTotpDto,
     @Meta() meta: RequestMeta,
   ) {
-    await this.auth.disableTotp(user.sub, dto.code, meta);
+    await this.auth.disableTotp(user.sub, dto.code, meta, dto.password);
   }
 }

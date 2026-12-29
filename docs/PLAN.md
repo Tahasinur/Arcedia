@@ -1,6 +1,6 @@
 # Arcedia build pipeline
 
-Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Each phase ends with something that can be
+Design: [ARCHITECTURE.md](ARCHITECTURE.md). Each phase ends with something that can be
 shown working. Phases marked with the same letter can be built at the same time.
 
 | # | Phase | Can run with |

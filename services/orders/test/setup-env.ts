@@ -6,12 +6,14 @@ import { JWT_AUDIENCE, JWT_ISSUER, type Role } from '@arcedia/contracts';
 
 const base = process.env.TEST_DATABASE_URL ?? 'postgres://arcedia:arcedia@localhost:5433';
 process.env.ORDERS_DATABASE_URL = `${base}/orders_test`;
-process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/11';
+process.env.REDIS_URL ??= process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/11';
 process.env.CONSUME_EVENTS = 'false';
 process.env.LOG_LEVEL = 'silent';
 
 /** Fake identity (JWKS) and fake catalog (prices, stock, FX) on random ports. */
-const { publicKey, privateKey } = await generateKeyPair('RS256');
+const keyPair = await generateKeyPair('RS256');
+export const privateKey = keyPair.privateKey;
+const { publicKey } = keyPair;
 const jwk = { ...(await exportJWK(publicKey)), kid: 'test', alg: 'RS256', use: 'sig' };
 
 export const catalogStock = new Map<string, number>([

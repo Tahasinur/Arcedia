@@ -9,7 +9,7 @@ import {
   HealthRegistry,
   loggingModule,
 } from '@arcedia/service-kit';
-import { config } from './config.js';
+import { CONFIG, type CatalogConfig } from './config.js';
 import { ConfigModule } from './config.module.js';
 import { CurrencyController } from './currency/currency.controller.js';
 import { RatesService } from './currency/rates.service.js';
@@ -21,30 +21,60 @@ import { Reservation, ReservationSchema } from './stock/reservation.schema.js';
 import { StockService } from './stock/stock.service.js';
 import { StoreView, StoreViewSchema } from './stores/store.schema.js';
 import { StoresProjection } from './stores/stores.service.js';
+import { TrustSafetyController } from './trust/trust.controller.js';
+import {
+  BlockedFileHash,
+  BlockedFileHashSchema,
+  DmcaClaim,
+  DmcaClaimSchema,
+  ModerationReport,
+  ModerationReportSchema,
+} from './trust/trust.schema.js';
+import { TrustSafetyService } from './trust/trust.service.js';
 import { UploadsController } from './uploads/uploads.controller.js';
-
-const settings = config();
 
 @Module({
   imports: [
     loggingModule('catalog'),
     ConfigModule,
     HealthModule,
-    MongooseModule.forRoot(settings.mongoUri, { dbName: settings.mongoDb }),
+    MongooseModule.forRootAsync({
+      inject: [CONFIG],
+      useFactory: (cfg: CatalogConfig) => ({ uri: cfg.mongoUri, dbName: cfg.mongoDb }),
+    }),
     MongooseModule.forFeature([
       { name: Product.name, schema: ProductSchema },
       { name: StoreView.name, schema: StoreViewSchema },
       { name: Reservation.name, schema: ReservationSchema },
+      { name: ModerationReport.name, schema: ModerationReportSchema },
+      { name: DmcaClaim.name, schema: DmcaClaimSchema },
+      { name: BlockedFileHash.name, schema: BlockedFileHashSchema },
     ]),
-    EventBusModule.forRoot({
-      service: 'catalog',
-      redisUrl: settings.redisUrl,
-      consume: settings.consumeEvents,
+    EventBusModule.forRootAsync({
+      inject: [CONFIG],
+      useFactory: (cfg: CatalogConfig) => ({
+        service: 'catalog',
+        redisUrl: cfg.redisUrl,
+        consume: cfg.consumeEvents,
+      }),
     }),
-    AuthModule.forRoot({ jwksUrl: settings.jwksUrl, internalKey: settings.internalKey }),
+    AuthModule.forRootAsync({
+      inject: [CONFIG],
+      useFactory: (cfg: CatalogConfig) => ({
+        jwksUrl: cfg.jwksUrl,
+        internalKey: cfg.internalKey,
+      }),
+    }),
   ],
-  controllers: [ProductsController, CurrencyController, UploadsController],
-  providers: [ProductsService, RatesService, StockService, StoresProjection, SeedService],
+  controllers: [ProductsController, CurrencyController, UploadsController, TrustSafetyController],
+  providers: [
+    ProductsService,
+    RatesService,
+    StockService,
+    StoresProjection,
+    TrustSafetyService,
+    SeedService,
+  ],
 })
 export class AppModule implements OnModuleInit {
   constructor(

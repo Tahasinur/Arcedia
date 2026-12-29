@@ -12,19 +12,28 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Model, PipelineStage, QueryFilter } from 'mongoose';
 import { randomBytes } from 'node:crypto';
 import {
+  isValidPaidPrice,
   listingProblem,
+  MIN_PAID_PRICE_BDT,
+  MIN_PAID_PRICE_USD,
   TAX_RATE,
   type Currency,
   type ListingDetails,
   type ListingType,
   type Money,
+  type PricingMode,
 } from '@arcedia/contracts';
 import { CATEGORIES, SUBCATEGORY_NAMES } from '@arcedia/demo-data';
 import { EventBus, type AuthUser } from '@arcedia/service-kit';
 import { CONFIG, type CatalogConfig } from '../config.js';
 import { RatesService } from '../currency/rates.service.js';
 import { StoreView } from '../stores/store.schema.js';
-import type { CreateProductDto, QuoteItemDto, UpdateProductDto } from './dto/product.dto.js';
+import type {
+  CreateProductDto,
+  PublishVersionDto,
+  QuoteItemDto,
+  UpdateProductDto,
+} from './dto/product.dto.js';
 import type { ProductQueryDto } from './dto/query.dto.js';
 import { LIVE, Product, type ProductDocument, type ProductStatus } from './product.schema.js';
 
@@ -119,12 +128,24 @@ export class ProductsService implements OnModuleInit {
     return this.rates.fromUsd(amountUsd, currency);
   }
 
-  /** What is stored for a price the creator typed. */
+  /** What is stored for a price the creator typed. Allows $0 for free/pwyw; paid floors checked separately. */
   private stored(price: Money | null | undefined) {
+    if (!price) return { usd: null, bdt: null };
+    if (price.amount === 0) {
+      return { usd: 0, bdt: price.currency === 'BDT' ? 0 : null };
+    }
+    const usd = this.rates.toUsd(price.amount, price.currency);
+    if (usd < 1) throw new BadRequestException('Price must be at least $0.01 USD');
     return {
-      usd: price ? this.rates.toUsd(price.amount, price.currency) : null,
-      bdt: price?.currency === 'BDT' ? price.amount : null,
+      usd,
+      bdt: price.currency === 'BDT' ? price.amount : null,
     };
+  }
+
+  private assertValidCompareAt(priceUsd: number, compareAtUsd: number | null) {
+    if (compareAtUsd !== null && compareAtUsd <= priceUsd) {
+      throw new BadRequestException('Compare-at price must be higher than the selling price');
+    }
   }
 
   /** The currency the creator chose for this listing. */
@@ -144,6 +165,8 @@ export class ProductsService implements OnModuleInit {
       price: this.money(p.priceUsd, p.priceBdt, currency),
       compareAt: this.money(p.compareAtUsd, p.compareAtBdt, currency),
       currency,
+      pricingMode: p.pricingMode ?? 'fixed',
+      bundleCount: p.bundleProductIds?.length ?? 0,
       rating: { avg: p.ratingAvg, count: p.ratingCount },
       store: { id: p.storeId, name: p.storeName, slug: p.storeSlug },
       inStock: p.totalStock > 0,
@@ -157,6 +180,13 @@ export class ProductsService implements OnModuleInit {
       subcategory: p.subcategory,
       tags: p.tags,
       images: p.images,
+      previews: p.previews ?? {},
+      assetVersion: p.assetVersion ?? '1.0.0',
+      versionHistory: p.versionHistory ?? [],
+      addons: p.addons ?? [],
+      extraRevisionPriceUsd: p.extraRevisionPriceUsd ?? null,
+      requireAcceptance: Boolean(p.requireAcceptance),
+      bundleProductIds: p.bundleProductIds ?? [],
       options: p.options,
       variants: p.variants.map((v) => ({ sku: v.sku, options: v.options, stock: v.stock })),
       taxRate: TAX_RATE,
@@ -357,7 +387,8 @@ export class ProductsService implements OnModuleInit {
     );
     try {
       return await this.products.aggregate(pipeline);
-    } catch {
+    } catch (error) {
+      if (!this.atlasSearch) throw error;
       this.atlasSearch = false;
       return this.suggest(q);
     }
@@ -382,7 +413,7 @@ export class ProductsService implements OnModuleInit {
   }
 
   async related(slug: string, currency: Currency) {
-    const product = await this.products.findOne({ slug }).lean();
+    const product = await this.products.findOne({ slug, ...LIVE }).lean();
     if (!product) throw new NotFoundException();
     const items = await this.products
       .find({ _id: { $ne: product._id }, ...LIVE, category: product.category })
@@ -396,8 +427,15 @@ export class ProductsService implements OnModuleInit {
    * Searchable text of active products, for the AI service's embeddings. With `ids`, returns
    * those products whatever their status, so the caller can drop the unpublished ones.
    */
-  async export(ids?: string[]) {
-    const filter: QueryFilter<Product> = ids?.length ? { _id: { $in: ids } } : { ...LIVE };
+  async export(ids?: string[], limit?: number, skip?: number) {
+    const filter: QueryFilter<Product> = ids?.length
+      ? { _id: { $in: ids.slice(0, 500) } }
+      : { ...LIVE };
+    const safeLimit = Math.min(
+      2000,
+      Math.max(1, Number.isFinite(limit) ? Math.floor(Number(limit)) : 2000),
+    );
+    const safeSkip = Math.max(0, Number.isFinite(skip) ? Math.floor(Number(skip)) : 0);
     const rows = await this.products
       .find(filter)
       .select({
@@ -418,6 +456,9 @@ export class ProductsService implements OnModuleInit {
         storeSuspended: 1,
         updatedAt: 1,
       })
+      .sort({ _id: 1 })
+      .skip(safeSkip)
+      .limit(safeLimit)
       .lean();
     return rows.map(({ _id, storeSuspended, status, ...rest }) => ({
       id: _id,
@@ -458,6 +499,9 @@ export class ProductsService implements OnModuleInit {
         category: product.category,
         deliveryDays: product.details.deliveryDays,
         revisions: product.details.revisions,
+        license: product.details.license,
+        assetVersion: product.assetVersion ?? '1.0.0',
+        requireAcceptance: Boolean(product.requireAcceptance),
         unitPriceUsd: product.priceUsd,
         unitPriceBdt: product.priceBdt ?? null,
       };
@@ -497,6 +541,7 @@ export class ProductsService implements OnModuleInit {
       )
         .toUpperCase()
         .replace(/[^A-Z0-9-]/g, '');
+      if (sku.length < 2) throw new BadRequestException('SKU must contain at least 2 characters');
       if (skus.has(sku)) throw new BadRequestException(`Duplicate SKU ${sku}`);
       skus.add(sku);
       return { sku, options: v.options, stock: v.stock };
@@ -524,9 +569,36 @@ export class ProductsService implements OnModuleInit {
     return this.detail(product, this.ownCurrency(product));
   }
 
+  private assertValidPricing(mode: PricingMode, price: { amount: number; currency: Currency }) {
+    if (mode === 'free') {
+      if (price.amount !== 0) throw new BadRequestException('Free listings must be priced at 0');
+      return;
+    }
+    if (mode === 'pwyw') {
+      if (price.amount === 0) return;
+      if (!isValidPaidPrice(price.amount, price.currency)) {
+        throw new BadRequestException(
+          'Pay-What-You-Want suggested price must be 0 or meet the paid minimum price floor',
+        );
+      }
+      return;
+    }
+    if (!isValidPaidPrice(price.amount, price.currency)) {
+      const floor =
+        price.currency === 'BDT'
+          ? `৳${MIN_PAID_PRICE_BDT / 100}`
+          : `$${(MIN_PAID_PRICE_USD / 100).toFixed(2)}`;
+      throw new BadRequestException(
+        `Paid listings must be at least ${floor} to prevent negative-margin processing fees (use Free or Pay-What-You-Want for $0 items)`,
+      );
+    }
+  }
+
   async create(dto: CreateProductDto, user: AuthUser) {
     if (!user.storeId) throw new ForbiddenException('Open a store first');
     this.checkRules(dto.listingType, dto.category, dto.details);
+    const pricingMode: PricingMode = dto.pricingMode ?? 'fixed';
+    this.assertValidPricing(pricingMode, dto.price);
     const store = await this.stores.findById(user.storeId).lean();
     if (!store) throw new ConflictException('Store is not ready yet, try again in a few seconds');
     if (store.suspended) throw new ForbiddenException('This store is suspended');
@@ -534,6 +606,7 @@ export class ProductsService implements OnModuleInit {
     const variants = this.normaliseVariants(dto.variants, slug);
     const price = this.stored(dto.price);
     const compareAt = this.stored(dto.compareAt);
+    if (pricingMode === 'fixed') this.assertValidCompareAt(price.usd!, compareAt.usd);
     try {
       const product = await this.products.create({
         storeId: store._id,
@@ -548,6 +621,20 @@ export class ProductsService implements OnModuleInit {
         subcategory: dto.subcategory,
         tags: dto.tags ?? [],
         images: dto.images,
+        previews: dto.previews ?? {},
+        assetVersion: dto.assetVersion ?? '1.0.0',
+        versionHistory: [
+          {
+            version: dto.assetVersion ?? '1.0.0',
+            changelog: 'Initial release',
+            releasedAt: new Date(),
+          },
+        ],
+        addons: dto.addons ?? [],
+        extraRevisionPriceUsd: dto.extraRevisionPriceUsd ?? null,
+        requireAcceptance: Boolean(dto.requireAcceptance),
+        pricingMode,
+        bundleProductIds: dto.bundleProductIds ?? [],
         priceUsd: price.usd!,
         priceBdt: price.bdt,
         compareAtUsd: compareAt.usd,
@@ -570,6 +657,12 @@ export class ProductsService implements OnModuleInit {
     const product = await this.owned(id, user);
     if (product.status === 'blocked')
       throw new ForbiddenException('This product was blocked by moderation');
+    if (!user.roles.includes('admin')) {
+      const store = await this.stores.findById(product.storeId).lean();
+      if (product.storeSuspended || store?.suspended) {
+        throw new ForbiddenException('This store is suspended');
+      }
+    }
     const wasActive = product.status === 'active';
     const oldPrice = product.priceUsd;
 
@@ -580,14 +673,29 @@ export class ProductsService implements OnModuleInit {
       Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)),
     );
     if (price) {
+      this.assertValidPricing((product.pricingMode ?? 'fixed') as PricingMode, price);
       const next = this.stored(price);
       product.priceUsd = next.usd!;
       product.priceBdt = next.bdt;
+    } else {
+      // Re-validate effective price when pricingMode changes without resending price.
+      const effectiveCurrency = this.ownCurrency(product);
+      const effectiveAmount =
+        effectiveCurrency === 'BDT' && product.priceBdt != null
+          ? product.priceBdt
+          : product.priceUsd;
+      this.assertValidPricing((product.pricingMode ?? 'fixed') as PricingMode, {
+        amount: effectiveAmount,
+        currency: effectiveCurrency,
+      });
     }
     if (compareAt !== undefined) {
       const next = this.stored(compareAt);
       product.compareAtUsd = next.usd;
       product.compareAtBdt = next.bdt;
+    }
+    if ((product.pricingMode ?? 'fixed') === 'fixed') {
+      this.assertValidCompareAt(product.priceUsd, product.compareAtUsd ?? null);
     }
     if (variants) {
       product.variants = this.normaliseVariants(variants, product.slug) as never;
@@ -628,10 +736,38 @@ export class ProductsService implements OnModuleInit {
     return this.detail(product.toObject(), this.ownCurrency(product));
   }
 
+  /** BIZ-10: Publishes a new semantic asset version with changelog and notifies past buyers. */
+  async publishVersion(id: string, dto: PublishVersionDto, user: AuthUser) {
+    const product = await this.owned(id, user);
+    if (product.status === 'blocked')
+      throw new ForbiddenException('This product was blocked by moderation');
+    if (!user.roles.includes('admin')) {
+      const store = await this.stores.findById(product.storeId).lean();
+      if (product.storeSuspended || store?.suspended) {
+        throw new ForbiddenException('This store is suspended');
+      }
+    }
+    product.assetVersion = dto.version.trim();
+    product.versionHistory = [
+      { version: dto.version.trim(), changelog: dto.changelog.trim(), releasedAt: new Date() },
+      ...(product.versionHistory ?? []),
+    ].slice(0, 50);
+    await product.save();
+    await this.bus.publish('product.version_released', {
+      productId: product._id,
+      storeId: product.storeId,
+      title: product.title,
+      version: product.assetVersion,
+      changelog: dto.changelog.trim(),
+    });
+    return this.detail(product.toObject(), this.ownCurrency(product));
+  }
+
   private publishPublished(product: Product) {
     return this.bus.publish('product.published', {
       productId: product._id,
       storeId: product.storeId,
+      slug: product.slug,
       title: product.title,
       category: product.category,
       priceUsd: product.priceUsd,
@@ -682,13 +818,34 @@ export class ProductsService implements OnModuleInit {
   // ---------- event projections ----------
 
   async applyRating(productId: string, rating: number) {
-    const product = await this.products.findById(productId, { ratingAvg: 1, ratingCount: 1 });
-    if (!product) return;
-    const count = product.ratingCount + 1;
-    const avg = (product.ratingAvg * product.ratingCount + rating) / count;
-    await this.products.updateOne(
-      { _id: productId },
-      { ratingCount: count, ratingAvg: Math.round(avg * 100) / 100 },
-    );
+    // Atomic MongoDB aggregation-pipeline update prevents lost updates under concurrent reviews.
+    await this.products.updateOne({ _id: productId }, [
+      {
+        $set: {
+          ratingAvg: {
+            $round: [
+              {
+                $divide: [
+                  {
+                    $add: [
+                      {
+                        $multiply: [
+                          { $ifNull: ['$ratingAvg', 0] },
+                          { $ifNull: ['$ratingCount', 0] },
+                        ],
+                      },
+                      rating,
+                    ],
+                  },
+                  { $add: [{ $ifNull: ['$ratingCount', 0] }, 1] },
+                ],
+              },
+              2,
+            ],
+          },
+          ratingCount: { $add: [{ $ifNull: ['$ratingCount', 0] }, 1] },
+        },
+      },
+    ]);
   }
 }

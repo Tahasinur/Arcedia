@@ -24,6 +24,22 @@ export class DeliveryDto implements Delivery {
 
 export class CheckoutQuoteDto {
   @ApiProperty({ enum: CURRENCIES }) @IsIn(CURRENCIES) currency: Currency;
+
+  @ApiPropertyOptional({ example: 'LAUNCH20' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() || undefined : value))
+  @IsString()
+  @MaxLength(32)
+  couponCode?: string;
+
+  @ApiPropertyOptional({ example: 'BD', description: 'Optional ISO-3166 country for regional VAT' })
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() || undefined : value,
+  )
+  @IsString()
+  @MaxLength(2)
+  country?: string;
 }
 
 export class CheckoutDto extends CheckoutQuoteDto {

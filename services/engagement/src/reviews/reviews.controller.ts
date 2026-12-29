@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiProperty,
@@ -6,9 +15,25 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
-import { IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 import { CurrentUser, Public, Roles, type AuthUser } from '@arcedia/service-kit';
 import { ReviewsService } from './reviews.service.js';
+
+class ReviewQueryDto {
+  @ApiPropertyOptional({ enum: ['recent', 'helpful', 'rating'] })
+  @IsOptional()
+  @IsIn(['recent', 'helpful', 'rating'])
+  sort?: 'recent' | 'helpful' | 'rating';
+
+  @ApiPropertyOptional({ default: 1, maximum: 200 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  page?: number;
+}
 
 class CreateReviewDto {
   @ApiProperty() @IsString() productId: string;
@@ -29,12 +54,8 @@ export class ReviewsController {
   @Public()
   @Get('reviews/products/:productId')
   @ApiQuery({ name: 'sort', enum: ['recent', 'helpful', 'rating'], required: false })
-  forProduct(
-    @Param('productId') productId: string,
-    @Query('sort') sort?: 'recent' | 'helpful' | 'rating',
-    @Query('page') page?: string,
-  ) {
-    return this.reviews.forProduct(productId, sort, Math.max(1, Number(page) || 1));
+  forProduct(@Param('productId') productId: string, @Query() query: ReviewQueryDto) {
+    return this.reviews.forProduct(productId, query.sort ?? 'recent', query.page ?? 1);
   }
 
   @Public()
@@ -68,6 +89,7 @@ export class ReviewsController {
   @Roles('seller')
   @Get('seller/reviews')
   forStore(@CurrentUser() user: AuthUser) {
-    return this.reviews.forStore(user.storeId!);
+    if (!user.storeId) throw new ForbiddenException('Open a store first');
+    return this.reviews.forStore(user.storeId);
   }
 }

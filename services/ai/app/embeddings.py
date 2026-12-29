@@ -233,12 +233,15 @@ class GeminiEmbedder:
             batch = texts[start : start + 20]
             for attempt in range(6):
                 try:
-                    res = await self.client.aio.models.embed_content(
-                        model=self.model,
-                        contents=batch,
-                        config=types.EmbedContentConfig(
-                            task_type=task, output_dimensionality=self.dims
+                    res = await asyncio.wait_for(
+                        self.client.aio.models.embed_content(
+                            model=self.model,
+                            contents=batch,
+                            config=types.EmbedContentConfig(
+                                task_type=task, output_dimensionality=self.dims
+                            ),
                         ),
+                        timeout=15.0,
                     )
                     break
                 except Exception as error:

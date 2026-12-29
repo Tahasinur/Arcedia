@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
 import { developmentFlag } from './config.js';
+import { ErrorTrackingFilter, initErrorTracking } from './error-tracking.js';
 import { HealthRegistry } from './health/health.js';
 import { metricsMiddleware } from './metrics.js';
 
@@ -19,7 +20,9 @@ export interface ServiceOptions {
 
 /** Applies the conventions every Arcedia service shares. */
 export function configureService(app: INestApplication, options: ServiceOptions) {
+  initErrorTracking(options.name);
   app.get(HealthRegistry).service = options.name;
+  app.useGlobalFilters(new ErrorTrackingFilter(options.name));
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );

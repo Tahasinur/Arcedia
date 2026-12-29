@@ -22,7 +22,6 @@ FROM node:22-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /app ./
-COPY deploy/api/server.mjs ./deploy/api/server.mjs
 USER node
 EXPOSE 4000
 # A single process: keep the heap below the 512 MB of the free instance.

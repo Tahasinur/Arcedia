@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 
 from .auth import User
 from .clients import Services
@@ -10,12 +11,17 @@ from .embeddings import Embedder
 from .vectors import SearchFilter, VectorStore
 
 log = logging.getLogger("ai.search")
+MAX_PRICE_MINOR = 1_000_000_000_000
 
 
 def to_usd_cents(amount: float, currency: str, usd_to_bdt: float) -> int:
     """Converts minor units (taka or dollars x100, as the catalog uses) to USD cents."""
+    if not math.isfinite(amount) or amount < 0 or amount > MAX_PRICE_MINOR:
+        raise ValueError("price filter out of range")
     if currency == "USD":
         return int(amount)
+    if not math.isfinite(usd_to_bdt) or usd_to_bdt <= 0:
+        raise ValueError("invalid exchange rate")
     return int(amount / usd_to_bdt)
 
 
@@ -78,7 +84,8 @@ class SearchService:
         orders = await self.services.my_orders(user.token)
         bought = [i.get("productId") for o in orders for i in o.get("items", [])]
         seeds = list(dict.fromkeys([*wished, *[b for b in bought if b]]))[:30]
-        vectors = [d["vector"] for i in seeds if (d := await self.store.get(i))]
+        docs_by_id = await self.store.get_many(seeds)
+        vectors = [docs_by_id[i]["vector"] for i in seeds if i in docs_by_id]
         if not vectors:
             return {"basedOn": 0, "items": await self.services.bestsellers(currency, limit)}
         centroid = [sum(col) / len(vectors) for col in zip(*vectors, strict=True)]

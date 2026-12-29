@@ -24,6 +24,7 @@ def jwks() -> jwt.PyJWKClient:
             settings().jwks_url,
             cache_keys=True,
             lifespan=3600,
+            timeout=5,
             headers={"x-internal-key": settings().internal_key},
         )
     return _jwks

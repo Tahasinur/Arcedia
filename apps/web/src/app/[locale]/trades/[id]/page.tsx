@@ -1,14 +1,21 @@
+import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { LiveTrade } from '@/components/trade/LiveTrade';
 import { Timeline } from '@/components/trade/Timeline';
 import { TradeActions } from '@/components/trade/TradeActions';
+import { TradeFilesPanel } from '@/components/trade/TradeFilesPanel';
 import { TradeHeader } from '@/components/trade/TradeHeader';
 import { Link } from '@/i18n/navigation';
 import { api, ApiError } from '@/lib/api';
 import { money } from '@/lib/format';
 import { requireUser } from '@/lib/guard';
 import type { TradeDetail } from '@/lib/types';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('tracking');
+  return { title: t('title') };
+}
 
 /** One trade, seen by its buyer, its creator or an admin. */
 export default async function TradePage({ params }: PageProps<'/[locale]/trades/[id]'>) {
@@ -53,9 +60,6 @@ export default async function TradePage({ params }: PageProps<'/[locale]/trades/
                 revisionsLeft={trade.revisionsLeft}
               />
             )}
-            {['in_progress', 'reviewing'].includes(trade.state) && (
-              <p className="text-sm text-stone-500">{t('noFiles')}</p>
-            )}
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium">
               {trade.disputeId && (
                 <Link
@@ -80,6 +84,7 @@ export default async function TradePage({ params }: PageProps<'/[locale]/trades/
               )}
             </div>
           </section>
+          <TradeFilesPanel trade={trade} />
           {trade.brief && (
             <section className="card p-6">
               <h2 className="text-lg font-semibold">{t('brief')}</h2>

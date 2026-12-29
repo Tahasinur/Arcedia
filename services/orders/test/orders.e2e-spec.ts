@@ -176,6 +176,40 @@ describe('Orders service (e2e)', () => {
       );
     });
 
+    it('prevents duplicate orders when two checkouts race on the same cart and honors Idempotency-Key', async () => {
+      const auth = { Authorization: `Bearer ${buyer}` };
+      await addItem('ICONS', 1, auth).expect(204);
+      const beforeCount = Number(
+        (await db.query<{ c: string }>('SELECT count(*) AS c FROM orders')).rows[0].c,
+      );
+      const [first, second] = await Promise.all([
+        http().post('/checkout').set(auth).send({ currency: 'USD', delivery: DELIVERY }),
+        http().post('/checkout').set(auth).send({ currency: 'USD', delivery: DELIVERY }),
+      ]);
+      const statuses = [first.status, second.status].sort((a, b) => a - b);
+      expect(statuses[0]).toBe(201);
+      expect([400, 409]).toContain(statuses[1]);
+      const afterCount = Number(
+        (await db.query<{ c: string }>('SELECT count(*) AS c FROM orders')).rows[0].c,
+      );
+      expect(afterCount).toBe(beforeCount + 1);
+
+      // Idempotency-Key returns the same order on network retry without creating a second one.
+      const idemKey = `idem-${randomUUID()}`;
+      await addItem('ICONS', 1, auth).expect(204);
+      const created = await http()
+        .post('/checkout')
+        .set({ ...auth, 'idempotency-key': idemKey })
+        .send({ currency: 'USD', delivery: DELIVERY })
+        .expect(201);
+      const replayed = await http()
+        .post('/checkout')
+        .set({ ...auth, 'idempotency-key': idemKey })
+        .send({ currency: 'USD', delivery: DELIVERY })
+        .expect(201);
+      expect(replayed.body.id).toBe(created.body.id);
+    });
+
     it('refuses to sell what is no longer in stock', async () => {
       await addItem('MUSIC', 3, { Authorization: `Bearer ${buyer}` }).expect(204);
       catalogStock.set('MUSIC', 1);
@@ -413,6 +447,171 @@ describe('Orders service (e2e)', () => {
         .expect(200);
       expect(res.body.sellers).toHaveLength(2);
       expect(res.body.total).toBe(order.total);
+    });
+  });
+
+  describe('Sprint 3 integrity, bigint & analytics regressions', () => {
+    it('rejects non-UUID x-cart-id with 400 (API-08) and handles concurrent cart adds atomically (FUN-12)', async () => {
+      await http().get('/cart').set('x-cart-id', 'not-a-uuid').expect(400);
+
+      const cartId = '0f3a5c1e-7777-4a1b-8c1d-000000000077';
+      await Promise.all([
+        addItem('TILES', 1, { 'x-cart-id': cartId }).expect(204),
+        addItem('TILES', 1, { 'x-cart-id': cartId }).expect(204),
+      ]);
+      const cart = await http().get('/cart').set('x-cart-id', cartId).expect(200);
+      expect(cart.body.count).toBe(2);
+    });
+
+    it('reduces commission proportionally on partial refund, emits status_changed on full refund, and stores bigint > 2^31 (FUN-08, FUN-11, DATA-03)', async () => {
+      const order = await placeOrder(buyer);
+      await orders.markPaid(order.id);
+      const so = order.sellerOrders[0];
+      const before = so.commission;
+      await orders.applyRefund(so.id, Math.floor(so.total / 2));
+      const mid = await http().get(`/orders/${order.id}`).set('Authorization', `Bearer ${buyer}`);
+      const midSo = mid.body.sellerOrders.find((s: { id: string }) => s.id === so.id);
+      expect(midSo.commission).toBeLessThan(before);
+      expect(midSo.commission).toBeGreaterThan(0);
+
+      await orders.applyRefund(so.id, so.total);
+      const after = await http().get(`/orders/${order.id}`).set('Authorization', `Bearer ${buyer}`);
+      const afterSo = after.body.sellerOrders.find((s: { id: string }) => s.id === so.id);
+      expect(afterSo.commission).toBe(0);
+      expect(afterSo.status).toBe('refunded');
+      const types = await outboxTypes(order.id);
+      expect(types).toContain('seller_order.status_changed');
+
+      const { POOL } = await import('../src/db/database.module.js');
+      const bigAmount = 2_500_000_000;
+      const { rows } = await app
+        .get(POOL)
+        .query<{ total: string }>(`UPDATE orders SET total = $2 WHERE id = $1 RETURNING total`, [
+          order.id,
+          bigAmount,
+        ]);
+      expect(Number(rows[0].total)).toBe(bigAmount);
+    });
+
+    it('returns the same order cleanly when concurrent checkouts share an Idempotency-Key (FUN-06)', async () => {
+      const auth = { Authorization: `Bearer ${buyer}` };
+      await addItem('TILES', 1, auth).expect(204);
+      const idemKey = 'idem-concurrent-race-001';
+      const [r1, r2] = await Promise.all([
+        http()
+          .post('/checkout')
+          .set({ ...auth, 'Idempotency-Key': idemKey })
+          .send({ currency: 'USD', delivery: DELIVERY }),
+        http()
+          .post('/checkout')
+          .set({ ...auth, 'Idempotency-Key': idemKey })
+          .send({ currency: 'USD', delivery: DELIVERY }),
+      ]);
+      expect(r1.status).toBe(201);
+      expect(r2.status).toBe(201);
+      expect(r1.body.id).toBe(r2.body.id);
+    });
+
+    it('isolates per-line commission briefs (BIZ-02) and generates a signed PDF Tax Invoice (BIZ-11)', async () => {
+      const auth = { Authorization: `Bearer ${buyer}` };
+      await addItem('CUSTOM-HERO', 1, auth).expect(204);
+      const customBrief = 'Draw a pixelated lighthouse keeper holding a glowing lantern.';
+      await http()
+        .patch('/cart/items/CUSTOM-HERO/brief')
+        .set(auth)
+        .send({ brief: customBrief, referenceUrls: ['https://example.com/ref-1.png'] })
+        .expect(204);
+
+      const { body: placed } = await http()
+        .post('/checkout')
+        .set(auth)
+        .send({ currency: 'USD', delivery: { email: DELIVERY.email } })
+        .expect(201);
+
+      const internal = await http()
+        .get(`/internal/orders/${placed.id}`)
+        .set('x-internal-key', 'dev-internal-key')
+        .expect(200);
+      expect(internal.body.sellers[0].line.brief).toBe(customBrief);
+      expect(internal.body.sellers[0].line.referenceUrls).toEqual([
+        'https://example.com/ref-1.png',
+      ]);
+
+      const pdfRes = await http()
+        .get(`/orders/${placed.id}/invoice.pdf`)
+        .set(auth)
+        .buffer(true)
+        .parse((res, cb) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c) => chunks.push(Buffer.from(c)));
+          res.on('end', () => cb(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect(pdfRes.headers['content-type']).toContain('application/pdf');
+      const pdfText = (pdfRes.body as Buffer).toString('latin1');
+      expect(pdfText.startsWith('%PDF-1.4\n')).toBe(true);
+      expect(pdfText).toContain(`Tax Invoice #${placed.number}`);
+      expect(pdfText).toContain('%%EOF');
+    });
+
+    it('blocks unverified buyers at checkout (BIZ-09) and applies seller promo coupons atomically (BIZ-14)', async () => {
+      const { SignJWT } = await import('jose');
+      const { privateKey } = await import('./setup-env.js');
+      const unverifiedToken = await new SignJWT({
+        sub: OTHER,
+        email: 'unverified@example.com',
+        name: 'Unverified Buyer',
+        roles: ['buyer'],
+        emailVerified: false,
+      })
+        .setProtectedHeader({ alg: 'RS256', kid: 'test' })
+        .setIssuer('arcedia-identity')
+        .setAudience('arcedia')
+        .setExpirationTime('10m')
+        .sign(privateKey);
+
+      await http()
+        .post('/checkout')
+        .set('Authorization', `Bearer ${unverifiedToken}`)
+        .send({ currency: 'USD', delivery: DELIVERY })
+        .expect(403);
+
+      const sellerA = await token(OTHER, ['buyer', 'seller'], STORE_A);
+      await http()
+        .post('/seller/coupons')
+        .set('Authorization', `Bearer ${sellerA}`)
+        .send({ code: 'INDIE20', discountType: 'percent', discountValue: 20, maxUses: 1 })
+        .expect(201);
+
+      const auth = { Authorization: `Bearer ${buyer}` };
+      await addItem('TILES', 1, auth).expect(204);
+      const quote = await http()
+        .post('/checkout/quote')
+        .set(auth)
+        .send({ currency: 'USD', couponCode: 'INDIE20', country: 'DE' })
+        .expect(200);
+      expect(quote.body).toMatchObject({
+        subtotal: 2500,
+        couponCode: 'INDIE20',
+        discount: 500,
+        total: 2000,
+      });
+      expect(quote.body.tax).toBeGreaterThan(0);
+
+      const placed = await http()
+        .post('/checkout')
+        .set(auth)
+        .send({ currency: 'USD', delivery: DELIVERY, couponCode: 'INDIE20' })
+        .expect(201);
+      expect(placed.body).toMatchObject({ subtotal: 2500, total: 2000 });
+
+      // Second use exceeds maxUses=1 and is rejected
+      await addItem('TILES', 1, auth).expect(204);
+      await http()
+        .post('/checkout')
+        .set(auth)
+        .send({ currency: 'USD', delivery: DELIVERY, couponCode: 'INDIE20' })
+        .expect(400);
     });
   });
 });

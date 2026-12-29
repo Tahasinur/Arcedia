@@ -54,10 +54,17 @@ describe('Gateway (e2e)', () => {
     process.env.GATEWAY_ORDERS_URL = 'http://127.0.0.1:1';
     process.env.BREAKER_THRESHOLD = '2';
     process.env.RATE_LIMIT_AUTH = '3';
-    process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/12';
+    process.env.REDIS_URL ??= process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/12';
     process.env.LOG_LEVEL = 'silent';
-    // TEST_REDIS_URL=disabled runs the suite with the in-process rate limiter.
-    if (redisEnabled(process.env.REDIS_URL)) await new Redis(process.env.REDIS_URL).flushdb();
+    // REDIS_URL=disabled (or TEST_REDIS_URL=disabled) runs the suite with the in-process rate limiter.
+    if (redisEnabled(process.env.REDIS_URL)) {
+      const r = new Redis(process.env.REDIS_URL);
+      try {
+        await r.flushdb();
+      } finally {
+        r.disconnect();
+      }
+    }
 
     const { AppModule } = await import('../src/app.module.js');
     const { configureGateway } = await import('../src/setup.js');
@@ -67,7 +74,7 @@ describe('Gateway (e2e)', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    await app?.close();
     servers.forEach((s) => s.close());
   });
 

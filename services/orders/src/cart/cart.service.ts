@@ -13,6 +13,7 @@ export interface CartOwner {
 }
 
 const MAX_QUANTITY = 20;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const OWN_LISTING = 'You cannot buy your own listing';
 
 const whyNot = (line?: QuoteLine) =>
@@ -32,6 +33,9 @@ export class CartService {
    * cart are merged into the account cart and the guest cart is removed.
    */
   async resolve({ userId, guestCartId }: CartOwner): Promise<string> {
+    if (guestCartId && !UUID_RE.test(guestCartId)) {
+      throw new BadRequestException('Invalid cart id');
+    }
     if (!userId) {
       if (!guestCartId) throw new BadRequestException('Missing cart id');
       await this.db.insert(carts).values({ id: guestCartId }).onConflictDoNothing();
@@ -91,7 +95,23 @@ export class CartService {
         count: 0,
       };
     const [quote, rate] = await Promise.all([this.catalog.quote(items), this.catalog.usdToBdt()]);
-    return { currency, ...priceLines(quote, currency, rate) };
+    const priced = priceLines(quote, currency, rate);
+    const byKey = new Map(items.map((i) => [`${i.productId}:${i.sku}`, i]));
+    return {
+      currency,
+      ...priced,
+      stores: priced.stores.map((s) => ({
+        ...s,
+        lines: s.lines.map((l) => {
+          const ci = byKey.get(`${l.productId}:${l.sku}`);
+          return {
+            ...l,
+            brief: ci?.brief ?? null,
+            referenceUrls: ci?.referenceUrls ?? [],
+          };
+        }),
+      })),
+    };
   }
 
   async add(
@@ -100,6 +120,8 @@ export class CartService {
     sku: string,
     quantity: number,
     ownStoreId?: string | null,
+    brief?: string,
+    referenceUrls?: string[],
   ) {
     const [existing] = await this.db
       .select()
@@ -110,10 +132,48 @@ export class CartService {
     if (!line?.title) throw new BadRequestException('This listing is not available');
     if (!line.available) throw new BadRequestException(whyNot(line));
     if (ownStoreId && line.storeId === ownStoreId) throw new BadRequestException(OWN_LISTING);
+    // Atomic increment prevents lost updates under concurrent add-to-cart clicks, bounded by
+    // live available stock and MAX_QUANTITY (and 1 for commissions).
+    const cap =
+      line.listingType === 'commission'
+        ? 1
+        : Math.min(MAX_QUANTITY, Math.max(1, line.stock ?? MAX_QUANTITY));
+    const trimmedBrief = brief?.trim() || null;
+    const refs = referenceUrls?.slice(0, 8) ?? [];
     await this.db
       .insert(cartItems)
-      .values({ cartId, productId, sku, quantity: wanted })
-      .onConflictDoUpdate({ target: [cartItems.cartId, cartItems.sku], set: { quantity: wanted } });
+      .values({
+        cartId,
+        productId,
+        sku,
+        quantity: Math.min(quantity, cap),
+        brief: trimmedBrief,
+        referenceUrls: refs,
+      })
+      .onConflictDoUpdate({
+        target: [cartItems.cartId, cartItems.sku],
+        set: {
+          quantity: sql`LEAST(${cartItems.quantity} + ${quantity}, ${cap})`,
+          ...(trimmedBrief !== null && { brief: trimmedBrief }),
+          ...(referenceUrls !== undefined && { referenceUrls: refs }),
+        },
+      });
+    await this.touch(cartId);
+  }
+
+  async setLineBrief(cartId: string, sku: string, brief?: string, referenceUrls?: string[]) {
+    const [item] = await this.db
+      .select()
+      .from(cartItems)
+      .where(and(eq(cartItems.cartId, cartId), eq(cartItems.sku, sku)));
+    if (!item) throw new BadRequestException('Item not in cart');
+    await this.db
+      .update(cartItems)
+      .set({
+        ...(brief !== undefined && { brief: brief.trim() || null }),
+        ...(referenceUrls !== undefined && { referenceUrls: referenceUrls.slice(0, 8) }),
+      })
+      .where(and(eq(cartItems.cartId, cartId), eq(cartItems.sku, sku)));
     await this.touch(cartId);
   }
 

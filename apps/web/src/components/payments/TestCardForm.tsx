@@ -53,6 +53,7 @@ export function TestCardForm({
   const [holder, setHolder] = useState('');
   const [save, setSave] = useState(true);
   const [flipped, setFlipped] = useState(false);
+  const [expiryError, setExpiryError] = useState('');
   const brand = brandOf(number);
 
   return (
@@ -61,6 +62,11 @@ export function TestCardForm({
       onSubmit={(e) => {
         e.preventDefault();
         const [mm, yy] = expiry.split('/').map(Number);
+        if (!Number.isInteger(mm) || mm < 1 || mm > 12 || !Number.isInteger(yy)) {
+          setExpiryError(t('invalidExpiry'));
+          return;
+        }
+        setExpiryError('');
         onSubmit({ number, expMonth: mm, expYear: yy, cvc }, allowSave && save);
       }}
     >
@@ -73,7 +79,7 @@ export function TestCardForm({
             <CardFace
               brand={brand}
               number={number}
-              expiry={expiry || 'MM/AA'}
+              expiry={expiry || t('expiryPlaceholder')}
               holder={holder || t('holderPlaceholder')}
             />
           </div>
@@ -99,7 +105,7 @@ export function TestCardForm({
               key={card}
               type="button"
               onClick={() => setNumber(card)}
-              className="rounded-full bg-white px-2.5 py-1 font-mono ring-1 ring-sky-200 transition hover:-translate-y-0.5 hover:ring-sky-400"
+              className="min-h-[36px] rounded-full bg-white px-3 py-1.5 font-mono ring-1 ring-sky-200 transition hover:-translate-y-0.5 hover:ring-sky-400"
             >
               •••• {card.slice(-4)} <span className="font-sans text-stone-500">{t(result)}</span>
             </button>
@@ -143,13 +149,22 @@ export function TestCardForm({
           <input
             id="cc-exp"
             value={expiry}
-            onChange={(e) => setExpiry(expiryMask(e.target.value))}
+            onChange={(e) => {
+              setExpiry(expiryMask(e.target.value));
+              if (expiryError) setExpiryError('');
+            }}
             inputMode="numeric"
             autoComplete="cc-exp"
+            placeholder={t('expiryPlaceholder')}
             required
-            pattern="\d{2}/\d{2}"
+            pattern="(0[1-9]|1[0-2])/\d{2}"
             className="field font-mono"
           />
+          {expiryError && (
+            <p className="mt-1 text-xs text-rose-600" role="alert">
+              {expiryError}
+            </p>
+          )}
         </div>
         <div>
           <label className="label" htmlFor="cc-cvc">

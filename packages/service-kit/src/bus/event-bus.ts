@@ -36,6 +36,7 @@ type XReadGroupReply = [string, [string, string[]][]][] | null;
 
 const PROCESSED_TTL_SECONDS = 7 * 24 * 3600;
 const MEMORY_PROCESSED_MAX = 10_000;
+const CLAIM_IDLE_MS = 60_000;
 
 /**
  * Buses of every service in this process when Redis is off. Kept on globalThis so services
@@ -44,14 +45,11 @@ const MEMORY_PROCESSED_MAX = 10_000;
 const memoryBuses: Set<EventBus> = ((globalThis as any).__arcediaMemoryBuses ??= new Set());
 
 /**
- * Redis Streams event bus. Without Redis (see `redisEnabled`) events go straight to the
- * handlers of every bus in this process, with the same once-per-id and retry rules, but
- * nothing survives a restart.
- *
  * Redis Streams event bus. Every service reads the shared stream through its own consumer
  * group, so each event reaches every interested service once and survives restarts.
  * Delivery is at least once: handlers run once per event id (tracked in Redis) and
- * failures are retried, then moved to `<stream>:dlq`.
+ * failures are retried, then moved to `<stream>:dlq`. Without Redis (see `redisEnabled`),
+ * events dispatch directly to in-process listeners with the same idempotency and retry rules.
  */
 @Injectable()
 export class EventBus implements OnApplicationBootstrap, OnModuleDestroy {
@@ -66,6 +64,8 @@ export class EventBus implements OnApplicationBootstrap, OnModuleDestroy {
   private loop?: Promise<void>;
   private readonly memory: boolean;
   private readonly processed = new Set<string>();
+  private readonly inFlight = new Set<string>();
+  private readonly retryTimers = new Set<NodeJS.Timeout>();
 
   constructor(@Inject(EVENT_BUS_OPTIONS) private readonly options: EventBusOptions) {
     this.stream = options.stream ?? EVENTS_STREAM;
@@ -75,7 +75,10 @@ export class EventBus implements OnApplicationBootstrap, OnModuleDestroy {
 
   private get redis(): Redis {
     // RESP2 keeps XREADGROUP replies as nested arrays.
-    this.writer ??= new Redis(this.options.redisUrl, { protocol: 2, maxRetriesPerRequest: 3 });
+    if (!this.writer) {
+      this.writer = new Redis(this.options.redisUrl, { protocol: 2, maxRetriesPerRequest: 3 });
+      this.writer.on('error', (error) => this.logger.warn(`redis writer error: ${error.message}`));
+    }
     return this.writer;
   }
 
@@ -127,7 +130,10 @@ export class EventBus implements OnApplicationBootstrap, OnModuleDestroy {
   /** In-memory delivery (Redis off): runs the handlers once per event id, with retries. */
   async deliver(event: EventEnvelope, attempt = 1): Promise<void> {
     const handlers = this.handlers.get(event.type) ?? [];
-    if (handlers.length === 0 || this.processed.has(event.id)) return;
+    if (handlers.length === 0 || this.processed.has(event.id) || this.inFlight.has(event.id)) {
+      return;
+    }
+    this.inFlight.add(event.id);
     try {
       for (const handler of handlers) await handler(event);
       this.processed.add(event.id);
@@ -141,8 +147,15 @@ export class EventBus implements OnApplicationBootstrap, OnModuleDestroy {
         this.logger.error(`${event.type} dropped after ${attempt} attempts (${event.id})`);
         return;
       }
-      const timer = setTimeout(() => void this.deliver(event, attempt + 1), 1000 * attempt);
+      const delayMs = Math.min(30_000, 1000 * 2 ** (attempt - 1));
+      const timer = setTimeout(() => {
+        this.retryTimers.delete(timer);
+        void this.deliver(event, attempt + 1);
+      }, delayMs);
+      this.retryTimers.add(timer);
       timer.unref();
+    } finally {
+      this.inFlight.delete(event.id);
     }
   }
 
@@ -179,7 +192,10 @@ export class EventBus implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   async poll(pending = false): Promise<number> {
-    this.reader ??= new Redis(this.options.redisUrl, { protocol: 2, maxRetriesPerRequest: null });
+    if (!this.reader) {
+      this.reader = new Redis(this.options.redisUrl, { protocol: 2, maxRetriesPerRequest: null });
+      this.reader.on('error', (error) => this.logger.warn(`redis reader error: ${error.message}`));
+    }
     const args: (string | number)[] = ['GROUP', this.options.service, this.consumer, 'COUNT', 50];
     if (!pending) args.push('BLOCK', this.options.blockMs ?? 20_000);
     args.push('STREAMS', this.stream, pending ? '0' : '>');
@@ -188,11 +204,33 @@ export class EventBus implements OnApplicationBootstrap, OnModuleDestroy {
     for (const [, entries] of reply ?? []) {
       for (const [id, fields] of entries) {
         const flat = fields ?? [];
-        await this.dispatch(id, flat[flat.indexOf('event') + 1]);
+        const idx = flat.indexOf('event');
+        await this.dispatch(id, idx >= 0 ? flat[idx + 1] : undefined);
         count += 1;
       }
     }
     return count;
+  }
+
+  /** Reclaims pending entries abandoned by crashed consumers (previous PIDs/replicas). */
+  async reclaimIdle(minIdleMs = CLAIM_IDLE_MS): Promise<number> {
+    const reply = (await this.redis.call(
+      'XAUTOCLAIM',
+      this.stream,
+      this.options.service,
+      this.consumer,
+      minIdleMs,
+      '0-0',
+      'COUNT',
+      50,
+    )) as [string, [string, string[]][], ...unknown[]] | null;
+    const entries = reply?.[1] ?? [];
+    for (const [id, fields] of entries) {
+      const flat = fields ?? [];
+      const idx = flat.indexOf('event');
+      await this.dispatch(id, idx >= 0 ? flat[idx + 1] : undefined);
+    }
+    return entries.length;
   }
 
   async ensureGroup() {
@@ -212,18 +250,55 @@ export class EventBus implements OnApplicationBootstrap, OnModuleDestroy {
 
   async onModuleDestroy() {
     memoryBuses.delete(this);
+    for (const timer of this.retryTimers) clearTimeout(timer);
+    this.retryTimers.clear();
     this.running = false;
+    for (const cancel of this.sleepResolvers) cancel();
+    this.sleepResolvers.clear();
     this.reader?.disconnect();
     await this.loop?.catch(() => undefined);
     await this.writer?.quit().catch(() => undefined);
   }
 
+  private readonly sleepResolvers = new Set<() => void>();
+
+  private sleep(ms: number): Promise<void> {
+    if (!this.running) return Promise.resolve();
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        this.sleepResolvers.delete(finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, ms);
+      timer.unref?.();
+      this.sleepResolvers.add(finish);
+    });
+  }
+
   private async run() {
     let recovered = false;
+    let lastReclaim = 0;
     while (this.running) {
       try {
         await this.ensureGroup();
+        const now = Date.now();
+        if (now - lastReclaim >= CLAIM_IDLE_MS) {
+          await this.reclaimIdle().catch((error) =>
+            this.logger.warn(`reclaimIdle skipped: ${String(error)}`),
+          );
+          lastReclaim = now;
+        }
         if (!recovered || this.attempts.size > 0) {
+          if (this.attempts.size > 0) {
+            const maxAttempt = Math.max(...this.attempts.values());
+            const delayMs = Math.min(30_000, 1000 * 2 ** (maxAttempt - 1));
+            await this.sleep(delayMs);
+            if (!this.running) return;
+          }
           await this.poll(true);
           recovered = true;
         }
@@ -231,7 +306,7 @@ export class EventBus implements OnApplicationBootstrap, OnModuleDestroy {
       } catch (error) {
         if (!this.running) return;
         this.logger.error(`consumer loop error: ${String(error)}`);
-        await new Promise((resolve) => setTimeout(resolve, 3000));
+        await this.sleep(3000);
       }
     }
   }

@@ -1,8 +1,14 @@
+import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { SellerProduct } from '@/components/seller/types';
 import { Link } from '@/i18n/navigation';
 import { api } from '@/lib/api';
 import { money } from '@/lib/format';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('seller');
+  return { title: `${t('products')} · ${t('title')}` };
+}
 
 const BADGE = {
   draft: 'bg-stone-100 text-stone-600',
@@ -30,11 +36,21 @@ export default async function SellerProducts() {
       <table className="w-full text-sm">
         <thead className="border-b border-stone-200 text-left text-stone-500">
           <tr>
-            <th className="p-3">{t('products')}</th>
-            <th className="p-3">{t('price')}</th>
-            <th className="p-3">{t('stock')}</th>
-            <th className="p-3">{t('sales')}</th>
-            <th className="p-3" />
+            <th scope="col" className="p-3">
+              {t('products')}
+            </th>
+            <th scope="col" className="p-3">
+              {t('price')}
+            </th>
+            <th scope="col" className="p-3">
+              {t('stock')}
+            </th>
+            <th scope="col" className="p-3">
+              {t('sales')}
+            </th>
+            <th scope="col" className="p-3">
+              {t('table.status')}
+            </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-stone-100">

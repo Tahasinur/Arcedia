@@ -93,3 +93,21 @@ async def test_an_overloaded_model_falls_back_to_the_second_one():
     res = await assistant.reply([], "hola", None, "USD", "es")
     assert res["provider"] == "gemini"
     assert models.models == ["busy-model", "spare-model"]
+
+
+async def test_gemini_timeout_falls_back_to_local_assistant(monkeypatch):
+    import asyncio
+
+    import app.assistant as assistant_mod
+
+    monkeypatch.setattr(assistant_mod, "GEMINI_TIMEOUT_SECONDS", 0.05)
+
+    class Hung:
+        async def generate_content(self, **_):
+            await asyncio.sleep(5)
+
+    assistant = Assistant(FakeTools(), "", "slow-model")
+    assistant.client = SimpleNamespace(aio=SimpleNamespace(models=Hung()))
+    res = await assistant.reply([], "hola", None, "USD", "es")
+    assert res["provider"] == "local"
+    assert res["reply"].startswith("¡Hola!")

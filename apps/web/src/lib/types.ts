@@ -1,12 +1,18 @@
 import type {
   Currency,
   Delivery,
+  License,
   ListingDetails,
   ListingType,
+  PricingMode,
   Role,
+  StoreSocialLinks,
   TradeActor,
+  TradeFileKind,
+  TradeMilestone,
   TradeMove,
   TradeState,
+  VerifiedTier,
 } from '@arcedia/contracts';
 
 export type Localized = { en: string; es: string };
@@ -22,6 +28,8 @@ export interface ProductSummary {
   price: number;
   compareAt: number | null;
   currency: Currency;
+  pricingMode?: PricingMode;
+  bundleCount?: number;
   rating: { avg: number; count: number };
   store: { id: string; name: string; slug: string };
   inStock: boolean;
@@ -33,11 +41,30 @@ export interface Variant {
   stock: number;
 }
 
+export interface ProductPreviews {
+  audioUrl?: string | null;
+  model3dUrl?: string | null;
+  videoUrl?: string | null;
+}
+
+export interface VersionEntry {
+  version: string;
+  changelog: string;
+  releasedAt: string;
+}
+
 export interface ProductDetail extends ProductSummary {
   description: string;
   subcategory?: string;
   tags: string[];
   images: string[];
+  previews?: ProductPreviews;
+  assetVersion?: string;
+  versionHistory?: VersionEntry[];
+  addons?: { name: string; priceUsd: number }[];
+  extraRevisionPriceUsd?: number | null;
+  requireAcceptance?: boolean;
+  bundleProductIds?: string[];
   options: { name: string; values: string[] }[];
   variants: Variant[];
   salesCount: number;
@@ -81,6 +108,12 @@ export interface StoreSummary {
   city: string;
   logoUrl: string | null;
   accentColor: string;
+  vacationMode?: boolean;
+  pauseCommissions?: boolean;
+  maxCommissionSlots?: number;
+  socialLinks?: StoreSocialLinks;
+  verifiedTier?: VerifiedTier;
+  completedTradesCount?: number;
   ownerName?: string;
   createdAt?: string;
 }
@@ -94,6 +127,7 @@ export interface CurrentUser {
   currency: Currency;
   roles: Role[];
   totpEnabled: boolean;
+  emailVerified?: boolean;
   store: { id: string; slug: string; name: string } | null;
 }
 
@@ -119,6 +153,8 @@ export interface CartLine {
   total: number;
   available: boolean;
   stock: number;
+  brief?: string | null;
+  referenceUrls?: string[];
 }
 
 export interface CartStore {
@@ -134,6 +170,9 @@ export interface CartView {
   unavailable: { productId: string; sku: string; reason: string }[];
   needsBrief: boolean;
   subtotal: number;
+  couponCode?: string | null;
+  discount?: number;
+  tax?: number;
   count: number;
   total?: number;
 }
@@ -191,7 +230,45 @@ export interface TradeEventView {
   note?: string | null;
 }
 
-export type TradeAction = 'deliver' | 'request_changes' | 'approve' | 'dispute';
+export type TradeAction =
+  | 'accept_commission'
+  | 'decline_commission'
+  | 'deliver'
+  | 'request_changes'
+  | 'approve'
+  | 'dispute';
+
+export interface TradeFileItem {
+  id: string;
+  tradeId: string;
+  deliveryId: string | null;
+  kind: TradeFileKind;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  sha256: string;
+  scanStatus: string;
+  watermarked: boolean;
+  createdAt: string;
+  locked: boolean;
+}
+
+export interface LibraryItem {
+  tradeId: string;
+  reference: string;
+  orderId: string;
+  orderNumber: number;
+  productId: string;
+  title: string;
+  image: string | null;
+  type: ListingType;
+  state: TradeState;
+  storeName: string;
+  license: License;
+  assetVersion: string;
+  updatedAt: string;
+  files: { id: string; filename: string; sizeBytes: number; sha256: string; createdAt: string }[];
+}
 
 export interface TradeView {
   id: string;
@@ -210,9 +287,19 @@ export interface TradeView {
   currency: 'BDT' | 'USD';
   state: TradeState;
   brief: string | null;
+  referenceUrls?: string[];
+  license?: License;
+  assetVersion?: string | null;
   revisionsLeft: number;
+  acceptBy?: string | null;
   deliverBy: string | null;
   reviewUntil: string | null;
+  extensionDays?: number | null;
+  extensionReason?: string | null;
+  cancelRequestedBy?: 'buyer' | 'seller' | null;
+  cancelReason?: string | null;
+  milestones?: TradeMilestone[];
+  tipAmount?: number;
   settledAt: string | null;
 }
 

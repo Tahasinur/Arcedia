@@ -25,6 +25,9 @@ export type AuditAction =
   | '2fa_failed'
   | 'recovery_code_used'
   | 'store_opened'
+  | 'email_verification_sent'
+  | 'email_verified'
+  | 'dmca_strike'
   | 'admin_user_updated'
   | 'admin_store_updated';
 

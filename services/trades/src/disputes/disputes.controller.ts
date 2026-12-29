@@ -6,15 +6,18 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Min } from 'class-validator';
 import { CurrentUser, Roles, type AuthUser } from '@arcedia/service-kit';
 import { DISPUTE_REASONS } from '../db/schema.js';
 import { DisputesService } from './disputes.service.js';
 
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
 class OpenDisputeDto {
   @ApiProperty() @IsUUID() tradeId: string;
   @ApiProperty({ enum: DISPUTE_REASONS }) @IsIn(DISPUTE_REASONS) reason: string;
-  @ApiProperty() @IsString() @Length(10, 2000) description: string;
+  @ApiProperty() @Transform(trim) @IsString() @Length(10, 2000) description: string;
   @ApiPropertyOptional({ description: 'Minor units; defaults to the whole price' })
   @IsOptional()
   @IsInt()
@@ -23,13 +26,13 @@ class OpenDisputeDto {
 }
 
 class MessageDto {
-  @ApiProperty() @IsString() @Length(1, 2000) text: string;
+  @ApiProperty() @Transform(trim) @IsString() @Length(1, 2000) text: string;
 }
 
 class RespondDto {
   @ApiProperty({ enum: ['accept', 'reject'] }) @IsIn(['accept', 'reject']) action:
     'accept' | 'reject';
-  @ApiPropertyOptional() @IsOptional() @IsString() @Length(0, 2000) text?: string;
+  @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @Length(0, 2000) text?: string;
 }
 
 class ResolveDto {
@@ -37,7 +40,7 @@ class ResolveDto {
   @IsIn(['refund', 'partial_refund', 'rejected'])
   resolution: 'refund' | 'partial_refund' | 'rejected';
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) amount?: number;
-  @ApiPropertyOptional() @IsOptional() @IsString() @Length(0, 2000) text?: string;
+  @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @Length(0, 2000) text?: string;
 }
 
 @ApiTags('disputes')

@@ -94,4 +94,35 @@ describe('Saved payment methods (e2e)', () => {
       .send({ methodId: visa.id })
       .expect(409);
   });
+
+  it('validates UUIDs strictly (API-08) and keeps strictly one default under concurrent saves (DATA-04)', async () => {
+    await http()
+      .post('/payments/intents')
+      .set('Authorization', `Bearer ${buyer}`)
+      .send({ orderId: '123456789012345678901234567890123456' })
+      .expect(400);
+
+    const freshUser = await token('0f3a5c1e-8888-4a1b-8c1d-000000000088');
+    await Promise.all([
+      save(freshUser, card('4242 4242 4242 4242')).expect(201),
+      save(freshUser, card('5555 5555 5555 4444')).expect(201),
+    ]);
+    const saved = await list(freshUser);
+    expect(saved).toHaveLength(2);
+    expect(saved.filter((c) => c.isDefault)).toHaveLength(1);
+
+    // Concurrent default switches must also preserve strictly one default card.
+    await Promise.all([
+      http()
+        .post(`/payments/methods/${saved[0].id}/default`)
+        .set('Authorization', `Bearer ${freshUser}`)
+        .expect(200),
+      http()
+        .post(`/payments/methods/${saved[1].id}/default`)
+        .set('Authorization', `Bearer ${freshUser}`)
+        .expect(200),
+    ]);
+    const afterSwitch = await list(freshUser);
+    expect(afterSwitch.filter((c) => c.isDefault)).toHaveLength(1);
+  });
 });

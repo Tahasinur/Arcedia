@@ -71,23 +71,25 @@ export class ReviewsService {
   }
 
   async forProduct(productId: string, sort: 'recent' | 'helpful' | 'rating' = 'recent', page = 1) {
-    const order = {
+    const orders: Record<string, Record<string, 1 | -1>> = {
       recent: { createdAt: -1 },
       helpful: { helpfulCount: -1, createdAt: -1 },
       rating: { rating: -1, createdAt: -1 },
-    }[sort] as Record<string, 1 | -1>;
+    };
+    const order = orders[sort] ?? orders.recent;
+    const safePage = Math.min(200, Math.max(1, Math.floor(page) || 1));
     const [items, [summary]] = await Promise.all([
       this.reviews.aggregate([
         { $match: { productId, status: 'published' } },
         { $addFields: { helpfulCount: { $size: '$helpfulBy' } } },
         { $sort: order },
-        { $skip: (page - 1) * 10 },
+        { $skip: (safePage - 1) * 10 },
         { $limit: 10 },
         { $project: { helpfulBy: 0 } },
       ]),
       this.reviews.aggregate(this.summaryPipeline({ productId })),
     ]);
-    return { summary: this.shape(summary), items, page };
+    return { summary: this.shape(summary), items, page: safePage };
   }
 
   async storeReputation(storeId: string) {
@@ -100,6 +102,9 @@ export class ReviewsService {
     user: AuthUser,
     input: { productId: string; rating: number; title?: string; comment: string },
   ) {
+    if (user.emailVerified === false) {
+      throw new ForbiddenException('Verify your email before posting a review');
+    }
     const [product] = await this.clients.products([input.productId]);
     if (!product) throw new NotFoundException('Product not found');
     const isOwner =
@@ -109,14 +114,17 @@ export class ReviewsService {
     if (!(await this.clients.hasPurchased(user.sub, input.productId))) {
       throw new ForbiddenException('Only buyers who received this product can review it');
     }
+    const nameParts = user.name.trim().split(/\s+/).filter(Boolean);
+    const authorName =
+      nameParts.length > 1
+        ? `${nameParts[0]} ${nameParts[nameParts.length - 1][0]}.`
+        : (nameParts[0] ?? 'Arcedia member');
     try {
       const review = await this.reviews.create({
         productId: input.productId,
         storeId: product.store.id,
         authorId: user.sub,
-        authorName:
-          user.name.split(' ')[0] +
-          (user.name.includes(' ') ? ` ${user.name.split(' ').at(-1)![0]}.` : ''),
+        authorName,
         authorAvatar: user.picture ?? null,
         rating: input.rating,
         title: input.title ?? '',

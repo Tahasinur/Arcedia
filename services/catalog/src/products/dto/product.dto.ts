@@ -6,6 +6,7 @@ import {
   ArrayUnique,
   Equals,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsObject,
@@ -16,6 +17,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import {
@@ -25,22 +27,26 @@ import {
   ENGINES,
   LICENSES,
   LISTING_TYPES,
+  PRICING_MODES,
   type AiUse,
   type Currency,
   type Engine,
   type License,
   type ListingDetails,
   type ListingType,
+  type PricingMode,
 } from '@arcedia/contracts';
 import { CATEGORIES } from '@arcedia/demo-data';
 
 /** A web address, or one of the covers served by the web app. */
 const IMAGE = /^(https:\/\/[^\s"'<>]+|\/listings\/[a-z0-9-]+\.webp)$/;
+/** HTTPS URL or bundled demo preview served by the web app. */
+const PREVIEW_MEDIA = /^(https:\/\/[^\s"'<>]+|\/demo\/[a-z0-9-]+\.(wav|mp3|ogg|glb|mp4|webm))$/;
 
 export class PriceDto {
-  @ApiProperty({ example: 1900, description: 'Minor units (cents)' })
+  @ApiProperty({ example: 1900, description: 'Minor units (cents); 0 allowed for free/pwyw' })
   @IsInt()
-  @Min(100)
+  @Min(0)
   amount: number;
 
   @ApiProperty({ enum: CURRENCIES })
@@ -66,6 +72,7 @@ export class VariantDto {
   @IsOptional()
   @IsString()
   @Length(2, 60)
+  @Matches(/^[A-Za-z0-9-]+$/, { message: 'SKU may only contain letters, digits and hyphens' })
   sku?: string;
 
   @ApiProperty({ example: { size: 'M' } })
@@ -119,6 +126,48 @@ export class DetailsDto implements ListingDetails {
   revisions: number | null = null;
 }
 
+export class PreviewsDto {
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @Matches(PREVIEW_MEDIA, { message: 'Audio preview must be an HTTPS URL or bundled demo asset' })
+  @MaxLength(500)
+  audioUrl?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @Matches(PREVIEW_MEDIA, { message: '3D preview must be an HTTPS URL or bundled demo asset' })
+  @MaxLength(500)
+  model3dUrl?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @Matches(PREVIEW_MEDIA, { message: 'Video preview must be an HTTPS URL or bundled demo asset' })
+  @MaxLength(500)
+  videoUrl?: string | null;
+}
+
+export class AddonDto {
+  @IsString()
+  @Length(2, 80)
+  name: string;
+
+  @IsInt()
+  @Min(100)
+  @Max(500_000)
+  priceUsd: number;
+}
+
+export class PublishVersionDto {
+  @ApiProperty({ example: '1.1.0' })
+  @Matches(/^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/, { message: 'Use semantic version e.g. 1.1.0' })
+  version: string;
+
+  @ApiProperty({ example: 'Added Godot 4.4 tilemap collision presets' })
+  @IsString()
+  @Length(3, 1000)
+  changelog: string;
+}
+
 export class CreateProductDto {
   @ApiProperty({ example: 'Mossy Ruins Tileset' })
   @IsString()
@@ -159,6 +208,52 @@ export class CreateProductDto {
   @IsString({ each: true })
   tags?: string[];
 
+  @ApiPropertyOptional({ type: PreviewsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PreviewsDto)
+  previews?: PreviewsDto;
+
+  @ApiPropertyOptional({ example: '1.0.0' })
+  @IsOptional()
+  @Matches(/^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/)
+  assetVersion?: string;
+
+  @ApiPropertyOptional({ type: [AddonDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => AddonDto)
+  addons?: AddonDto[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(100)
+  @Max(500_000)
+  extraRevisionPriceUsd?: number | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  requireAcceptance?: boolean;
+
+  @ApiPropertyOptional({ enum: PRICING_MODES, default: 'fixed' })
+  @IsOptional()
+  @IsIn(PRICING_MODES)
+  pricingMode?: PricingMode;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Product IDs included in a multi-asset bundle',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  bundleProductIds?: string[];
+
   @ApiProperty({ type: [String] })
   @IsArray()
   @ArrayMinSize(1)
@@ -179,6 +274,8 @@ export class CreateProductDto {
 
   @ApiPropertyOptional({ type: [OptionDto] })
   @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
   @ValidateNested({ each: true })
   @Type(() => OptionDto)
   options?: OptionDto[];
@@ -212,6 +309,7 @@ export class UpdateProductDto {
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(15)
   @IsString({ each: true })
   tags?: string[];
 
@@ -219,8 +317,53 @@ export class UpdateProductDto {
   @IsOptional()
   @IsArray()
   @ArrayMinSize(1)
+  @ArrayMaxSize(8)
   @Matches(IMAGE, { each: true, message: 'Images must be https addresses' })
   images?: string[];
+
+  @ApiPropertyOptional({ type: PreviewsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PreviewsDto)
+  previews?: PreviewsDto;
+
+  @ApiPropertyOptional({ example: '1.0.1' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9A-Za-z._-]{1,24}$/)
+  assetVersion?: string;
+
+  @ApiPropertyOptional({ type: [AddonDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => AddonDto)
+  addons?: AddonDto[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(100)
+  @Max(500_000)
+  extraRevisionPriceUsd?: number | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  requireAcceptance?: boolean;
+
+  @ApiPropertyOptional({ enum: PRICING_MODES })
+  @IsOptional()
+  @IsIn(PRICING_MODES)
+  pricingMode?: PricingMode;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  bundleProductIds?: string[];
 
   @ApiPropertyOptional({ type: PriceDto })
   @IsOptional()
@@ -236,15 +379,19 @@ export class UpdateProductDto {
 
   @ApiPropertyOptional({ type: [OptionDto] })
   @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
   @ValidateNested({ each: true })
   @Type(() => OptionDto)
   options?: OptionDto[];
 
   @ApiPropertyOptional({ type: [VariantDto] })
   @IsOptional()
+  @IsArray()
   @ValidateNested({ each: true })
   @Type(() => VariantDto)
   @ArrayMinSize(1)
+  @ArrayMaxSize(100)
   variants?: VariantDto[];
 
   @ApiPropertyOptional({ enum: ['draft', 'active', 'archived'] })

@@ -57,7 +57,15 @@ export function SearchBox({ initial = '' }: { initial?: string }) {
   };
 
   return (
-    <form ref={box} onSubmit={submit} role="search" className="relative w-full">
+    <form
+      ref={box}
+      onSubmit={submit}
+      onBlur={(e) => {
+        if (open && !box.current?.contains(e.relatedTarget as Node)) setOpen(false);
+      }}
+      role="search"
+      className="relative w-full"
+    >
       <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-stone-400" />
       <input
         value={q}
@@ -68,16 +76,24 @@ export function SearchBox({ initial = '' }: { initial?: string }) {
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') setActive((a) => Math.min(a + 1, items.length - 1));
-          if (e.key === 'ArrowUp') setActive((a) => Math.max(a - 1, -1));
-          if (e.key === 'Escape') setOpen(false);
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setActive((a) => Math.min(a + 1, items.length - 1));
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setActive((a) => Math.max(a - 1, -1));
+          } else if (e.key === 'Escape') {
+            setOpen(false);
+          }
         }}
         placeholder={t('search')}
         aria-label={t('search')}
+        aria-autocomplete="list"
         aria-expanded={open && items.length > 0}
         aria-controls="search-suggestions"
+        aria-activedescendant={active >= 0 ? `search-opt-${active}` : undefined}
         role="combobox"
-        className="w-full rounded-lg bg-white py-2.5 pr-4 pl-10 text-sm text-ink outline-none placeholder:text-stone-500 focus:ring-3 focus:ring-gold"
+        className="w-full rounded-lg bg-white py-2.5 pr-4 pl-10 text-base text-ink transition-shadow outline-none placeholder:text-stone-500 focus:ring-2 focus:ring-accent-500 md:text-sm"
       />
       {open && items.length > 0 && (
         <ul
@@ -86,7 +102,7 @@ export function SearchBox({ initial = '' }: { initial?: string }) {
           className="absolute z-40 mt-2 w-full overflow-hidden rounded-2xl bg-white text-ink shadow-xl ring-1 ring-stone-200"
         >
           {items.map((item, i) => (
-            <li key={item.slug} role="option" aria-selected={i === active}>
+            <li key={item.slug} id={`search-opt-${i}`} role="option" aria-selected={i === active}>
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}

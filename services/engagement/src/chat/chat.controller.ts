@@ -6,18 +6,22 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
-import { IsOptional, IsString, Length } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsOptional, IsString, IsUUID, Length } from 'class-validator';
 import { CurrentUser, type AuthUser } from '@arcedia/service-kit';
 import { ChatService } from './chat.service.js';
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 class StartDto {
   @ApiProperty() @IsString() storeId: string;
   @ApiPropertyOptional() @IsOptional() @IsString() productId?: string;
-  @ApiProperty() @IsString() @Length(1, 2000) text: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() tradeId?: string;
+  @ApiProperty() @Transform(trim) @IsString() @Length(1, 2000) text: string;
 }
 
 class MessageDto {
-  @ApiProperty() @IsString() @Length(1, 2000) text: string;
+  @ApiProperty() @Transform(trim) @IsString() @Length(1, 2000) text: string;
 }
 
 @ApiTags('chat')
@@ -38,8 +42,17 @@ export class ChatController {
   }
 
   @Get(':id')
-  history(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.chat.history(id, user);
+  @ApiQuery({
+    name: 'before',
+    required: false,
+    description: 'ISO timestamp cursor for older messages',
+  })
+  history(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @Query('before') before?: string,
+  ) {
+    return this.chat.history(id, user, before);
   }
 
   @Post(':id/messages')

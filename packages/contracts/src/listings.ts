@@ -2,6 +2,10 @@
 export const LISTING_TYPES = ['asset', 'commission'] as const;
 export type ListingType = (typeof LISTING_TYPES)[number];
 
+/** Fixed paid price, free indie release, or pay-what-you-want (BIZ-14). */
+export const PRICING_MODES = ['fixed', 'free', 'pwyw'] as const;
+export type PricingMode = (typeof PRICING_MODES)[number];
+
 /** What the buyer may do with the work. */
 export const LICENSES = ['personal', 'commercial'] as const;
 export type License = (typeof LICENSES)[number];
@@ -70,9 +74,19 @@ export function listingProblem(
   }
   const { deliveryDays, revisions } = details;
   if (type === 'commission') {
-    if (!deliveryDays || deliveryDays < 1 || deliveryDays > MAX_DELIVERY_DAYS)
+    if (
+      typeof deliveryDays !== 'number' ||
+      !Number.isInteger(deliveryDays) ||
+      deliveryDays < 1 ||
+      deliveryDays > MAX_DELIVERY_DAYS
+    )
       return `Delivery time must be between 1 and ${MAX_DELIVERY_DAYS} days`;
-    if (revisions === null || revisions < 0 || revisions > MAX_REVISIONS)
+    if (
+      typeof revisions !== 'number' ||
+      !Number.isInteger(revisions) ||
+      revisions < 0 ||
+      revisions > MAX_REVISIONS
+    )
       return `Revisions must be between 0 and ${MAX_REVISIONS}`;
   } else if (deliveryDays !== null || revisions !== null) {
     return 'Only commissions have a delivery time and revisions';

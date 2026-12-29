@@ -52,29 +52,50 @@ export class SeedService implements OnApplicationBootstrap {
     if (n > 0) return;
     const passwordHash = await hashPassword(DEMO_PASSWORD);
     await this.db.transaction(async (tx) => {
-      await tx.insert(users).values(
-        USERS.map((u) => ({
-          id: u.id,
-          email: u.email,
-          name: u.name,
-          roles: u.roles,
-          locale: u.locale,
-          currency: 'USD',
-          passwordHash,
-        })),
-      );
-      await tx.insert(stores).values(
-        STORES.map((s) => ({
-          id: s.id,
-          ownerId: s.ownerId,
-          name: s.name,
-          slug: s.slug,
-          city: s.city,
-          description: s.description.en,
-          accentColor: s.accent,
-          payoutsEnabled: true,
-        })),
-      );
+      await tx
+        .insert(users)
+        .values(
+          USERS.map((u) => ({
+            id: u.id,
+            email: u.email,
+            name: u.name,
+            roles: u.roles,
+            locale: u.locale,
+            currency: 'USD',
+            passwordHash,
+            emailVerifiedAt: new Date(),
+          })),
+        )
+        .onConflictDoNothing();
+      await tx
+        .insert(stores)
+        .values(
+          STORES.map((s, idx) => ({
+            id: s.id,
+            ownerId: s.ownerId,
+            name: s.name,
+            slug: s.slug,
+            city: s.city,
+            description: s.description.en,
+            accentColor: s.accent,
+            payoutsEnabled: true,
+            vacationMode: false,
+            pauseCommissions: idx === STORES.length - 1,
+            maxCommissionSlots: [5, 4, 3, 6, 4, 3, 5, 2][idx % 8],
+            socialLinks: {
+              website: `https://${s.slug}.arcedia.dev`,
+              itch: `https://${s.slug}.itch.io`,
+              github: `https://github.com/${s.slug}`,
+              ...(idx % 2 === 0 && { twitter: `https://x.com/${s.slug.replace(/-/g, '_')}` }),
+              ...(idx % 2 === 1 && { artstation: `https://artstation.com/${s.slug}` }),
+            },
+            verifiedTier: (idx < 2 ? 'partner' : idx < 6 ? 'verified' : 'none') as
+              'partner' | 'verified' | 'none',
+            completedTradesCount: [42, 31, 24, 18, 15, 11, 6, 4][idx % 8],
+            dmcaStrikes: 0,
+          })),
+        )
+        .onConflictDoNothing();
     });
     this.logger.log(`demo data loaded: ${USERS.length} users, ${STORES.length} stores`);
   }

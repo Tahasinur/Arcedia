@@ -4,7 +4,7 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { JWT_AUDIENCE, JWT_ISSUER, type Role } from '@arcedia/contracts';
 
 process.env.ENGAGEMENT_MONGODB_DB = 'engagement_test';
-process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/8';
+process.env.REDIS_URL ??= process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/8';
 process.env.CONSUME_EVENTS = 'false';
 process.env.SEED_DEMO_DATA = 'false';
 process.env.LOG_LEVEL = 'silent';

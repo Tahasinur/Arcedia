@@ -21,7 +21,7 @@ If something goes wrong, the buyer opens a dispute and the money stays frozen un
 > **Status:** the money part works: one held payment per item, deadlines, changes, approval, automatic
 > refunds and disputes. The file part (steps 2 and 4) is not built yet: the creator can only write that
 > the work is ready, and nothing is uploaded or unlocked. All payments are simulated or in test mode.
-> See the [build pipeline](PLAN.md) for progress and the [architecture](docs/ARCHITECTURE.md) for the
+> See the [build pipeline](docs/PLAN.md) for progress and the [architecture](docs/ARCHITECTURE.md) for the
 > design.
 
 ## What works today
@@ -106,4 +106,4 @@ Some tests need the databases and Redis (`npm run infra:up`). They run automatic
 ## License
 
 MIT, see [LICENSE](LICENSE). AI tools were used during development; see the
-[prompts log](PROMPTS.md).
+[prompts log](docs/PROMPTS.md).

@@ -19,12 +19,16 @@ import {
   payments,
   refunds,
   transfers,
+  type KycStatus,
   type Payment,
+  type PayoutMethod,
   type Refund,
+  type TaxFormType,
   type Transfer,
 } from '../db/schema.js';
 import { simulateCharge } from '../providers/mock.provider.js';
 import { PaymentProvider } from '../providers/payment-provider.js';
+import { SslCommerzProvider, type BdtChannel } from '../providers/sslcommerz.provider.js';
 
 type Tx = pg.PoolClient;
 
@@ -37,6 +41,7 @@ export class PaymentsService {
     @Inject(POOL) private readonly pool: pg.Pool,
     @Inject(CONFIG) private readonly config: PaymentsConfig,
     private readonly provider: PaymentProvider,
+    private readonly sslcommerz: SslCommerzProvider,
     private readonly orders: OrdersClient,
     private readonly bus: EventBus,
   ) {}
@@ -82,13 +87,53 @@ export class PaymentsService {
     if (order.buyerId !== user.sub) throw new ForbiddenException();
     const [existing] = await this.db.select().from(payments).where(eq(payments.orderId, orderId));
     if (existing && existing.status !== 'failed') {
-      const secret =
-        existing.status === 'requires_payment' && existing.providerRef
-          ? await this.provider.clientSecret(existing.providerRef)
-          : null;
-      return this.view(existing, secret);
+      if (existing.status === 'requires_payment' && existing.provider === 'sslcommerz') {
+        // Buyer switched back from SSLCommerz to card/Stripe: replace open SSLCommerz ref cleanly.
+      } else {
+        const secret =
+          existing.status === 'requires_payment' && existing.providerRef
+            ? await this.provider.clientSecret(existing.providerRef)
+            : null;
+        return this.view(existing, secret);
+      }
     }
     if (order.status !== 'pending_payment') throw new ConflictException(`Order is ${order.status}`);
+
+    // Free listings or 100%-discounted coupon orders settle immediately at $0 without a card charge.
+    if (order.total === 0) {
+      const freeRef = `free_${orderId.replace(/-/g, '').slice(0, 24)}`;
+      const [created] = existing
+        ? await this.db
+            .update(payments)
+            .set({
+              provider: this.provider.name,
+              providerRef: freeRef,
+              amount: 0,
+              status: 'requires_payment',
+              failureReason: null,
+              updatedAt: new Date(),
+            })
+            .where(eq(payments.id, existing.id))
+            .returning()
+        : await this.db
+            .insert(payments)
+            .values({
+              orderId,
+              buyerId: user.sub,
+              provider: this.provider.name,
+              providerRef: freeRef,
+              amount: 0,
+              currency: order.currency,
+            })
+            .onConflictDoNothing({ target: payments.orderId })
+            .returning();
+      const target =
+        created ?? (await this.db.select().from(payments).where(eq(payments.orderId, orderId)))[0];
+      if (target?.providerRef)
+        await this.succeed(target.providerRef, { brand: 'free', last4: '0000' });
+      const [done] = await this.db.select().from(payments).where(eq(payments.orderId, orderId));
+      return this.view(done, null);
+    }
 
     const intent = await this.provider.createIntent({
       orderId,
@@ -96,28 +141,44 @@ export class PaymentsService {
       currency: order.currency,
       buyerEmail: order.buyerEmail,
     });
-    const [payment] = existing
-      ? await this.db
-          .update(payments)
-          .set({
-            status: 'requires_payment',
-            providerRef: intent.ref,
-            failureReason: null,
-            updatedAt: new Date(),
-          })
-          .where(eq(payments.id, existing.id))
-          .returning()
-      : await this.db
-          .insert(payments)
-          .values({
-            orderId,
-            buyerId: user.sub,
-            provider: this.provider.name,
-            providerRef: intent.ref,
-            amount: order.total,
-            currency: order.currency,
-          })
-          .returning();
+    let payment: Payment | undefined;
+    if (existing) {
+      [payment] = await this.db
+        .update(payments)
+        .set({
+          provider: this.provider.name,
+          status: 'requires_payment',
+          providerRef: intent.ref,
+          failureReason: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(payments.id, existing.id))
+        .returning();
+    } else {
+      [payment] = await this.db
+        .insert(payments)
+        .values({
+          orderId,
+          buyerId: user.sub,
+          provider: this.provider.name,
+          providerRef: intent.ref,
+          amount: order.total,
+          currency: order.currency,
+        })
+        .onConflictDoNothing({ target: payments.orderId })
+        .returning();
+      if (!payment) {
+        const [winner] = await this.db.select().from(payments).where(eq(payments.orderId, orderId));
+        if (!winner) throw new ConflictException('Payment already started');
+        const secret =
+          winner.status === 'requires_payment' &&
+          winner.provider === this.provider.name &&
+          winner.providerRef
+            ? await this.provider.clientSecret(winner.providerRef)
+            : null;
+        return this.view(winner, secret);
+      }
+    }
     return this.view(payment, intent.clientSecret);
   }
 
@@ -140,12 +201,195 @@ export class PaymentsService {
     if (!payment || payment.buyerId !== user.sub) throw new NotFoundException();
     if (payment.status !== 'requires_payment')
       throw new ConflictException(`Payment is ${payment.status}`);
+    if (payment.provider !== 'mock') {
+      throw new ConflictException(`Payment uses ${payment.provider}; start a card intent first`);
+    }
     const outcome = simulateCharge(card);
     const last4 = card.number.replace(/\s+/g, '').slice(-4);
     if (outcome.ok) await this.succeed(payment.providerRef!, { brand: outcome.brand, last4 });
     else await this.fail(payment.providerRef!, outcome.reason, last4);
     const [updated] = await this.db.select().from(payments).where(eq(payments.id, paymentId));
     return this.view(updated);
+  }
+
+  /**
+   * Starts a Bangladesh BDT payment session via SSLCommerz (covering bKash, Nagad, Rocket, and
+   * local BDT cards) (BIZ-07).
+   */
+  async initBdtPayment(orderId: string, channel: BdtChannel, user: AuthUser) {
+    const order = await this.orders.get(orderId);
+    if (order.buyerId !== user.sub) throw new ForbiddenException();
+    if (order.currency !== 'BDT') {
+      throw new BadRequestException('SSLCommerz / bKash is only available for BDT orders');
+    }
+    if (order.status !== 'pending_payment') throw new ConflictException(`Order is ${order.status}`);
+
+    const [existing] = await this.db.select().from(payments).where(eq(payments.orderId, orderId));
+    if (existing && existing.status === 'succeeded') {
+      return {
+        paymentId: existing.id,
+        provider: existing.provider,
+        channel,
+        sessionKey: existing.providerRef,
+        gatewayUrl: null,
+        sandbox: this.sslcommerz.sandboxMode,
+        status: existing.status,
+      };
+    }
+
+    const tranId = `ssl_${orderId.replace(/-/g, '').slice(0, 20)}_${Date.now().toString(36)}`;
+    const session = await this.sslcommerz.initSession({
+      tranId,
+      orderId,
+      amountMinor: order.total,
+      buyerName: user.name,
+      buyerEmail: order.buyerEmail,
+      channel,
+    });
+
+    if (existing && existing.provider === this.provider.name && existing.providerRef) {
+      await this.provider.cancelIntent(existing.providerRef).catch(() => undefined);
+    }
+
+    let payment: Payment | undefined;
+    if (existing) {
+      [payment] = await this.db
+        .update(payments)
+        .set({
+          provider: 'sslcommerz',
+          providerRef: tranId,
+          status: 'requires_payment',
+          failureReason: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(payments.id, existing.id))
+        .returning();
+    } else {
+      [payment] = await this.db
+        .insert(payments)
+        .values({
+          orderId,
+          buyerId: user.sub,
+          provider: 'sslcommerz',
+          providerRef: tranId,
+          amount: order.total,
+          currency: 'BDT',
+        })
+        .onConflictDoNothing({ target: payments.orderId })
+        .returning();
+      if (!payment) {
+        const [winner] = await this.db.select().from(payments).where(eq(payments.orderId, orderId));
+        if (!winner) throw new ConflictException('Payment already started');
+        return {
+          paymentId: winner.id,
+          provider: winner.provider,
+          channel,
+          sessionKey: winner.providerRef,
+          gatewayUrl: session.gatewayUrl,
+          sandbox: session.sandbox,
+          status: winner.status,
+        };
+      }
+    }
+    return {
+      paymentId: payment.id,
+      provider: 'sslcommerz' as const,
+      channel,
+      sessionKey: session.sessionKey,
+      gatewayUrl: session.gatewayUrl,
+      sandbox: session.sandbox,
+      status: payment.status,
+    };
+  }
+
+  /** Completes a BDT SSLCommerz/bKash/Nagad sandbox transaction in test or demo environments. */
+  async confirmBdtSandbox(
+    paymentId: string,
+    user: AuthUser,
+    channel: BdtChannel,
+    walletLast4 = '0170',
+  ) {
+    if (!this.sslcommerz.sandboxMode) {
+      throw new ForbiddenException('BDT sandbox confirmation is disabled in live mode');
+    }
+    const [payment] = await this.db.select().from(payments).where(eq(payments.id, paymentId));
+    if (!payment || payment.buyerId !== user.sub) throw new NotFoundException();
+    if (payment.provider !== 'sslcommerz') {
+      throw new BadRequestException('Payment is not an SSLCommerz/BDT session');
+    }
+    if (payment.status !== 'requires_payment') {
+      throw new ConflictException(`Payment is ${payment.status}`);
+    }
+    const cleanLast4 = walletLast4.replace(/\D/g, '').slice(-4).padStart(4, '0');
+    await this.succeed(payment.providerRef!, { brand: channel, last4: cleanLast4 });
+    const [updated] = await this.db.select().from(payments).where(eq(payments.id, paymentId));
+    return this.view(updated);
+  }
+
+  /**
+   * Freezes held creator payouts immediately when Stripe emits `charge.dispute.created` (BIZ-07),
+   * preventing payout release until the chargeback is resolved.
+   */
+  async handleChargeback(
+    providerRef: string,
+    providerDisputeId: string,
+    amount: number,
+    currency: Currency,
+    reason: string,
+  ) {
+    const [payment] = await this.db
+      .select()
+      .from(payments)
+      .where(eq(payments.providerRef, providerRef));
+    if (!payment) return;
+    await this.tx(async (tx) => {
+      const { rowCount } = await tx.query(
+        `INSERT INTO chargebacks (payment_id, provider_dispute_id, amount, currency, reason, status)
+         VALUES ($1, $2, $3, $4, $5, 'open')
+         ON CONFLICT (provider_dispute_id) DO NOTHING`,
+        [payment.id, providerDisputeId, amount, currency, reason.slice(0, 80)],
+      );
+      if (!rowCount) return;
+      await tx.query(
+        `UPDATE transfers SET frozen = true
+         WHERE payment_id = $1 AND status IN ('held', 'releasing')`,
+        [payment.id],
+      );
+      await this.stage(
+        tx,
+        'payment.chargeback_opened',
+        {
+          orderId: payment.orderId,
+          paymentId: payment.id,
+          disputeId: providerDisputeId,
+          amount,
+          currency,
+          reason,
+        },
+        payment.orderId,
+      );
+    });
+  }
+
+  async closeChargeback(providerDisputeId: string, won: boolean) {
+    await this.tx(async (tx) => {
+      const { rows } = await tx.query<{ payment_id: string }>(
+        `UPDATE chargebacks SET status = $2, resolved_at = now()
+         WHERE provider_dispute_id = $1 AND status = 'open'
+         RETURNING payment_id`,
+        [providerDisputeId, won ? 'won' : 'lost'],
+      );
+      if (!rows[0]) return;
+      if (won) {
+        await tx.query(
+          `UPDATE transfers SET frozen = false
+           WHERE payment_id = $1 AND NOT EXISTS (
+             SELECT 1 FROM chargebacks WHERE payment_id = $1 AND status = 'open'
+           )`,
+          [rows[0].payment_id],
+        );
+      }
+    });
   }
 
   /**
@@ -219,7 +463,9 @@ export class PaymentsService {
     const [payment] = await this.db.select().from(payments).where(eq(payments.orderId, orderId));
     if (!payment) return;
     if (payment.status === 'requires_payment' || payment.status === 'failed') {
-      if (payment.providerRef) await this.provider.cancelIntent(payment.providerRef);
+      if (payment.providerRef && payment.provider === this.provider.name) {
+        await this.provider.cancelIntent(payment.providerRef);
+      }
       await this.db
         .update(payments)
         .set({ status: 'cancelled', updatedAt: new Date() })
@@ -331,19 +577,19 @@ export class PaymentsService {
     beforePayout = false,
   ) {
     const claimed = await this.tx(async (tx) => {
-      const { rows } = await tx.query<{ payment_id: string; amount: number }>(
+      const { rows } = await tx.query<{ payment_id: string; amount: string | number }>(
         `UPDATE transfers SET status = 'refunding', claimed_at = now()
          WHERE seller_order_id = $1 AND status = 'held' AND payout_due = $3
            AND refunded < gross
            AND NOT EXISTS (SELECT 1 FROM refunds WHERE source_id = $4)
-         RETURNING payment_id, LEAST($2, gross - refunded)::int AS amount`,
+         RETURNING payment_id, LEAST($2::bigint, gross - refunded)::bigint AS amount`,
         [sellerOrderId, amount, beforePayout, sourceId],
       );
       if (!rows[0]) return null;
       const { rows: created } = await tx.query<{ id: string }>(
         `INSERT INTO refunds (payment_id, seller_order_id, amount, reason, source_id)
          VALUES ($1,$2,$3,$4,$5) RETURNING id`,
-        [rows[0].payment_id, sellerOrderId, rows[0].amount, reason, sourceId],
+        [rows[0].payment_id, sellerOrderId, Number(rows[0].amount), reason, sourceId],
       );
       return created[0].id;
     });
@@ -360,14 +606,17 @@ export class PaymentsService {
       .where(eq(payments.id, refund.paymentId));
     let ref: string;
     try {
-      ref = (
-        await this.provider.refund(
-          payment.providerRef!,
-          refund.amount,
-          refund.reason,
-          refund.sourceId,
-        )
-      ).ref;
+      ref =
+        payment.provider === 'sslcommerz' || payment.amount === 0
+          ? `re_${payment.provider}_${refund.sourceId.slice(0, 24)}`
+          : (
+              await this.provider.refund(
+                payment.providerRef!,
+                refund.amount,
+                refund.reason,
+                refund.sourceId,
+              )
+            ).ref;
     } catch (error) {
       this.logger.error(`refund ${refund.sourceId} will be retried: ${String(error)}`);
       return;
@@ -388,14 +637,21 @@ export class PaymentsService {
       [refund.paymentId, refund.amount],
     );
     // The fee shrinks with the sale: a full refund leaves no fee, half a refund leaves half.
-    const { rows } = await tx.query<{ gross: number; commission: number; refunded: number }>(
-      'SELECT gross, commission, refunded FROM transfers WHERE seller_order_id = $1 FOR UPDATE',
-      [refund.sellerOrderId],
-    );
-    const before = rows[0];
-    const refunded = before.refunded + refund.amount;
-    const kept = before.gross - refunded;
-    const fee = Math.round((before.commission * kept) / (before.gross - before.refunded));
+    const { rows } = await tx.query<{
+      gross: string | number;
+      commission: string | number;
+      refunded: string | number;
+    }>('SELECT gross, commission, refunded FROM transfers WHERE seller_order_id = $1 FOR UPDATE', [
+      refund.sellerOrderId,
+    ]);
+    const gross = Number(rows[0].gross);
+    const commission = Number(rows[0].commission);
+    const prevRefunded = Number(rows[0].refunded);
+    const refunded = prevRefunded + Number(refund.amount);
+    const kept = gross - refunded;
+    const denom = BigInt(gross - prevRefunded);
+    const fee =
+      denom > 0n ? Number((BigInt(commission) * BigInt(kept) * 2n + denom) / (2n * denom)) : 0;
     await tx.query(
       `UPDATE transfers SET refunded = $2, commission = $3, amount = $4, claimed_at = NULL,
          status = $5 WHERE seller_order_id = $1`,
@@ -406,14 +662,18 @@ export class PaymentsService {
        FROM transfers WHERE seller_order_id = $1`,
       [refund.sellerOrderId],
     );
-    await this.stageRefund(tx, after[0], refund.amount);
+    await this.stageRefund(
+      tx,
+      { ...after[0], refunded: Number(after[0].refunded) },
+      Number(refund.amount),
+    );
   }
 
-  /** Pays the creator. Does nothing unless the money is held and the trade is completed. */
+  /** Pays the creator. Does nothing unless the money is held, unfrozen, and the trade is completed. */
   async release(sellerOrderId: string) {
     const { rows } = await this.pool.query<{ id: string }>(
       `UPDATE transfers SET status = 'releasing', claimed_at = now()
-       WHERE seller_order_id = $1 AND status = 'held' AND payout_due AND refunded >= refund_due
+       WHERE seller_order_id = $1 AND status = 'held' AND NOT frozen AND payout_due AND refunded >= refund_due
        RETURNING id`,
       [sellerOrderId],
     );
@@ -423,6 +683,7 @@ export class PaymentsService {
   /** Second half of a payout. A crash or provider error leaves it for `finishInterrupted`. */
   private async finishRelease(transferId: string) {
     const [transfer] = await this.db.select().from(transfers).where(eq(transfers.id, transferId));
+    if (!transfer || transfer.frozen) return;
     let ref: string | null;
     try {
       ref = transfer.amount > 0 ? await this.sendToCreator(transfer) : null;
@@ -433,7 +694,7 @@ export class PaymentsService {
     await this.tx(async (tx) => {
       const { rowCount } = await tx.query(
         `UPDATE transfers SET status = 'released', released_at = now(), claimed_at = NULL, provider_ref = $2
-         WHERE id = $1 AND status = 'releasing'`,
+         WHERE id = $1 AND status = 'releasing' AND NOT frozen`,
         [transfer.id, ref],
       );
       if (rowCount) await this.stagePayout(tx, transfer);
@@ -441,20 +702,38 @@ export class PaymentsService {
     this.logger.log(`released ${transfer.amount} ${transfer.currency} to ${transfer.storeName}`);
   }
 
-  private async sendToCreator(transfer: Transfer) {
+  private async sendToCreator(transfer: Transfer): Promise<string | null> {
     const [account] = await this.db
       .select()
       .from(connectedAccounts)
       .where(eq(connectedAccounts.storeId, transfer.storeId));
+    if (account?.payoutMethod && account.payoutMethod !== 'stripe') {
+      if (
+        !account.payoutsEnabled ||
+        account.kycStatus !== 'verified' ||
+        !account.payoutDestination
+      ) {
+        throw new Error('the creator cross-border payout profile is not verified yet');
+      }
+      return `ext_${account.payoutMethod}_${transfer.sellerOrderId.replace(/-/g, '').slice(0, 16)}`;
+    }
     let amount = transfer.amount;
     let currency = transfer.currency as Currency;
     if (this.provider.name === 'stripe') {
-      // The money stays held until the creator has an account to receive it.
-      if (!account?.providerAccountId) throw new Error('the creator has no payout account yet');
+      // The money stays held until the creator has a verified account to receive it.
+      if (!account?.providerAccountId || !account.payoutsEnabled) {
+        throw new Error('the creator payout account is not ready yet');
+      }
       // Stripe settles the platform balance in USD.
       const order = await this.orders.get(transfer.orderId);
       amount = convert(amount, currency, 'USD', order.fxRate);
       currency = 'USD';
+      if (amount <= 0) {
+        this.logger.warn(
+          `transfer ${transfer.sellerOrderId} (${transfer.amount} ${transfer.currency}) rounded to 0 USD cents; skipping provider transfer`,
+        );
+        return null;
+      }
     }
     const sent = await this.provider.transfer({
       amount,
@@ -483,11 +762,18 @@ export class PaymentsService {
     }
     const { rows: releasing } = await this.pool.query<{ id: string }>(
       `UPDATE transfers SET claimed_at = now()
-       WHERE status = 'releasing' AND claimed_at <= now() - $1 * interval '1 second' RETURNING id`,
+       WHERE status = 'releasing' AND NOT frozen AND claimed_at <= now() - $1 * interval '1 second' RETURNING id`,
       [olderThanSeconds],
     );
     for (const t of releasing) await this.finishRelease(t.id);
-    return pending.length + releasing.length;
+    // Recover transfers where a partial refund finished before a crash prevented release().
+    const { rows: heldReady } = await this.pool.query<{ seller_order_id: string }>(
+      `SELECT seller_order_id FROM transfers
+       WHERE status = 'held' AND NOT frozen AND payout_due AND refunded >= refund_due
+       LIMIT 100`,
+    );
+    for (const t of heldReady) await this.release(t.seller_order_id);
+    return pending.length + releasing.length + heldReady.length;
   }
 
   // ----- sellers -----
@@ -515,9 +801,26 @@ export class PaymentsService {
       .select()
       .from(connectedAccounts)
       .where(eq(connectedAccounts.storeId, storeId));
+    const { rows: cbRows } = await this.pool.query<{ count: number }>(
+      `SELECT count(DISTINCT c.id)::int AS count
+       FROM chargebacks c
+       INNER JOIN transfers t ON t.payment_id = c.payment_id
+       WHERE t.store_id = $1 AND c.status = 'open'`,
+      [storeId],
+    );
     return {
       provider: this.provider.name,
       payoutsEnabled: account?.payoutsEnabled ?? false,
+      payoutProfile: {
+        payoutMethod: account?.payoutMethod ?? 'stripe',
+        payoutDestination: account?.payoutDestination ?? null,
+        country: account?.country ?? 'US',
+        taxFormType: account?.taxFormType ?? null,
+        taxIdLast4: account?.taxIdLast4 ?? null,
+        kycStatus: account?.kycStatus ?? 'unverified',
+      },
+      frozenCount: list.filter((t) => t.frozen).length,
+      openChargebacksCount: Number(cbRows[0]?.count ?? 0),
       totals: (totals.length
         ? totals
         : [{ currency: 'USD', held: 0, released: 0, commission: 0 }]
@@ -531,38 +834,156 @@ export class PaymentsService {
     };
   }
 
+  /**
+   * Configures cross-border / Bangladesh creator payout rails (Payoneer, Wise, bKash, or Stripe)
+   * and KYC / tax compliance metadata (W-8BEN / W-9 / BD_TIN) (BIZ-07 / BIZ-08).
+   */
+  async updatePayoutProfile(
+    storeId: string,
+    input: {
+      payoutMethod: PayoutMethod;
+      payoutDestination: string;
+      country: string;
+      taxFormType: TaxFormType;
+      taxIdLast4: string;
+    },
+  ) {
+    const cleanCountry = input.country.trim().toUpperCase();
+    const cleanDest = input.payoutDestination.trim();
+    const cleanTaxLast4 = input.taxIdLast4.trim().slice(-4);
+    const autoVerify = this.config.simulated;
+    const nextKyc: KycStatus = autoVerify ? 'verified' : 'pending';
+    const enablePayouts = autoVerify;
+
+    let payoutsEnabled = enablePayouts;
+    await this.tx(async (tx) => {
+      const { rows: prevRows } = await tx.query<{ payouts_enabled: boolean }>(
+        'SELECT payouts_enabled FROM connected_accounts WHERE store_id = $1 FOR UPDATE',
+        [storeId],
+      );
+      const prevEnabled = Boolean(prevRows[0]?.payouts_enabled);
+      const { rows } = await tx.query<{ payouts_enabled: boolean }>(
+        `INSERT INTO connected_accounts
+           (store_id, provider, payout_method, payout_destination, country, tax_form_type, tax_id_last4, kyc_status, kyc_submitted_at, payouts_enabled, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), $9, now())
+         ON CONFLICT (store_id) DO UPDATE SET
+           provider = EXCLUDED.provider,
+           payout_method = EXCLUDED.payout_method,
+           payout_destination = EXCLUDED.payout_destination,
+           country = EXCLUDED.country,
+           tax_form_type = EXCLUDED.tax_form_type,
+           tax_id_last4 = EXCLUDED.tax_id_last4,
+           kyc_status = EXCLUDED.kyc_status,
+           kyc_submitted_at = now(),
+           payouts_enabled = EXCLUDED.payouts_enabled,
+           updated_at = now()
+         RETURNING payouts_enabled`,
+        [
+          storeId,
+          input.payoutMethod === 'stripe' ? this.provider.name : input.payoutMethod,
+          input.payoutMethod,
+          cleanDest,
+          cleanCountry,
+          input.taxFormType,
+          cleanTaxLast4,
+          nextKyc,
+          enablePayouts,
+        ],
+      );
+      payoutsEnabled = Boolean(rows[0]?.payouts_enabled);
+      if (payoutsEnabled && !prevEnabled) {
+        await this.stage(tx, 'store.payouts_enabled', { storeId }, storeId);
+      }
+    });
+    return {
+      payoutMethod: input.payoutMethod,
+      payoutDestination: cleanDest,
+      country: cleanCountry,
+      taxFormType: input.taxFormType,
+      taxIdLast4: cleanTaxLast4,
+      kycStatus: nextKyc,
+      payoutsEnabled,
+    };
+  }
+
+  async reviewKyc(storeId: string, status: 'verified' | 'rejected') {
+    const enable = status === 'verified';
+    let updated = false;
+    await this.tx(async (tx) => {
+      const { rows } = await tx.query<{ payouts_enabled: boolean }>(
+        `UPDATE connected_accounts
+         SET kyc_status = $2, payouts_enabled = $3, updated_at = now()
+         WHERE store_id = $1
+         RETURNING payouts_enabled`,
+        [storeId, status, enable],
+      );
+      updated = rows.length > 0;
+      if (updated && enable) {
+        await this.stage(tx, 'store.payouts_enabled', { storeId }, storeId);
+      }
+    });
+    if (!updated) throw new NotFoundException('Payout profile not found');
+    return { storeId, kycStatus: status, payoutsEnabled: enable };
+  }
+
   async onboard(user: AuthUser) {
+    const storeId = user.storeId!;
     const returnUrl = `${this.config.siteUrl}/en/seller/payouts`;
-    const result = await this.provider.onboarding(user.storeId!, user.email, returnUrl);
-    const enabled = this.provider.name === 'mock';
-    await this.db
-      .insert(connectedAccounts)
-      .values({
-        storeId: user.storeId!,
-        provider: this.provider.name,
-        providerAccountId: result.accountId,
-        payoutsEnabled: enabled,
-      })
-      .onConflictDoUpdate({
-        target: connectedAccounts.storeId,
-        set: {
-          providerAccountId: result.accountId,
-          payoutsEnabled: enabled,
-          updatedAt: new Date(),
-        },
-      });
-    if (enabled) await this.bus.publish('store.payouts_enabled', { storeId: user.storeId! });
-    return { url: result.url, payoutsEnabled: enabled };
+    const [existing] = await this.db
+      .select()
+      .from(connectedAccounts)
+      .where(eq(connectedAccounts.storeId, storeId));
+    const existingAccountId =
+      existing?.provider === this.provider.name
+        ? (existing.providerAccountId ?? undefined)
+        : undefined;
+    const result = await this.provider.onboarding(
+      storeId,
+      user.email,
+      returnUrl,
+      existingAccountId,
+    );
+    const requestedEnabled =
+      this.provider.name === 'mock' || Boolean(existingAccountId && existing?.payoutsEnabled);
+    let finalEnabled = requestedEnabled;
+    await this.tx(async (tx) => {
+      const { rows } = await tx.query<{ payouts_enabled: boolean }>(
+        `INSERT INTO connected_accounts (store_id, provider, provider_account_id, payouts_enabled, updated_at)
+         VALUES ($1, $2, $3, $4, now())
+         ON CONFLICT (store_id) DO UPDATE SET
+           provider = EXCLUDED.provider,
+           provider_account_id = EXCLUDED.provider_account_id,
+           payouts_enabled = (
+             connected_accounts.provider = EXCLUDED.provider AND connected_accounts.payouts_enabled
+           ) OR EXCLUDED.payouts_enabled,
+           updated_at = now()
+         RETURNING payouts_enabled`,
+        [storeId, this.provider.name, result.accountId, requestedEnabled],
+      );
+      finalEnabled = Boolean(rows[0]?.payouts_enabled);
+      if (finalEnabled && !existing?.payoutsEnabled) {
+        await this.stage(tx, 'store.payouts_enabled', { storeId }, storeId);
+      }
+    });
+    return { url: result.url, payoutsEnabled: finalEnabled };
   }
 
   async accountUpdated(accountId: string, payoutsEnabled: boolean) {
-    const [account] = await this.db
-      .update(connectedAccounts)
-      .set({ payoutsEnabled, updatedAt: new Date() })
-      .where(eq(connectedAccounts.providerAccountId, accountId))
-      .returning();
-    if (account && payoutsEnabled)
-      await this.bus.publish('store.payouts_enabled', { storeId: account.storeId });
+    await this.tx(async (tx) => {
+      const { rows } = await tx.query<{ store_id: string }>(
+        `UPDATE connected_accounts SET payouts_enabled = $2, updated_at = now()
+         WHERE provider_account_id = $1 RETURNING store_id`,
+        [accountId, payoutsEnabled],
+      );
+      if (rows[0] && payoutsEnabled) {
+        await this.stage(
+          tx,
+          'store.payouts_enabled',
+          { storeId: rows[0].store_id },
+          rows[0].store_id,
+        );
+      }
+    });
   }
 
   adminList() {
