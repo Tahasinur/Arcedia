@@ -74,7 +74,7 @@ export class SeedService implements OnApplicationBootstrap {
         const store = storeById.get(p.storeId)!;
         const previews: { audioUrl?: string; model3dUrl?: string } = {};
         if (p.category === 'audio') previews.audioUrl = '/demo/preview-chiptune.wav';
-        if (p.category === '3d-models')
+        if (p.category === 'models-3d')
           previews.model3dUrl = `https://arcedia.dev/models/${p.slug}.glb`;
 
         let pricingMode: 'fixed' | 'free' | 'pwyw' = 'fixed';
