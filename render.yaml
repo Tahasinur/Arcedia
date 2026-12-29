@@ -32,6 +32,7 @@ services:
   - type: web
     name: arcedia-api
     runtime: docker
+    branch: feat/arcedia-dev
     plan: free
     region: singapore
     dockerfilePath: ./deploy/api/Dockerfile
@@ -83,6 +84,7 @@ services:
   - type: web
     name: arcedia-ai
     runtime: docker
+    branch: feat/arcedia-dev
     plan: free
     region: singapore
     dockerfilePath: ./services/ai/Dockerfile
@@ -101,6 +103,7 @@ services:
   - type: web
     name: arcedia-web
     runtime: docker
+    branch: feat/arcedia-dev
     plan: free
     region: singapore
     dockerfilePath: ./apps/web/Dockerfile
